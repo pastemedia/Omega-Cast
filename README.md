@@ -1,20 +1,30 @@
-# Omega Cast 0.2.0 RC11 · Windows 11 x64
+# Omega Cast 0.2.0 RC12 · Windows 11 x64
 
 Omega Cast is a Windows studio for LED walls, camera switching, recording and simultaneous landscape and portrait live streams.
 
 **Test-signed prerelease. Windows cannot verify the publisher.**
 
-**[Download the RC11 Windows installer](https://github.com/pastemedia/Omega-Cast/releases/download/v0.2.0-rc.11/Omega-Cast-Setup-RC11-x64.exe)** · [Release notes and checksum](https://github.com/pastemedia/Omega-Cast/releases/tag/v0.2.0-rc.11) · [Comparison](packaging/COMPARISON.md) · [Validation](packaging/VALIDATION.md) · [Build guide](packaging/BUILD.md)
+**[Download the RC12 Windows installer](https://github.com/pastemedia/Omega-Cast/releases/download/v0.2.0-rc.12/Omega-Cast-Setup-RC12-x64.exe)** · [Release notes and checksum](https://github.com/pastemedia/Omega-Cast/releases/tag/v0.2.0-rc.12) · [Comparison](packaging/COMPARISON.md) · [Validation](packaging/VALIDATION.md) · [Build guide](packaging/BUILD.md)
 
-![Omega Cast Multiview](docs/multiview.png)
+![Omega Cast Studio](docs/studio.png)
 
 This release candidate is for controlled rehearsals. Keep an independent hardware blackout option available. A physical Windows production bench and private platform tests are required before public use.
 
 ## Install
 
-1. Open Omega-Cast-Setup-RC11-x64.exe on a Windows 11 x64 computer with at least 3 GB free space. Close the old studio first. Setup is per user. It contains the .NET 10 runtime, Microsoft WebView2 x64 offline installer, FFmpeg 9.1, OmegaRenderer and the entire studio. Existing suitable WebView2 installations are reused. Windows provides Direct3D 11 and the graphics drivers. No separate package download is required.
-2. Launch Omega Cast from Start and open Preflight. For the first rehearsal use the sample project, no network, and an extended display without an audience. RC11 uses a self-signed Authenticode test certificate. Windows cannot confirm the publisher. Do not install the test certificate in any trust store. Observe your Windows security policies.
+1. Open Omega-Cast-Setup-RC12-x64.exe on a Windows 11 x64 computer with at least 3 GB free space. Close the old studio first. Setup is per user. It contains the .NET 10 runtime, Microsoft WebView2 x64 offline installer, FFmpeg 9.1, OmegaRenderer and the entire studio. Existing suitable WebView2 installations are reused. Windows provides Direct3D 11 and the graphics drivers. No separate package download is required.
+2. Launch Omega Cast from Start and open Preflight. For the first rehearsal use the sample project, no network, and an extended display without an audience. RC12 uses a self-signed Authenticode test certificate. Windows cannot confirm the publisher. Do not install the test certificate in any trust store. Observe your Windows security policies.
 3. Uninstall via Settings → Apps. The previous portable preview, if present, is a separate copy. Uninstall keeps project state in %LOCALAPPDATA%\OmegaCast, your recordings, Windows credentials and the shared Microsoft WebView2 runtime. Forget saved keys in Go Live or Windows Credential Manager before decommissioning a machine.
+
+## Workspace and scene composition
+
+- Open **Workspace** beside Settings. Choose Studio, Monitor focus or Compact, the first lower panel and a thumbnail size. Save layout on this computer. Monitor focus hides the lower panels. Switch back to Studio to use them.
+- Drag a visual source thumbnail onto Preview. Choose Main picture, Background or Inset. Drag an inset to move it and use Edit preview to adjust its size. Changes to a scene shared with Program or a pinned output create a preview copy.
+- Open **Graphics → Title designer** to choose a typeface, background style, accent, size, width and alignment. Drag the title in the design preview. Apply design updates Preview. Use Cut or Auto when ready to put it on air.
+- Open **Workspace → Recovery** or Project to save a manual checkpoint and restore the previous local save. A startup warning can indicate an interrupted session. If the current save is missing or invalid, Omega Cast tries the previous save and then the manual checkpoint. These copies share local storage, and a large project can exhaust it. Export .ocast files separately before a show. Recovery does not repair recordings, recover missing media or restart outputs.
+- **Workspace → Diagnostics** exports a JSON snapshot of frame rate, renderer status, Wall A skipped frames, missing scene numbers, active jobs, error count and local save status. It omits show and source names, file paths, destination URLs and stream keys.
+
+![Title designer](docs/designer.png)
 
 ## Camera switching and monitoring
 

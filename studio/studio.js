@@ -136,7 +136,7 @@ async function blob(key, file) {
 }
 function save() {
   try {
-    localStorage.cast = JSON.stringify(P)
+    storeShow()
     $('save').textContent = 'Saved locally'
   } catch {
     $('save').textContent = 'Save failed'
@@ -222,6 +222,7 @@ function project() {
   modal(
     'Project',
     field('Show name', 'title', P.name) +
+      btn('Checkpoints and recovery', 'recoveryPanel()') +
       '<div class="grid">' +
       btn(icon('file-plus') + 'New show', 'newShow(false)') +
       btn(icon('folder-open') + 'Open .ocast', 'pick()') +
@@ -283,9 +284,7 @@ function render() {
             ? '<b class="badge">' + (state === 'now' ? 'PGM' : 'PVW') + '</b>'
             : '') +
           '<div>' +
-          icon(
-            s.live ? 'video' : s.asset ? 'image' : s.audio ? 'music' : 'film',
-          ) +
+          icon(sourceIcon(s, i)) +
           '<span>' +
           esc(s.name) +
           '</span></div></button>'
@@ -316,6 +315,7 @@ function render() {
       )
       .join('') || btn('Add Source', 'addSource()')
   $('format').textContent = '1080p · ' + P.fps + ' fps'
+  decorateCards()
   renderBoard()
   routes()
   icons()
@@ -432,6 +432,13 @@ function edit() {
         (s.pip ?? -1) + 1,
       ) +
       select('Background', 'bg', ['Black', ...list], (s.bg ?? -1) + 1) +
+      field(
+        'Inset size %',
+        'insetScale',
+        Math.round(insetBox(s).size * 100),
+        'range',
+        'min="12" max="75"',
+      ) +
       check('Chroma key', 'green', s.green) +
       select('Screen color', 'keyHue', ['Green', 'Blue'], s.blueKey ? 1 : 0) +
       field(
@@ -509,6 +516,7 @@ function draft() {
     name: $('sn').value,
     fit: +$('scale').value,
     pip: $('pip').value - 1,
+    insetSize: +$('insetScale').value / 100,
     bg: $('bg').value - 1,
     green: $('green').checked,
     blueKey: $('keyHue').value === '1',
@@ -566,17 +574,21 @@ function graphics() {
   if (!s) return addSource()
   modal(
     'Graphics · Preview scene',
-    select('Template', 'template', titles, s.style || 0) +
+    btn(icon('palette') + 'Title designer', 'titleDesigner()') +
+      select('Template', 'template', titles, s.style || 0) +
       field('Title', 'title', s.title) +
       field('Subtitle', 'sub', s.sub) +
       field('Accent', 'color', s.color || '#406fff', 'color') +
       field('Countdown seconds', 'secs', 300, 'number') +
       btn(
         'Apply to preview',
-        "applyPreview({style:+$('template').value,title:$('title').value,sub:$('sub').value,color:$('color').value,end:Date.now()+1000*Number($('secs').value)})",
+        "applyPreview({design:null,style:+$('template').value,title:$('title').value,sub:$('sub').value,color:$('color').value,end:Date.now()+1000*Number($('secs').value)})",
         'blue',
       ) +
-      btn('Remove graphic', "applyPreview({title:'',sub:'',style:0})"),
+      btn(
+        'Remove graphic',
+        "applyPreview({design:null,title:'',sub:'',style:0})",
+      ),
   )
 }
 function moveCue(i) {
@@ -607,6 +619,7 @@ function art(c, s, w, h) {
           ? timer(s.end - Date.now())
           : s.title
   if (!title && !s.sub) return
+  if (s.design) return paintDesign(c, s, w, h)
   c.save()
   let u = Math.min(w / 16, h / 9)
   c.translate(w / 2, h / 2)
@@ -677,11 +690,12 @@ function paint(c, s, w, h, override) {
   }
   if (s.pip >= 0 && media[s.pip]) {
     c.save()
-    c.translate(w * 0.64, h * 0.05)
+    const box = insetBox(s)
+    c.translate(w * box.x, h * box.y)
     c.beginPath()
-    c.rect(0, 0, w * 0.32, h * 0.32)
+    c.rect(0, 0, w * box.size, h * box.size)
     c.clip()
-    paint(c, { src: s.pip }, w * 0.32, h * 0.32)
+    paint(c, { src: s.pip }, w * box.size, h * box.size)
     c.restore()
   }
   art(c, s, w, h)
@@ -793,7 +807,7 @@ function frame(now) {
     commitTake(transition)
   }
   fade = Math.min(1, Math.max(0, fade + ((fadeTarget ? 1 : -1) * delta) / 500))
-  draw($('preview'), P.scenes[P.preview])
+  draw($('preview'), previewScene())
   draw($('program'), P.scenes[P.program], true)
   if ($('inspect')) draw($('inspect'), draft())
   ingestFrame()
@@ -825,6 +839,7 @@ $('files').onchange = (e) => importFiles([...e.target.files])
 document.ondragover = (e) => e.preventDefault()
 document.ondrop = (e) => {
   e.preventDefault()
+  if (!e.dataTransfer.files.length) return
   relink = -1
   importFiles([...e.dataTransfer.files])
 }

@@ -22,6 +22,7 @@
     <script defer src="jszip.min.js"></script>
     <script defer src="present.js"></script>
     <script defer src="switcher.js"></script>
+    <script defer src="workspace.js"></script>
     <script defer src="outputs.js"></script>
   </head>
   <body>
@@ -47,6 +48,7 @@
         </button>
       </nav>
       <span class="grow"></span
+      ><button id="deskButton" onclick="workspacePanel()" title="Workspace and recovery" class="plain"><b data-lucide="panels-left-bottom"></b></button
       ><button onclick="settings()" title="Settings" class="plain">
         <b data-lucide="settings"></b>
       </button>
@@ -67,7 +69,7 @@
               <b data-lucide="maximize"></b>
             </button>
           </h3>
-          <canvas id="preview" width="1920" height="1080"></canvas>
+          <canvas title="Drop a source here to compose in Preview" id="preview" width="1920" height="1080"></canvas>
         </article>
         <article>
           <h3>
@@ -153,11 +155,11 @@
       </section>
       <section class="panel sources">
         <h2>
-          <b data-lucide="layers"></b>Sources <small id="count"></small
+          <b data-lucide="gallery-horizontal-end"></b>Sources <small id="count"></small
           ><span class="grow"></span
           ><button id="layers" onclick="layerPanel()" title="Live overlays"><b data-lucide="captions"></b>Overlays</button
           ><button onclick="graphics()">
-            <b data-lucide="type"></b>Graphics</button
+            <b data-lucide="pen-tool"></b>Graphics</button
           ><button onclick="library()">
             <b data-lucide="folder-open"></b>Media</button
           ><button onclick="addSource()" class="add">

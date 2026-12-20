@@ -1191,3 +1191,41 @@ dialog:has(.cameraBank){width:min(1000px,96vw)}
 .cameraBank [data-tally='Preview'] small {background:#087858;color:white}
 .cameraBank [data-tally='Offline'] {opacity:.6}
 .listenStrip {display:grid;gap:8px;background:#77839514;padding:12px;border-radius:14px}
+
+/* Studio workspace */
+body:not(.light){--bg:#0c0e13;--panel:#191c24;--line:#303440;--button:#282d38;--hover:#353e51;--blue:#387dff}
+header {box-shadow:0 1px 0 var(--line)}
+.panel,dialog {border-radius:16px}
+.panel h2>svg {color:#7daaff}
+.monitors article h3 label {border-radius:6px;padding:4px 7px;background:color-mix(in srgb,currentColor 11%,transparent)}
+#cards .card {border-radius:10px;padding:3px;transition:background .14s}
+#cards .card:hover {background:var(--hover)}
+#cards .card[draggable=true] {cursor:grab}
+#cards .sourceKind {margin-left:auto;font-size:10px;font-weight:500;color:var(--dim);flex-shrink:0}
+#cards .card div {padding-inline:3px}
+#cards .card small {font-variant-numeric:tabular-nums;min-width:21px;text-align:center}
+#preview {touch-action:none}
+#preview.dropReady {outline:4px dashed #82b2ff;outline-offset:-8px}
+#deskButton.attention {color:#ffbb53;box-shadow:inset 0 0 0 1px currentColor}
+.deskModes {display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.deskModes button {flex-direction:column;height:84px}
+.deskModes svg {width:25px;height:25px}
+body[data-panels='1'] .bottom {grid-template-columns:1.38fr 1fr 1fr}
+body[data-panels='1'] .bottom>div:nth-child(2),body[data-panels='2'] .bottom>div:last-child {order:-1}
+body[data-panels='2'] .bottom {grid-template-columns:1fr 1fr 1.38fr}
+body[data-mode='1']:not(.multi):not(.simple) .monitors article {width:100%}
+body[data-mode='1'] .bottom {display:none}
+body[data-mode='2'] main {gap:6px}
+body[data-mode='2'] .bottom .panel>div {height:128px}
+body[data-mode='2'] #cards {grid-auto-columns:calc((100% - 84px)/8)}
+body[data-density='1'] #cards {grid-auto-columns:calc((100% - 36px)/4)}
+body[data-density='2'] #cards {grid-auto-columns:calc((100% - 96px)/9)}
+body[data-mode='2'] #cards .sourceKind,body[data-density='2'] #cards .sourceKind {display:none}
+dialog:has(.designDesk) {width:min(1090px,94vw)}
+.designDesk {display:grid;grid-template-columns:minmax(0,1.9fr) minmax(285px,1fr);gap:22px}
+#content #designView {width:100%;height:auto;max-height:none;touch-action:none;cursor:move;margin-bottom:12px}
+.designTools {display:grid;gap:10px}
+@media(max-width:1060px){header strong{display:none} #cards .sourceKind{display:none}}
+#cards .audioMark {display:grid;place-items:center;position:absolute;inset:4px 4px auto;aspect-ratio:16/9;background:linear-gradient(135deg,#132342,#382561);border-radius:7px;pointer-events:none}
+#cards .audioMark svg {color:#b6caff;width:40%;height:50%}
+#cards .card small,#cards .card .badge {z-index:1}

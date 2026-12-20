@@ -1,4 +1,4 @@
-# Omega Cast RC11 · Operator workflow comparison
+# Omega Cast RC12 · Operator workflow comparison
 
 This review compares documented features with RC1 source behaviour. It does not benchmark encoding speed or rank competitors by reliability.
 
@@ -94,3 +94,11 @@ A cue follows Program across outputs. The dedicated confidence display is the on
 | [OBS Studio](https://obsproject.com/) Studio Mode and chroma key filters | Preview first in the camera switcher, adjust green or blue removal and use a separate background. | The key operates on color dominance. No arbitrary color picker or filter stack. |
 | [vMix](https://www.vmix.com/software/) multi-input switching, NDI and headphones | Six camera-first tiles per page, three additional transition effects and monitor-only level, pan and solo. [NDI Webcam](https://ndi.video/tools/) endpoints can be selected explicitly. | NDI Tools supplies network reception. No native NDI sender or receiver. Monitoring is post-fader across three stems. |
 | [ProPresenter](https://www.renewedvision.com/propresenter) multi-screen events | Pinned audience and confidence feeds remain independent of a Program camera take. Pending Wall A frames can skip a redundant composite. | Test synchronization, GPU load and latency at venue resolution. No frame-lock guarantee. |
+
+## RC12 studio workflows
+
+| Reference | RC12 implementation | Scope |
+|---|---|---|
+| [OBS Studio](https://obsproject.com/) layouts and scene editing | Three workspace views, thumbnail sizes, panel order and source drops into Preview. | Fixed panel slots and a single movable scene inset. No arbitrary docking. |
+| [vMix](https://www.vmix.com/software/) titles and production monitoring | Drag titles into place, style the background and typography and export a diagnostic snapshot. | One designed title per scene alongside live overlays. Diagnostics are a point-in-time report. |
+| [ProPresenter](https://www.renewedvision.com/propresenter) operator workflows | Edit shared content in a preview copy, preserve a manual checkpoint and fall back to a previous local project. | The backups are device-local and share the browser storage quota. Export shows for independent archival. |

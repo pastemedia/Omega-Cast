@@ -931,9 +931,6 @@ setInterval(() => {
 initRenderer()
 post('info')
 mixer()
-try {
-  let p = JSON.parse(localStorage.cast || 'null')
-  if (valid(p)) P = p
-} catch {}
+startWorkspace()
 load(P)
 requestAnimationFrame(frame)
