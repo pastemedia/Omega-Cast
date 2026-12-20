@@ -126,6 +126,10 @@ sealed partial class Studio : Form
             id = msg.TryGetProperty("id", out var key) ? key.GetString()! : "";
             switch (Get("action"))
             {
+                case "guestView":
+                    if (System.Text.RegularExpressions.Regex.IsMatch(id, @"\A[a-f0-9]{32}\z"))
+                        Process.Start(new ProcessStartInfo("https://vdo.ninja/?view=" + id + "&cleanoutput") { UseShellExecute = true });
+                    break;
                 case "info": Info(); break;
                 case "systemLoad": await SampleSystem(); break;
                 case "receiveSrt": await ReceiveSrt(msg); break;

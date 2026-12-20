@@ -1,10 +1,10 @@
-# Omega Cast 0.2.0 RC8 · Windows 11 x64
+# Omega Cast 0.2.0 RC9 · Windows 11 x64
 
 Omega Cast is a Windows studio for LED walls, camera switching, recording and simultaneous landscape and portrait live streams.
 
 **Test-signed prerelease. Windows cannot verify the publisher.**
 
-**[Download the RC8 Windows installer](https://github.com/pastemedia/Omega-Cast/releases/download/v0.2.0-rc.8/Omega-Cast-Setup-RC8-x64.exe)** · [Release notes and checksum](https://github.com/pastemedia/Omega-Cast/releases/tag/v0.2.0-rc.8) · [Comparison](packaging/COMPARISON.md) · [Validation](packaging/VALIDATION.md) · [Build guide](packaging/BUILD.md)
+**[Download the RC9 Windows installer](https://github.com/pastemedia/Omega-Cast/releases/download/v0.2.0-rc.9/Omega-Cast-Setup-RC9-x64.exe)** · [Release notes and checksum](https://github.com/pastemedia/Omega-Cast/releases/tag/v0.2.0-rc.9) · [Comparison](packaging/COMPARISON.md) · [Validation](packaging/VALIDATION.md) · [Build guide](packaging/BUILD.md)
 
 ![Omega Cast Multiview](docs/multiview.png)
 
@@ -12,9 +12,23 @@ This release candidate is for controlled rehearsals. Keep an independent hardwar
 
 ## Install
 
-1. Open Omega-Cast-Setup-RC8-x64.exe on a Windows 11 x64 computer with at least 3 GB free space. Close the old studio first. Setup is per user. It contains the .NET 10 runtime, Microsoft WebView2 x64 offline installer, FFmpeg 9.1, OmegaRenderer and the entire studio. Existing suitable WebView2 installations are reused. Windows provides Direct3D 11 and the graphics drivers. No separate package download is required.
-2. Launch Omega Cast from Start and open Preflight. For the first rehearsal use the sample project, no network, and an extended display without an audience. RC8 uses a self-signed Authenticode test certificate. Windows cannot confirm the publisher. Do not install the test certificate in any trust store. Observe your Windows security policies.
+1. Open Omega-Cast-Setup-RC9-x64.exe on a Windows 11 x64 computer with at least 3 GB free space. Close the old studio first. Setup is per user. It contains the .NET 10 runtime, Microsoft WebView2 x64 offline installer, FFmpeg 9.1, OmegaRenderer and the entire studio. Existing suitable WebView2 installations are reused. Windows provides Direct3D 11 and the graphics drivers. No separate package download is required.
+2. Launch Omega Cast from Start and open Preflight. For the first rehearsal use the sample project, no network, and an extended display without an audience. RC9 uses a self-signed Authenticode test certificate. Windows cannot confirm the publisher. Do not install the test certificate in any trust store. Observe your Windows security policies.
 3. Uninstall via Settings → Apps. The previous portable preview, if present, is a separate copy. Uninstall keeps project state in %LOCALAPPDATA%\OmegaCast, your recordings, Windows credentials and the shared Microsoft WebView2 runtime. Forget saved keys in Go Live or Windows Credential Manager before decommissioning a machine.
+
+## Live tools
+
+Open **Live tools** in the footer. Rehearse with the actual devices and watch CPU, GPU and audio levels. Replay, scores, connected CSV files, invitations, PTZ positions and MIDI assignments are session controls.
+
+- **Replay** captures up to six seconds of Program before graphics, at 640 × 360 and up to 15 fps. Arm before the event. Play the last two, four or six seconds at quarter, half or normal speed. The buffer pauses during playback and refills on return. Audio and graphics continue live. Blackout clears the buffer. Pinned outputs retain their own picture.
+- **Score** previews the graphic before Take. Set two teams, points, period and countdown. Once live, edits appear on Program and outputs following Program. Clear before editing off air.
+- **Titles** accepts UTF-8 CSV up to 512 KB with an optional title,subtitle header. Quote commas inside values. Take replaces the lower third on all routes. Where supported, Connect local CSV and Watch live row read the selected row by position every second. Keep row order stable. Clearing or replacing that layer stops updates. Reconnect after a read error.
+- **Guest** creates a private VDO.Ninja link locally. Send it yourself. Opening the receiver uses an external service and may leave the link in browser history. Capture the receiver window or tab and verify audio separately. Close both sessions to end access. This workflow requires Internet access and does not include a dedicated return audio mix.
+- **PTZ** uses camera movement permissions. Add a source with PTZ camera, then use available axes and three presets per supported track. WebView2 and camera driver support varies.
+- **Controls** maps Ctrl+Shift+1 through 8 to cut, fade, replay, return live, home +1, away +1, clock and clear scoreboard. Program these as Stream Deck hotkeys with studio focus. A selected Web MIDI input accepts notes 36–43 on all channels, including in the background. Select Off to disconnect.
+- **Voice** adjusts microphone bass, treble and compressor attack and release. Set the compression ratio in Audio settings.
+
+![Live scoreboard](docs/director.png)
 
 ## LED mapper and dual audience walls
 

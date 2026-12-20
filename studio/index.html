@@ -18,6 +18,7 @@
     <script defer src="plugins.js"></script>
     <script defer src="broadcast.js"></script>
     <script defer src="mapping.js"></script>
+    <script defer src="director.js"></script>
     <script defer src="outputs.js"></script>
   </head>
   <body>
@@ -201,6 +202,7 @@
       ><button onclick="monitorPanel()" title="Broadcast monitor"><b data-lucide="activity"></b><span id="health"></span></button><i></i><span id="format"></span><i></i
       ><span id="fps"></span><span class="grow"></span><span id="save"></span
       ><i></i
+      ><button id="liveTools" onclick="directorPanel()"><b data-lucide="sliders-horizontal"></b>Live tools</button
       ><button onclick="preflight()">
         <b data-lucide="clipboard-check"></b>Preflight</button
       ><i></i><span id="clock"></span>

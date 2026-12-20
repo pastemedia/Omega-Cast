@@ -85,7 +85,9 @@ const { chromium } = require('playwright'),
     await p.click('nav button:last-child')
     await p.selectOption('#wall', '2')
     await p.click('text=Bars')
-    await p.waitForTimeout(150)
+    await p.waitForFunction(
+      "wallMode === 'Bars' && led.getContext('2d').getImageData(1,1,1,1).data[0] === 255",
+    )
     assert.equal(
       await run("led.getContext('2d').getImageData(1,1,1,1).data[0]"),
       255,
@@ -132,7 +134,8 @@ const { chromium } = require('playwright'),
     await (await download).saveAs('/tmp/record.webm')
     assert.ok(fs.statSync('/tmp/record.webm').size > 0)
     // A recorder stopped before its first chunk must not report a saved file.
-    assert.equal(await run(`(() => {
+    assert.equal(
+      await run(`(() => {
       const real = window.MediaRecorder
       try {
         window.MediaRecorder = class {
@@ -143,7 +146,9 @@ const { chromium } = require('playwright'),
         stop('record')
         return !active.has('record') && $('toast').textContent.includes('Recording failed')
       } finally { window.MediaRecorder = real }
-    })()`), true)
+    })()`),
+      true,
+    )
     await p.setInputFiles('#files', 'studio/assets/cast.png')
     await p.waitForFunction('P.sources.length===7')
     await p.reload()

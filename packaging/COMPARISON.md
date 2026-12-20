@@ -1,4 +1,4 @@
-# Omega Cast RC8 · Operator workflow comparison
+# Omega Cast RC9 · Operator workflow comparison
 
 This review compares documented features with RC1 source behaviour. It does not benchmark encoding speed or rank competitors by reliability.
 
@@ -66,3 +66,13 @@ SRT uses caller mode for one input and the custom output. There is no native NDI
 | [ProPresenter](https://www.renewedvision.com/propresenter) | Two audience walls can run alongside the separate stage monitor. Show Runner can change each audience route per cue. | One presenter feed. A four-display setup including the operator is required for all outputs together. |
 
 The mapper transforms audience video with WebGL 2 before transfer to the native Direct3D renderers. The existing Wall A output calibration remains downstream. The preview shows the draft even if the display is black or disconnected.
+
+## RC9 live production
+
+| Reference workflow | Omega Cast RC9 | Remaining limitation |
+|---|---|---|
+| [OBS Studio](https://obsproject.com/) replay buffer and audio filters | Play a recent Program segment directly on air. Adjust microphone shelves, compressor timing and existing high-pass controls. | Six seconds of reduced-resolution video in memory. No replay clip export or replay audio. |
+| [vMix](https://www.vmix.com/software/) instant replay, remote contributors, PTZ and [controller shortcuts](https://www.vmix.com/help28/Shortcuts.html) | Slow motion, VDO.Ninja invitations with manual browser capture, camera track presets, MIDI notes and Stream Deck hotkeys. | Single Program angle. No guest mix-minus, network PTZ protocols, native Stream Deck feedback or configurable MIDI learning. |
+| [ProPresenter](https://www.renewedvision.com/propresenter) presentation graphics and clocks | Live scoreboard with countdown and CSV-driven lower thirds alongside the independent stage and audience outputs. | One game clock and one linked lower third. No spreadsheet service or sports hardware feed. |
+
+These are workflow comparisons. Performance, device compatibility and broadcast reliability require separate bench testing.

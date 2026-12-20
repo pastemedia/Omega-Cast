@@ -192,6 +192,7 @@ async function load(p) {
     if (m?.src?.startsWith('blob:')) URL.revokeObjectURL(m.src)
   })
   stopSchedule()
+  resetDirector()
   resetPlugins()
   layers.forEach((_, i) => clearLayer(i))
   stageMessage = ''
@@ -380,6 +381,7 @@ function commitTake(job) {
   refreshRunner()
 }
 function black() {
+  returnLive()
   fadeTarget = 1 - fadeTarget
   $('black').classList.toggle('danger', !!fadeTarget)
 }
@@ -673,6 +675,7 @@ function draw(canvas, s, program = false, fit) {
     canvas.height,
   ].join(':')
   const force =
+    (program && replay.armed) ||
     canvas.id === 'inspect' ||
     ((canvas.isWall ||
       canvas === led ||
@@ -707,6 +710,7 @@ function draw(canvas, s, program = false, fit) {
     paint(c, P.scenes[t.target], w, h, fit)
     c.restore()
   }
+  if (program) replayFrame(canvas, c, w, h)
   if (onAir.size || pluginLive) {
     const route =
       canvas.isWall || canvas === led
@@ -723,6 +727,7 @@ function draw(canvas, s, program = false, fit) {
         if (item?.[route]) paintLayer(c, i, item, w, h)
       })
   }
+  if (score.live && program) paintScore(c, w, h)
   if (program && fade) {
     c.fillStyle = 'rgba(0,0,0,' + fade + ')'
     c.fillRect(0, 0, w, h)
@@ -907,6 +912,7 @@ async function addSource() {
     '<div class="grid">' +
       btn(icon('folder') + 'Media files', 'pick()') +
       btn(icon('video') + 'Camera', 'capture(false)') +
+      btn('PTZ camera', 'capture(false,-1,true)') +
       btn(icon('monitor') + 'Share screen', 'capture(true)') +
       (native
         ? inputSrt
@@ -944,7 +950,7 @@ async function addSource() {
         .join('')
   } catch {}
 }
-async function capture(screen, i = -1) {
+async function capture(screen, i = -1, ptz = false) {
   try {
     resume()
     if (
@@ -960,6 +966,7 @@ async function capture(screen, i = -1) {
         })
       : await navigator.mediaDevices.getUserMedia({
           video: {
+            ...(ptz ? { pan: true, tilt: true, zoom: true } : {}),
             width: { ideal: 1920 },
             deviceId: device ? { exact: device } : undefined,
           },
@@ -982,7 +989,9 @@ async function capture(screen, i = -1) {
     if (stream.getAudioTracks().length) {
       let input = ctx.createMediaStreamSource(stream)
       m.node = ctx.createGain()
+      m.node.gain.value = 0
       input.connect(m.node).connect(channels[2].gain)
+      syncAudio()
     }
     await m.play()
     home()
@@ -1034,7 +1043,7 @@ function audio() {
   voiceCompressor.knee.value = 6
   voiceCompressor.attack.value = 0.005
   voiceCompressor.release.value = 0.16
-  eq.connect(highPass)
+  voiceShelves(eq).connect(highPass)
     .connect(voiceCompressor)
     .connect(delay)
     .connect(channels[0].gain)

@@ -1159,3 +1159,11 @@ dialog:has(.mapLayout) {
 #mapApply {
   justify-content: center;
 }
+
+dialog:has(.director) {width:min(720px,94vw)}
+.director {display:flex; gap:4px; flex-wrap:wrap; padding:5px; background:#080d1677; border-radius:13px}
+.director button {flex:1; padding:0 9px}
+.directorReadout {background:#090f1c; padding:16px; border-radius:12px; font-variant-numeric:tabular-nums; text-align:center; font-size:17px}
+#content .directorReadout canvas {display:block; height:auto; width:100%; margin:auto}
+#content .team input {width:120px}
+#content .team strong {min-width:42px;text-align:center}
