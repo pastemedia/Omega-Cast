@@ -1070,3 +1070,12 @@ dialog h2 span:first-child {
 .layerTabs button[id^="clearLayer"]:enabled {
   background: #ad283f;
 }
+
+.signalCard {
+  background: #7888a41a;
+  border-radius: 12px;
+  padding: 12px 16px;
+  margin: 8px 0;
+  font-variant-numeric: tabular-nums;
+}
+.signalCard p {margin: 5px 0 0}

@@ -1,4 +1,4 @@
-# Omega Cast RC6 · Operator workflow comparison
+# Omega Cast RC7 · Operator workflow comparison
 
 This review compares documented features with RC1 source behaviour. It does not benchmark encoding speed or rank competitors by reliability.
 
@@ -45,3 +45,14 @@ Custom JSON picture layouts define position, dimensions and opacity. RC6 adds a 
 | [ProPresenter](https://www.renewedvision.com/propresenter) | A lower third or poll can address Program, portrait and audience LED independently while the presenter monitor keeps its own content. | Caption, number and accent controls. No external data feed or multiple stage distribution. |
 
 The [graphics SDK](../sdk/README.md) includes a buildable sample and resource limits. The comparison covers documented workflows only.
+
+## RC7 broadcast workflows
+
+| Reference | RC7 implementation | Remaining limitation |
+|---|---|---|
+| [OBS hardware encoding](https://obsproject.com/kb/hardware-encoding) | Direct H.264 can skip intermediate VP8 and stream-copy browser video to RTMP or SRT. Existing FFmpeg hardware profiles remain available. | WebView2 decides whether to use hardware in Direct mode. No zero-copy native GPU compositor or guaranteed device selection. |
+| [vMix MultiCorder](https://www.vmix.com/help28/MultiCorder.html) | Record up to four connected video tracks independently from Program. | Each file includes the Record mix. There is no per-camera audio isolation or synchronized replay server. |
+| [ProPresenter](https://www.renewedvision.com/propresenter) | A received SRT picture becomes a source in the existing cue and independently routed audience workflow. | One 960 × 540 video-only contribution at 25 fps. The confidence display still uses its own dedicated layout. |
+| [Wirecast](https://www.telestream.net/wirecast/overview.htm) | The broadcast monitor groups individual recording controls with stream progress, CPU and GPU counters. | No integrated remote guest room or native PTZ control. |
+
+SRT uses caller mode for one input and the custom output. There is no native NDI input or output, dedicated DeckLink SDK integration or SDI output. A device accessible through Windows camera capture can be tried as a regular input. This release makes no device compatibility claims.

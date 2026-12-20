@@ -58,6 +58,7 @@ sealed partial class Studio : Form
                     {
                         foreach (var item in sinks.Values) item.Abort();
                         sinks.Clear();
+                        StopReceiver();
                         MessageBox.Show("Studio rendering stopped. The LED watchdog blacks out the display after three seconds. Restart the studio and verify all feeds.", "Omega Cast");
                     }
                 };
@@ -71,7 +72,7 @@ sealed partial class Studio : Form
             if ((sinks.Count > 0 || DisplayActive) && MessageBox.Show("Stop active outputs and exit? Stop recording first to finalize files.", "Omega Cast", MessageBoxButtons.YesNo) != DialogResult.Yes) { e.Cancel = true; return; }
             SystemEvents.DisplaySettingsChanged -= DisplaysChanged;
             foreach (var sink in sinks.Values) sink.Abort();
-            shuttingDown = true; StopDisplays();
+            shuttingDown = true; if (!sampling) load?.Dispose(); StopReceiver(); StopDisplays();
         };
     }
     void Configure(CoreWebView2 core)
@@ -126,6 +127,9 @@ sealed partial class Studio : Form
             switch (Get("action"))
             {
                 case "info": Info(); break;
+                case "systemLoad": await SampleSystem(); break;
+                case "receiveSrt": await ReceiveSrt(msg); break;
+                case "stopSrt": StopReceiver(); break;
                 case "credential":
                     try { Send(Credentials.Handle(id, Get("op"), msg)); }
                     catch { Send(new { type = "credential", id, ok = false }); }
@@ -158,7 +162,7 @@ sealed partial class Studio : Form
                     }
                     break;
                 case "chooseFolder":
-                    if (sinks.ContainsKey("record")) return;
+                    if (sinks.Keys.Any(IsRecording)) return;
                     using (var picker = new FolderBrowserDialog { InitialDirectory = media, Description = "Select a local recording folder", UseDescriptionForTitle = true })
                     {
                         if (picker.ShowDialog(this) == DialogResult.OK)
@@ -181,25 +185,27 @@ sealed partial class Studio : Form
                 case "start":
                     if (sinks.ContainsKey(id)) return;
                     var sink = new Sink();
-                    if (id is not ("record" or "0" or "1" or "2" or "3")) throw new ArgumentException();
-                    if (id == "record")
+                    if (!IsSink(id)) throw new ArgumentException();
+                    if (IsRecording(id))
                     {
                         if (FreeSpace() < 512L * 1024 * 1024) { Send(new { type = "failed", id }); Send(new { type = "lowSpace" }); break; }
-                        sink.FileName = Path.Combine(media, $"Cast-{DateTime.Now:yyyyMMdd-HHmmss-fff}.webm");
+                        sink.FileName = Path.Combine(media, $"Cast-{id}-{DateTime.Now:yyyyMMdd-HHmmss-fff}.webm");
                         sink.Stream = new FileStream(sink.FileName, FileMode.CreateNew, FileAccess.Write, FileShare.Read, 65536, true);
                     }
                     else
                     {
-                        var url = Get("url");
-                        if (encoder == null || !Uri.TryCreate(url, UriKind.Absolute, out var u) || u.Scheme is not ("rtmp" or "rtmps") || string.IsNullOrEmpty(u.Host)) throw new ArgumentException();
+                        var srt = id == "3" && msg.TryGetProperty("srt", out var endpoint) && endpoint.ValueKind == JsonValueKind.Object;
+                        var url = srt ? SrtEndpoint(msg.GetProperty("srt")) : Get("url");
+                        if (encoder == null || !Uri.TryCreate(url, UriKind.Absolute, out var u) || (!srt && u.Scheme is not ("rtmp" or "rtmps")) || string.IsNullOrEmpty(u.Host)) throw new ArgumentException();
                         var rate = Math.Clamp(msg.GetProperty("rate").GetInt32(), 500, 30000);
                         var codec = Get("codec");
                         var start = new ProcessStartInfo(encoder) { UseShellExecute = false, CreateNoWindow = true, RedirectStandardInput = true, RedirectStandardOutput = true, RedirectStandardError = true };
                         foreach (var arg in new[] { "-hide_banner", "-loglevel", "error", "-progress", "pipe:1", "-fflags", "+genpts", "-analyzeduration", "1000000", "-probesize", "2097152", "-f", "webm", "-i", "pipe:0" }) start.ArgumentList.Add(arg);
-                        foreach (var arg in EncoderProfiles.Video(codec, msg.GetProperty("fps").GetInt32(), rate)) start.ArgumentList.Add(arg);
-                        foreach (var arg in new[] { "-af", "aresample=48000:async=1000", "-c:a", "aac", "-ar", "48000", "-b:a", "160k", "-f", "flv", url }) start.ArgumentList.Add(arg);
+                        var videoOptions = codec == "direct" ? new[] { "-c:v", "copy" } : EncoderProfiles.Video(codec, msg.GetProperty("fps").GetInt32(), rate);
+                        foreach (var arg in videoOptions) start.ArgumentList.Add(arg);
+                        foreach (var arg in new[] { "-af", "aresample=48000:async=1000", "-c:a", "aac", "-ar", "48000", "-b:a", "160k", "-f", srt ? "mpegts" : "flv", url }) start.ArgumentList.Add(arg);
                         var proc = sink.Proc = Process.Start(start)!;
-                        proc.OutputDataReceived += (_, line) => { if (line.Data?.StartsWith("frame=") == true && !IsDisposed) BeginInvoke(() => { if (sinks.GetValueOrDefault(id) == sink) Send(new { type = "sending", id }); }); };
+                        WatchEncoder(proc, id, sink);
                         proc.BeginOutputReadLine(); proc.BeginErrorReadLine();
                         sink.Stream = proc.StandardInput.BaseStream;
                         proc.Exited += (_, _) => { if (!IsDisposed) BeginInvoke(() => { if (sinks.GetValueOrDefault(id) == sink) Fail(id); }); };
@@ -209,7 +215,7 @@ sealed partial class Studio : Form
                     Send(new { type = "ready", id }); break;
                 case "chunk":
                     if (!sinks.TryGetValue(id, out var output)) return;
-                    if (id == "record" && Environment.TickCount64 >= diskCheck)
+                    if (IsRecording(id) && Environment.TickCount64 >= diskCheck)
                     {
                         diskCheck = Environment.TickCount64 + 5000;
                         if (FreeSpace() < 512L * 1024 * 1024) Send(new { type = "lowSpace" });
@@ -234,7 +240,7 @@ sealed partial class Studio : Form
                             if (!await Task.Run(() => p.WaitForExit(5000))) p.Kill();
                             p.Dispose();
                         }
-                        if (done.FileName != null) recent = done.FileName;
+                        if (id == "record" && done.FileName != null) recent = done.FileName;
                         if (done.FileName != null && encoder != null)
                         {
                             var convert = new ProcessStartInfo(encoder) { UseShellExecute = false, CreateNoWindow = true };
@@ -249,7 +255,7 @@ sealed partial class Studio : Form
         }
         catch { if (IsSink(id)) Fail(id); else Send(new { type = "notice", text = "Could not complete operation. Check your settings and folder permissions." }); }
     }
-    static bool IsSink(string id) => id is "0" or "1" or "2" or "3" or "record";
+    static bool IsSink(string id) => IsRecording(id) || id is "0" or "1" or "2" or "3";
     void Fail(string id) { if (sinks.Remove(id, out var item)) item.Abort(); Send(new { type = "failed", id }); }
     sealed class Sink
     {

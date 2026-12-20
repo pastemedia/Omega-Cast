@@ -177,6 +177,7 @@ async function load(p) {
   if (!valid(p)) return toast('Invalid project or unsupported version')
   if (
     active.size ||
+    inputSrt ||
     wallWindow ||
     connecting ||
     confidence.pending ||
@@ -734,6 +735,7 @@ function frame(now) {
   draw($('preview'), P.scenes[P.preview])
   draw($('program'), P.scenes[P.program], true)
   if ($('inspect')) draw($('inspect'), draft())
+  ingestFrame()
   pluginFrame(now)
   drawStage()
   drawOutputs()
@@ -900,6 +902,11 @@ async function addSource() {
       btn(icon('folder') + 'Media files', 'pick()') +
       btn(icon('video') + 'Camera', 'capture(false)') +
       btn(icon('monitor') + 'Share screen', 'capture(true)') +
+      (native
+        ? inputSrt
+          ? btn('Disconnect SRT', "post('stopSrt');home()")
+          : btn('SRT video', 'srtPanel(true)')
+        : '') +
       btn(icon('mic') + 'Microphone', 'mic()') +
       '</div><div id="devices"></div><p>Drop photos, audio or video directly into the studio. Use Share screen to present a slide window.</p>',
   )
@@ -934,6 +941,11 @@ async function addSource() {
 async function capture(screen, i = -1) {
   try {
     resume()
+    if (
+      i >= 0 &&
+      (inputSrt?.i === i || [...active.values()].some((j) => j.iso === i))
+    )
+      return toast('Stop that input first')
     let device = $('videoinput')?.value
     let stream = screen
       ? await navigator.mediaDevices.getDisplayMedia({
@@ -954,6 +966,7 @@ async function capture(screen, i = -1) {
     m.srcObject = stream
     track.onended = () => {
       if (media[i] === m) {
+        for (const [id, job] of active) if (job.iso === i) stop(id)
         m.node?.disconnect()
         media[i] = null
         toast('Capture ended')

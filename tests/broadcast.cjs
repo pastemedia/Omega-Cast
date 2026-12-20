@@ -1,0 +1,125 @@
+const { chromium } = require('playwright'),
+  assert = require('node:assert/strict'),
+  path = require('path'),
+  fs = require('fs')
+;(async () => {
+  let b = await chromium.launch({
+    executablePath: process.env.CHROME || '/usr/bin/chromium',
+    args: [
+      '--use-fake-device-for-media-stream',
+      '--use-fake-ui-for-media-stream',
+    ],
+  })
+  try {
+    let p = await b.newPage({
+      viewport: { width: 1440, height: 960 },
+      acceptDownloads: true,
+    })
+    p.setDefaultTimeout(30000)
+    let errors = []
+    p.on('pageerror', (e) => {
+      console.log(e.message)
+      errors.push(e)
+    })
+    p.on('dialog', (d) => d.accept())
+    await p.context().route('https://cast.local/**', (r) =>
+      r.fulfill({
+        path: path.join(
+          process.cwd(),
+          'studio',
+          new URL(r.request().url()).pathname,
+        ),
+      }),
+    )
+    await p.addInitScript(() => {
+      const bridge = (window.chrome.webview = new EventTarget())
+      window.calls = []
+      window.reply = (type, extra = {}) =>
+        bridge.dispatchEvent(
+          new MessageEvent('message', { data: { type, ...extra } }),
+        )
+      bridge.releaseBuffer = () => {}
+      bridge.postMessage = (msg) => calls.push(msg)
+      window.bufferFor = (role) =>
+        bridge.dispatchEvent(
+          Object.assign(new Event('sharedbufferreceived'), {
+            additionalData: { role, backend: 'GPU', hotkey: 1 },
+            getBuffer: () => new ArrayBuffer(64 + 4096 * 4096 * 4),
+          }),
+        )
+    })
+    await p.goto('https://cast.local/index.html')
+    const run = (s) => p.evaluate(s)
+    await p.waitForFunction('media.length===6&&media.every(m=>m.naturalWidth)')
+    await run(`reply('info',{encoder:true,screens:[],folder:'Test'})
+      window.chunks={}
+      native.postMessage=msg=>{
+        const {id,action,data}=msg
+        if(action!=='chunk')calls.push(msg)
+        if(action==='start')setTimeout(()=>reply('ready',{id}),5)
+        if(action==='chunk'){(chunks[id]??=[]).push(data);setTimeout(()=>reply('ack',{id}),5)}
+        if(action==='stop')setTimeout(()=>reply('stopped',{id}),5)
+      }
+      P.codec=5
+      srtPanel();$('srtHost').value='bad/path';applySrt(false)`)
+    assert.equal(await run('!!targets[3].srt'), false)
+    await run(
+      "$('srtHost').value='127.0.0.1';$('srtKey').value='temporaryTest';applySrt(false);go([3])",
+    )
+    assert.equal(
+      await run("calls.find(x=>x.action==='start')?.codec"),
+      'direct',
+    )
+    await p.waitForFunction('chunks[3]?.length>=5')
+    await run(
+      `reply('sending',{id:'3',fps:29.5,frames:35,kbps:3210,speed:1,dropped:2});monitorPanel()`,
+    )
+    assert.match(await run("$('outputStats').textContent"), /3210 kbps/)
+    assert.equal(
+      await run("JSON.stringify(P).includes('temporaryTest')"),
+      false,
+    )
+    await run("reply('systemLoad',{processor:26,peak:49})")
+    assert.match(await run("$('machine').textContent"), /26%.*49%/)
+    await p.screenshot({ path: '/tmp/monitor7.png' })
+    await run("stop('3')")
+    await p.waitForFunction("!active.has('3')")
+    const save = async (id, file) =>
+      fs.writeFileSync(
+        file,
+        Buffer.concat(
+          (await run("chunks['" + id + "']")).map((x) =>
+            Buffer.from(x, 'base64'),
+          ),
+        ),
+      )
+    await save(3, '/tmp/direct7.mkv')
+    assert.equal(fs.readFileSync('/tmp/direct7.mkv').readUInt32BE(), 0x1a45dfa3)
+    await run('home();capture(false)')
+    await p.waitForFunction('media[6]?.videoWidth')
+    await run('startIso(6);startIso(6)')
+    assert.equal(await run('active.size'), 1)
+    await p.waitForFunction('chunks.iso1?.length>=3')
+    await run("stop('iso1')")
+    await p.waitForFunction('active.size===0')
+    await save('iso1', '/tmp/iso7.webm')
+    assert.equal(fs.readFileSync('/tmp/iso7.webm').readUInt32BE(), 0x1a45dfa3)
+    assert.equal(await run('media[6].srcObject.active'), true)
+    await run(`srtPanel(true);$('srtHost').value='localhost';applySrt(true)
+      const buffer = new ArrayBuffer(64+960*540*4)
+      native.dispatchEvent(Object.assign(new Event('sharedbufferreceived'),{additionalData:{role:'srt'},getBuffer:()=>buffer}))
+      inputSrt.pixels.fill(255);inputSrt.flag[0]=1;ingestFrame()`)
+    assert.equal(
+      await run(
+        'inputSrt.canvas.getContext("2d").getImageData(0,0,1,1).data[0]',
+      ),
+      255,
+    )
+    await run("reply('inputClosed')")
+    assert.equal(await run('inputSrt===null && !media[7]'), true)
+    assert.equal(errors.length, 0)
+    console.log('Direct video, ISO, telemetry and SRT bridge passed')
+  } finally {
+    await b.close()
+  }
+})()

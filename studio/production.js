@@ -138,7 +138,7 @@ function drawStage() {
   s.header[3] = 0
 }
 
-const profileIds = ['cpu', 'nvenc', 'qsv', 'amf', 'auto']
+const profileIds = ['cpu', 'nvenc', 'qsv', 'amf', 'auto', 'direct']
 let tested = null,
   probingFps = 0
 function profileName(id) {

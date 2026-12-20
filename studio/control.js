@@ -8,6 +8,12 @@ function toggleMultiview() {
   render()
 }
 function sourceReady(i) {
+  if (
+    inputSrt &&
+    inputSrt.i === i &&
+    (!inputSrt.last || Date.now() - inputSrt.last > 2000)
+  )
+    return false
   const m = media[i]
   if (!m) return false
   if (m instanceof HTMLImageElement) return m.complete && m.naturalWidth > 0

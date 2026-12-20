@@ -20,6 +20,7 @@ const codecs = [
   'Intel Quick Sync',
   'AMD AMF',
   'Auto · tested hardware first',
+  'Direct H.264 · WebView2',
 ]
 function surface(w, h) {
   let c = document.createElement('canvas')
@@ -80,7 +81,8 @@ function updateHealth() {
 function settings() {
   modal(
     'Studio settings',
-    btn(icon('puzzle') + 'Graphics plugins', 'pluginPanel()') +
+    btn(icon('activity') + 'Broadcast monitor', 'monitorPanel()') +
+      btn(icon('puzzle') + 'Graphics plugins', 'pluginPanel()') +
       btn(icon('keyboard') + 'Keyboard shortcuts', 'keyPanel()') +
       check('Simple mode · switch instantly', 'simple', P.simple) +
       check('Light appearance', 'light', P.light) +
@@ -97,6 +99,7 @@ function settings() {
           esc(probeLabel()) +
           '</p>'
         : '') +
+      '<p>Direct H.264 skips VP8. WebView2 chooses the encoder. Use Auto if unsupported.</p>' +
       '<p>Number keys select sources. Enter cuts, Space transitions, Ctrl+S exports and Esc blacks out the LED wall when no dialog is open.</p>' +
       btn(
         'Apply settings',
@@ -115,7 +118,7 @@ function settings() {
           '</p>' +
           btn(
             'Change recording folder',
-            "if(active.has('record'))return toast('Stop recording first');home();post('chooseFolder')",
+            "if(active.has('record')||isoIds.some(id=>active.has(id)))return toast('Stop recording first');home();post('chooseFolder')",
           )
         : '') +
       btn(
@@ -392,31 +395,32 @@ function preflight() {
 function broadcast() {
   modal(
     'Live destinations',
-    targets
-      .map(
-        (t, i) =>
-          '<div class="row">' +
-          esc(t.name) +
-          '<small>' +
-          t.status +
-          (active.get(String(i))?.codec
-            ? ' · ' + profileName(active.get(String(i)).codec)
-            : '') +
-          '</small><div class="grow"></div>' +
-          btn('Configure', 'destinationDialog(' + i + ')') +
-          (active.has(String(i))
-            ? btn('Stop', 'stopLive(' + i + ')', 'danger')
-            : btn('Start', 'go([' + i + '])', 'blue')) +
-          '</div>',
-      )
-      .join('') +
+    btn('Broadcast monitor', 'monitorPanel()') +
+      targets
+        .map(
+          (t, i) =>
+            '<div class="row">' +
+            esc(t.name) +
+            '<small>' +
+            t.status +
+            (active.get(String(i))?.codec
+              ? ' · ' + profileName(active.get(String(i)).codec)
+              : '') +
+            '</small><div class="grow"></div>' +
+            btn('Configure', 'destinationDialog(' + i + ')') +
+            (active.has(String(i))
+              ? btn('Stop', 'stopLive(' + i + ')', 'danger')
+              : btn('Start', 'go([' + i + '])', 'blue')) +
+            '</div>',
+        )
+        .join('') +
       '<p>Use the official server URL and stream key from each dashboard. Instagram requires an eligible account. Keys are session-only unless you save them in Windows Credential Manager. FFmpeg receives the destination on its local command line. Confirm publication in each platform dashboard.</p>' +
       (!info.encoder
         ? '<p>Live output needs the Windows app with FFmpeg installed. Restart after installing FFmpeg.</p>'
         : '') +
       btn(
         'Start all configured',
-        'go(targets.map((t,i)=>t.key?i:-1).filter(i=>i>=0))',
+        'go(targets.map((t,i)=>t.key||t.srt?i:-1).filter(i=>i>=0))',
         'blue',
       ) +
       btn('Stop all streams', 'stopLive(-1)', 'danger'),
@@ -427,7 +431,8 @@ function destinationDialog(i) {
   if (active.has(String(i))) return broadcast()
   modal(
     t.name,
-    field('RTMP(S) server', 'server', t.url) +
+    (i === 3 ? btn('Configure SRT caller', 'srtPanel()') : '') +
+      field('RTMP(S) server', 'server', t.url) +
       field('Stream key', 'key', t.key, 'password', 'autocomplete="off"') +
       select(
         'Layout',
@@ -473,6 +478,7 @@ function configure(i, persist = false) {
     return toast(
       'Enter a new key for the changed server or clear the old key first',
     )
+  if (i === 3) Object.assign(targets[i], { srt: null, name: 'Custom RTMP' })
   Object.assign(targets[i], {
     url,
     key: $('key').value.trim(),
@@ -500,14 +506,28 @@ function go(ids) {
   if (probingFps) return toast('Wait for the encoder test to finish')
   if (!info.encoder) return toast('FFmpeg is required in the Windows app')
   ids = ids.filter((i) => !active.has(String(i)))
-  if (!ids.length || ids.some((i) => !targets[i].key || !targets[i].url))
+  if (
+    streamProfile() === 'direct' &&
+    !MediaRecorder.isTypeSupported(directMime)
+  )
+    return toast('Direct H.264 unavailable · select Auto in Settings')
+  if (
+    !ids.length ||
+    ids.some((i) => !targets[i].srt && (!targets[i].key || !targets[i].url))
+  )
     return toast('Configure a server and stream key first')
   if (
     !confirm(
       'Send program video and master audio using ' +
         profileName(streamProfile()) +
         ' to ' +
-        ids.map((i) => targets[i].name).join(', ') +
+        ids
+          .map((i) =>
+            targets[i].srt
+              ? 'SRT ' + targets[i].srt.host + ':' + targets[i].srt.port
+              : targets[i].name,
+          )
+          .join(', ') +
         '?',
     )
   )
@@ -530,25 +550,36 @@ function record() {
   }
   start('record')
 }
-function start(id, codec = streamProfile()) {
+function start(id, codec = streamProfile(), iso = null) {
   resume()
   const t = targets[id],
     canvas = t?.vertical ? portrait : $('program')
+  let video
   try {
     drawOutputs()
-    let video = canvas.captureStream(P.fps).getVideoTracks()[0]
+    const direct = t && codec === 'direct'
+    video =
+      iso != null
+        ? media[iso].srcObject.getVideoTracks()[0].clone()
+        : canvas.captureStream(P.fps).getVideoTracks()[0]
     const rec = new MediaRecorder(
       new MediaStream([
         video,
-        ...mixes[id === 'record' ? 1 : 0].dest.stream.getAudioTracks(),
+        ...mixes[t ? 0 : 1].dest.stream.getAudioTracks(),
       ]),
       {
-        mimeType: 'video/webm;codecs=vp8,opus',
-        videoBitsPerSecond: t ? Math.max(t.rate * 1200, 5000000) : 10000000,
+        mimeType: direct ? directMime : 'video/webm;codecs=vp8,opus',
+        ...(direct ? { videoKeyFrameIntervalDuration: 2000 } : {}),
+        videoBitsPerSecond: direct
+          ? t.rate * 1000
+          : t
+            ? Math.max(t.rate * 1200, 5000000)
+            : 10000000,
       },
     )
     let job = {
       id,
+      iso,
       rec,
       codec,
       video,
@@ -559,6 +590,10 @@ function start(id, codec = streamProfile()) {
       progress: Date.now(),
     }
     active.set(id, job)
+    if (iso != null)
+      video.onended = () => {
+        if (active.get(id) === job) stop(id)
+      }
     rec.ondataavailable = (e) => {
       if (!e.data.size || active.get(id) !== job) return
       job.bytes += e.data.size
@@ -597,7 +632,9 @@ function start(id, codec = streamProfile()) {
         id,
         t
           ? {
-              url: t.url.replace(/\/$/, '') + '/' + t.key,
+              ...(t.srt
+                ? { srt: t.srt }
+                : { url: t.url.replace(/\/$/, '') + '/' + t.key }),
               rate: t.rate,
               fps: P.fps,
               codec,
@@ -607,6 +644,7 @@ function start(id, codec = streamProfile()) {
     else ready(id)
     routes()
   } catch {
+    video?.stop()
     fail(id)
   }
 }
@@ -639,7 +677,9 @@ function pump(job) {
   job.pending = true
   reader.onload = () => {
     if (active.get(job.id) === job)
-      post('chunk', job.id, { data: reader.result.split(',')[1] })
+      post('chunk', job.id, {
+        data: reader.result.slice(reader.result.lastIndexOf(',') + 1),
+      })
   }
   reader.onerror = () => {
     fail(job.id)
@@ -661,7 +701,7 @@ function stop(id) {
   if (id === 'record') {
     $('rec').textContent = 'Saving…'
     recordStart = null
-  } else targets[id].status = 'Stopping'
+  } else if (targets[id]) targets[id].status = 'Stopping'
   routes()
 }
 function fail(id) {
@@ -690,7 +730,7 @@ function fail(id) {
   }
   finish(id, true)
   toast(
-    id === 'record'
+    !targets[id]
       ? 'Recording failed. Check disk space and codec support.'
       : 'Stream failed. Check the server, key, encoder and connection.',
   )
@@ -709,6 +749,10 @@ function finish(id, error = false) {
         native ? 'Recording saved to ' + info.folder : 'Recording downloaded',
       )
   } else if (targets[id]) targets[id].status = error ? 'Failed' : 'Offline'
+  else if (isoIds.includes(id)) {
+    if (!error) toast(id.toUpperCase() + ' saved to ' + info.folder)
+    if ($('outputStats')) monitorPanel()
+  }
   routes()
 }
 native?.addEventListener('message', ({ data: d }) => {
@@ -717,7 +761,19 @@ native?.addEventListener('message', ({ data: d }) => {
     case 'notice':
       toast(d.text)
       break
+    case 'systemLoad':
+      if ($('machine'))
+        $('machine').textContent =
+          'System CPU ' +
+          (d.processor == null ? '—' : d.processor + '%') +
+          ' · Busiest GPU engine ' +
+          (d.peak == null ? '—' : d.peak + '%')
+      break
+    case 'inputClosed':
+      inputClosed()
+      break
     case 'lowSpace':
+      isoIds.forEach(stop)
       if (active.has('record')) stop('record')
       toast(
         'Recording stopped. Less than 512 MB remains on the recording drive.',
@@ -729,6 +785,8 @@ native?.addEventListener('message', ({ data: d }) => {
         break
       }
       if (d.op === 'read' && !active.has(d.id)) {
+        if (d.id === '3')
+          Object.assign(targets[3], { srt: null, name: 'Custom RTMP' })
         Object.assign(targets[d.id], { url: d.server, key: d.key })
         destinationDialog(Number(d.id))
       } else if (d.op === 'forget') {
@@ -783,6 +841,10 @@ native?.addEventListener('message', ({ data: d }) => {
       }
       break
     case 'sending':
+      if (job && Number.isFinite(d.fps)) {
+        job.stats = d
+        job.reportTime = Date.now()
+      }
       if (
         job &&
         !job.retry &&
@@ -826,6 +888,7 @@ window.addEventListener('beforeunload', (e) => {
 })
 setInterval(() => {
   updateHealth()
+  refreshMonitor()
   $('time').textContent = timer(performance.now() - started)
   $('clock').textContent = new Date().toLocaleTimeString()
   for (const [id, job] of active)

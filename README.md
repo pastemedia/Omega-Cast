@@ -1,10 +1,10 @@
-# Omega Cast 0.2.0 RC6 · Windows 11 x64
+# Omega Cast 0.2.0 RC7 · Windows 11 x64
 
 Omega Cast is a Windows studio for LED walls, camera switching, recording and simultaneous landscape and portrait live streams.
 
 **Test-signed prerelease. Windows cannot verify the publisher.**
 
-**[Download the RC6 Windows installer](https://github.com/pastemedia/Omega-Cast/releases/download/v0.2.0-rc.6/Omega-Cast-Setup-RC6-x64.exe)** · [Release notes and checksum](https://github.com/pastemedia/Omega-Cast/releases/tag/v0.2.0-rc.6) · [Comparison](packaging/COMPARISON.md) · [Validation](packaging/VALIDATION.md) · [Build guide](packaging/BUILD.md)
+**[Download the RC7 Windows installer](https://github.com/pastemedia/Omega-Cast/releases/download/v0.2.0-rc.7/Omega-Cast-Setup-RC7-x64.exe)** · [Release notes and checksum](https://github.com/pastemedia/Omega-Cast/releases/tag/v0.2.0-rc.7) · [Comparison](packaging/COMPARISON.md) · [Validation](packaging/VALIDATION.md) · [Build guide](packaging/BUILD.md)
 
 ![Omega Cast Multiview](docs/multiview.png)
 
@@ -12,9 +12,25 @@ This release candidate is for controlled rehearsals. Keep an independent hardwar
 
 ## Install
 
-1. Open Omega-Cast-Setup-RC6-x64.exe on a Windows 11 x64 computer with at least 3 GB free space. Close the old studio first. Setup is per user. It contains the .NET 10 runtime, Microsoft WebView2 x64 offline installer, FFmpeg 9.1, OmegaRenderer and the entire studio. Existing suitable WebView2 installations are reused. Windows provides Direct3D 11 and the graphics drivers. No separate package download is required.
-2. Launch Omega Cast from Start and open Preflight. For the first rehearsal use the sample project, no network, and an extended display without an audience. RC6 uses a self-signed Authenticode test certificate. Windows cannot confirm the publisher. Do not install the test certificate in any trust store. Observe your Windows security policies.
+1. Open Omega-Cast-Setup-RC7-x64.exe on a Windows 11 x64 computer with at least 3 GB free space. Close the old studio first. Setup is per user. It contains the .NET 10 runtime, Microsoft WebView2 x64 offline installer, FFmpeg 9.1, OmegaRenderer and the entire studio. Existing suitable WebView2 installations are reused. Windows provides Direct3D 11 and the graphics drivers. No separate package download is required.
+2. Launch Omega Cast from Start and open Preflight. For the first rehearsal use the sample project, no network, and an extended display without an audience. RC7 uses a self-signed Authenticode test certificate. Windows cannot confirm the publisher. Do not install the test certificate in any trust store. Observe your Windows security policies.
 3. Uninstall via Settings → Apps. The previous portable preview, if present, is a separate copy. Uninstall keeps project state in %LOCALAPPDATA%\OmegaCast, your recordings, Windows credentials and the shared Microsoft WebView2 runtime. Forget saved keys in Go Live or Windows Credential Manager before decommissioning a machine.
+
+## Broadcast monitor and individual recording
+
+Click the status button at the bottom of the studio, or open Settings → Broadcast monitor. On Windows, the monitor samples total CPU and the busiest GPU engine while open. A dash means the counter is unavailable or warming up. FFmpeg progress shows output frame rate, bitrate, speed and dropped frames when reported. These figures describe local work. Check the receiver to verify delivery. The queue measures capture data waiting for the desktop host.
+
+Connect a camera or screen, then select Record separately beside the input. Each ISO recording uses a clone of the source track without Program graphics. Up to four ISO recordings can run alongside Program. Each gets the same Record audio mix. Stop each recording separately and wait for saving to finish. Files in the recording folder include the ISO slot and timestamp. Each WebM gets an MKV remux. MP4 export still refers to the latest Program recording. Rehearse disk throughput and available space before a show.
+
+## Direct H.264 streaming
+
+Choose Settings → Stream encoder → Direct H.264 and Apply settings. On supported WebView2 installations the browser produces H.264 with Opus and FFmpeg copies the video while converting audio to AAC. This skips the VP8 intermediate and second video encode. WebView2 controls the encoder implementation, rate control and actual keyframe spacing. Direct mode does not guarantee hardware acceleration. If unsupported, choose Auto or a tested FFmpeg profile. Program and individual recording remain VP8.
+
+## SRT contribution and distribution
+
+Use Go Live → Custom RTMP → Configure SRT caller for MPEG-TS output. This replaces the custom destination for the session. The receiver must listen first. Use Add source → SRT video to connect to one listening sender. Input is video-only, letterboxed at 960 × 540 and 25 fps. Connect audio separately. Disconnect from Broadcast monitor before changing projects. An input timeout closes the feed after 12 seconds without decoded video. Reconnect through Add source.
+
+Both directions accept a hostname or IPv4 address, port and latency in milliseconds. Use a matching passphrase on both ends for encryption. Empty means unencrypted. SRT settings are session-only and FFmpeg command lines can expose passphrases to local processes. Use a trusted workstation and endpoints.
 
 ## Third-party graphics plugins
 
@@ -38,7 +54,7 @@ Choose Live for the audience wall. Send message under Independent stage display 
 
 In Settings choose the target frame rate, run **Test encoders** and wait for the results before starting a stream. FFmpeg attempts eight 1080p H.264 frames at 6 Mbps per profile without sending video to a server. Choose **Auto · tested hardware first** and Apply settings. Auto prefers the first passing profile in the order NVIDIA NVENC, Intel Quick Sync, AMD AMF and software x264. Test results last for this session and frame rate only. Untested Auto uses software. A hardware startup failure in Auto retries that destination once with x264, even if the initial error was a network failure. Manual encoder choices stay pinned. Check the active profile in Go Live.
 
-This accelerates the final stream encoding stage. WebView2 still captures VP8 and Opus. The local WebM recording, MKV remux and MP4 export are unchanged. The test does not measure sustained throughput or simultaneous GPU session limits. Rehearse with all intended destinations.
+These FFmpeg profiles accelerate the final stream encoding stage. They use VP8 and Opus capture. Direct mode uses a separate path. The local WebM recording, MKV remux and MP4 export are unchanged. The test does not measure sustained throughput or simultaneous GPU session limits. Rehearse with all intended destinations.
 
 ## Picture overlays and custom layouts
 

@@ -1,3 +1,20 @@
+# RC7 validation record
+
+Installer SHA-256
+
+`ad7e5170704486af122c898b4a4c3b7d6ab56e6e26c391a4897c8c6b94571b06`
+
+Test certificate
+
+`sha256 Fingerprint=87:BA:03:B1:34:DA:32:6C:95:D0:C2:FC:24:90:AA:29:B1:5A:7D:57:A7:4D:4B:AF:43:57:1C:33:C6:AE:92:FF`
+
+- This is a test-signed prerelease. SHA-256 Authenticode signatures were verified against the temporary self-signed certificate for the host, Direct3D renderer, installer and installed uninstaller. The certificate has no public trust chain or timestamp. Do not install it in a trust store. Trusted publisher signing is untested.
+- The renderer protocol test, Windows cross-build, dependency pins, extracted payload comparison, RC6 install, RC7 upgrade, installed uninstaller verification and removal passed. Wine simulated an existing WebView2 registration.
+- The new bridge test exposed a bug where a comma in a media MIME type truncated the Windows transfer. The corrected bridge produced valid Matroska and WebM headers. FFprobe identified direct H.264 and separate camera VP8 at 1920 × 1080, both with Opus. FFmpeg decoded the separate recording and the H.264 stream copied to FLV with AAC.
+- Encrypted SRT over loopback delivered H.264 and AAC to a separate Linux FFmpeg receiver. The receive filter produced a 960 × 540 RGBA frame. The listener stopped early by design, resulting in sender I/O diagnostics at shutdown. The RTMP regression decoded video and reported 117 ordered audio packets with a receiver disconnect diagnostic.
+- Chromium tests passed for camera preservation after independent recording, endpoint checks, input buffer handling, simulated encoder and CPU/GPU reports, display isolation, plugin isolation, overlays, Show Runner, Multiview and general studio use.
+- The native Windows transport bridge, real performance counters, GPU selection, LED equipment, four concurrent ISO recordings and sustained service delivery require on-device testing. Direct H.264 was tested using Chromium on Linux. These results do not establish WebView2 driver behavior or guaranteed hardware acceleration.
+
 # RC6 validation record
 
 Installer SHA-256
