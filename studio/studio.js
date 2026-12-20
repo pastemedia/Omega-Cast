@@ -1,0 +1,1201 @@
+'use strict'
+const $ = (id) => document.getElementById(id),
+  native = window.chrome?.webview
+const post = (action, id, extra = {}) =>
+  native?.postMessage({ action, id, ...extra })
+const icon = (n) => '<b data-lucide="' + n + '"></b>',
+  icons = () => lucide.createIcons()
+const esc = (s) =>
+  String(s ?? '').replace(
+    /[&<>"']/g,
+    (c) =>
+      ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[
+        c
+      ],
+  )
+const btn = (text, action, cls = '') =>
+  '<button class="' + cls + '" onclick="' + action + '">' + text + '</button>'
+const field = (label, id, value, type = 'text', extra = '') =>
+  '<label>' +
+  label +
+  '<input id="' +
+  id +
+  '" type="' +
+  type +
+  '" value="' +
+  esc(value) +
+  '" ' +
+  extra +
+  '></label>'
+const select = (label, id, items, value, extra = '') =>
+  '<label>' +
+  label +
+  '<select id="' +
+  id +
+  '" ' +
+  extra +
+  '>' +
+  items
+    .map(
+      (x, i) =>
+        '<option value="' +
+        i +
+        '" ' +
+        (i == value ? 'selected' : '') +
+        '>' +
+        esc(x) +
+        '</option>',
+    )
+    .join('') +
+  '</select></label>'
+const check = (label, id, value) =>
+  field(label, id, '', 'checkbox', value ? 'checked' : '')
+function modal(title, html) {
+  $('heading').textContent = title
+  $('content').innerHTML = html
+  icons()
+  if (!$('panel').open) $('panel').showModal()
+}
+function home() {
+  $('panel').close()
+  $('content').replaceChildren()
+}
+let timeout
+function toast(msg) {
+  let t = $('toast')
+  ;($('panel').open ? $('panel') : document.body).append(t)
+  t.textContent = msg
+  clearTimeout(timeout)
+  timeout = setTimeout(() => (t.textContent = ''), 4000)
+}
+const samples = [
+  ['Main Stage', '1506157786151-b8491531f063'],
+  ['Lead Guitar', '1498038432885-c6f3f1b912ee'],
+  ['Crowd', '1501386761578-eac5c94b800a'],
+  ['Wide Shot', '1470229722913-7c0e2dbbafd3'],
+  ['Acoustic Set', '1521337581100-8ca9a73a5f79'],
+  ['Encore', '1459749411175-04bf5292ceea'],
+]
+const blank = () => ({
+  name: 'New Show',
+  version: 1,
+  sources: [],
+  scenes: [],
+  preview: 0,
+  program: 0,
+  wall: -1,
+  vertical: -1,
+  width: 1920,
+  height: 1080,
+  fit: 1,
+  fps: 30,
+  codec: 0,
+  light: false,
+  simple: false,
+})
+function demo() {
+  let p = blank()
+  p.name = 'Pulse Festival'
+  p.preview = 1
+  p.sources = samples.map(([name, asset]) => ({ name, asset }))
+  p.scenes = samples.map(([name], src) => ({ name, src }))
+  return p
+}
+let revision = 0,
+  P = demo(),
+  media = [],
+  transition,
+  fade = 0,
+  fadeTarget = 0,
+  started = performance.now(),
+  last = 0,
+  frames = 0,
+  wallMode = 'Live',
+  hold,
+  wallWindow
+let db
+const database = new Promise((resolve) => {
+  const req = indexedDB.open('cast-media', 1)
+  req.onupgradeneeded = () => req.result.createObjectStore('files')
+  req.onsuccess = () => {
+    db = req.result
+    resolve(db)
+  }
+  req.onerror = () => resolve(null)
+})
+async function blob(key, file) {
+  if (!(await database)) return
+  return new Promise((resolve) => {
+    const store = db
+      .transaction('files', file ? 'readwrite' : 'readonly')
+      .objectStore('files')
+    const req = file ? store.put(file, key) : store.get(key)
+    req.onsuccess = () => resolve(req.result)
+    req.onerror = () => resolve(null)
+  })
+}
+function save() {
+  try {
+    localStorage.cast = JSON.stringify(P)
+    $('save').textContent = 'Saved locally'
+  } catch {
+    $('save').textContent = 'Save failed'
+  }
+}
+function valid(p) {
+  return (
+    p?.version === 1 &&
+    typeof p.name === 'string' &&
+    Array.isArray(p.scenes) &&
+    Array.isArray(p.sources) &&
+    p.sources.every(
+      (x) =>
+        typeof x?.name === 'string' &&
+        (!x.asset || samples.some((a) => a[1] === x.asset)),
+    ) &&
+    p.scenes.every(
+      (x) =>
+        typeof x?.name === 'string' &&
+        Number.isInteger(x.src) &&
+        p.sources[x.src] &&
+        (!x.title || typeof x.title === 'string'),
+    ) &&
+    [p.preview, p.program].every(
+      (x) =>
+        Number.isInteger(x) && (p.scenes[x] || (!p.scenes.length && x === 0)),
+    ) &&
+    [p.wall, p.vertical].every(
+      (x) => x === -1 || (Number.isInteger(x) && p.scenes[x]),
+    ) &&
+    [p.width, p.height].every(
+      (x) => Number.isInteger(x) && x >= 64 && x <= 4096,
+    ) &&
+    [24, 30, 60].includes(p.fps)
+  )
+}
+async function load(p) {
+  if (!valid(p)) return toast('Invalid project or unsupported version')
+  if (active.size || wallWindow)
+    return toast('Stop recording, streams and LED output first')
+  media.forEach((m) => {
+    m?.pause?.()
+    m?.srcObject?.getTracks().forEach((t) => t.stop())
+    if (m?.src?.startsWith('blob:')) URL.revokeObjectURL(m.src)
+  })
+  stopSchedule()
+  media = []
+  P = p
+  transition = null
+  fade = fadeTarget = 0
+  wallMode = 'Live'
+  home()
+  for (let [i, s] of p.sources.entries()) {
+    if (s.asset) {
+      let m = (media[i] = new Image())
+      m.src = 'assets/' + s.asset + '.jpg'
+    }
+    if (s.key) {
+      let file = await blob(s.key)
+      if (file) attach(file, i)
+    }
+  }
+  render()
+}
+function project() {
+  modal(
+    'Project',
+    field('Show name', 'title', P.name) +
+      '<div class="grid">' +
+      btn(icon('file-plus') + 'New show', 'newShow(false)') +
+      btn(icon('folder-open') + 'Open .ocast', 'pick()') +
+      btn(icon('download') + 'Export project', 'exportShow()') +
+      btn(icon('music') + 'Festival demo', 'newShow(true)') +
+      '</div>' +
+      '<p>Changes save locally. Export a project before replacing it. Media is cached on this computer and can be relinked. Reconnect live devices after opening.</p>' +
+      btn(
+        'Apply name',
+        "$('name').textContent=P.name=$('title').value.trim()||'New Show';save();home()",
+        'blue',
+      ),
+  )
+}
+function newShow(sample) {
+  if (confirm('Replace this show? Export it first to keep a copy.'))
+    load(sample ? demo() : blank())
+}
+function download(data, name) {
+  const a = document.createElement('a')
+  a.href = URL.createObjectURL(data)
+  a.download = name
+  a.click()
+  setTimeout(() => URL.revokeObjectURL(a.href), 60000)
+}
+function exportShow() {
+  download(new Blob([JSON.stringify(P, null, 2)]), P.name + '.ocast')
+}
+function render() {
+  revision++
+  document.body.className =
+    (P.light ? 'light ' : '') + (P.simple ? 'simple' : '')
+  $('name').textContent = P.name
+  $('count').textContent = P.sources.length
+  $('pvName').textContent = P.scenes[P.preview]?.name || 'No scene'
+  $('pgName').textContent = P.scenes[P.program]?.name || 'No scene'
+  $('cards').innerHTML =
+    P.sources
+      .map((s, i) => {
+        let state =
+          P.scenes[P.program]?.src === i
+            ? 'now'
+            : P.scenes[P.preview]?.src === i
+              ? 'next'
+              : ''
+        return (
+          '<button class="card ' +
+          state +
+          '" onclick="choose(' +
+          i +
+          ')" ondblclick="edit()" title="' +
+          esc(s.name) +
+          '"><canvas width="384" height="216" id="src' +
+          i +
+          '"></canvas><small>' +
+          (i + 1) +
+          '</small>' +
+          (state
+            ? '<b class="badge">' + (state === 'now' ? 'PGM' : 'PVW') + '</b>'
+            : '') +
+          '<div>' +
+          icon(
+            s.live ? 'video' : s.asset ? 'image' : s.audio ? 'music' : 'film',
+          ) +
+          '<span>' +
+          esc(s.name) +
+          '</span></div></button>'
+        )
+      })
+      .join('') || btn('+ Import media', 'pick()')
+  $('scenes').innerHTML =
+    P.scenes
+      .map(
+        (s, i) =>
+          '<button class="cue ' +
+          (i === P.preview ? 'active' : '') +
+          '" onclick="cue(' +
+          i +
+          ')" ondblclick="edit()"><small>' +
+          String(i + 1).padStart(2, '0') +
+          '</small><canvas width="144" height="81" id="scene' +
+          i +
+          '"></canvas><span>' +
+          esc(s.name) +
+          '</span><div class="grow"></div>' +
+          (i === P.program
+            ? '<em></em>'
+            : i === P.preview
+              ? '<em style="background:var(--green)"></em>'
+              : '') +
+          '</button>',
+      )
+      .join('') || btn('Add Source', 'addSource()')
+  $('format').textContent = '1080p · ' + P.fps + ' fps'
+  routes()
+  icons()
+  save()
+  syncAudio()
+}
+function choose(src) {
+  if (!P.sources[src]) return
+  let n = P.scenes.findIndex((s) => s.src === src)
+  if (n === -1) n = P.scenes.push({ name: P.sources[src].name, src }) - 1
+  cue(n)
+}
+function cue(i) {
+  if (transition || !P.scenes[i]) return
+  P.preview = i
+  render()
+  if (P.simple) take('Cut')
+}
+function take(effect = $('effect').value) {
+  if (transition || !P.scenes.length) return
+  if (effect === 'Cut') {
+    ;[P.preview, P.program] = [P.program, P.preview]
+    render()
+    return
+  }
+  transition = {
+    effect,
+    start: performance.now(),
+    duration: parseInt($('length').value),
+  }
+  syncAudio()
+}
+function black() {
+  fadeTarget = 1 - fadeTarget
+  $('black').classList.toggle('danger', !!fadeTarget)
+}
+function expand(id) {
+  $(id)
+    .requestFullscreen()
+    .catch(() => toast('Fullscreen unavailable'))
+}
+function scene() {
+  if (!P.sources.length) return addSource()
+  modal(
+    'New scene',
+    field('Scene name', 'sn', 'Scene ' + (P.scenes.length + 1)) +
+      select(
+        'Source',
+        'source',
+        P.sources.map((s) => s.name),
+        0,
+      ) +
+      btn(
+        'Create scene',
+        "P.scenes.push({name:$('sn').value,src:+$('source').value});P.preview=P.scenes.length-1;home();render();edit()",
+        'blue',
+      ),
+  )
+}
+function edit() {
+  let s = P.scenes[P.preview]
+  if (!s) return addSource()
+  const list = P.sources.map((x) => x.name)
+  modal(
+    'Scene inspector',
+    '<canvas id="inspect" width="640" height="360"></canvas>' +
+      field('Name', 'sn', s.name) +
+      select(
+        'Scale',
+        'scale',
+        ['Fit', 'Fill', 'Stretch', 'Original'],
+        s.fit ?? 1,
+      ) +
+      select(
+        'Picture in picture',
+        'pip',
+        ['None', ...list],
+        (s.pip ?? -1) + 1,
+      ) +
+      select('Background', 'bg', ['Black', ...list], (s.bg ?? -1) + 1) +
+      check('Remove green screen', 'green', s.green) +
+      field(
+        'Opacity %',
+        'opacity',
+        s.opacity ?? 100,
+        'range',
+        'min="0" max="100"',
+      ) +
+      field(
+        'Rotation',
+        'rotation',
+        s.rotation || 0,
+        'range',
+        'min="-180" max="180"',
+      ) +
+      field('Zoom %', 'zoom', s.zoom || 100, 'range', 'min="25" max="300"') +
+      field(
+        'Horizontal offset',
+        'ox',
+        s.x || 0,
+        'range',
+        'min="-100" max="100"',
+      ) +
+      field(
+        'Vertical offset',
+        'oy',
+        s.y || 0,
+        'range',
+        'min="-100" max="100"',
+      ) +
+      field(
+        'Brightness',
+        'bright',
+        s.bright || 100,
+        'range',
+        'min="10" max="200"',
+      ) +
+      field('Title', 'title', s.title) +
+      field('Subtitle', 'sub', s.sub) +
+      field('Accent', 'color', s.color || '#377af6', 'color') +
+      '<div class="row">' +
+      btn('Graphics', 'applyScene();graphics()') +
+      btn('Duplicate', 'duplicateScene()') +
+      btn('Remove', 'removeScene()') +
+      btn('Apply', 'applyScene()', 'blue') +
+      '</div>',
+  )
+}
+function draft() {
+  return {
+    ...P.scenes[P.preview],
+    name: $('sn').value,
+    fit: +$('scale').value,
+    pip: $('pip').value - 1,
+    bg: $('bg').value - 1,
+    green: $('green').checked,
+    opacity: +$('opacity').value,
+    rotation: +$('rotation').value,
+    zoom: +$('zoom').value,
+    x: +$('ox').value,
+    y: +$('oy').value,
+    bright: +$('bright').value,
+    title: $('title').value,
+    sub: $('sub').value,
+    color: $('color').value,
+  }
+}
+function applyScene() {
+  P.scenes[P.preview] = draft()
+  home()
+  render()
+}
+function duplicateScene() {
+  const s = draft()
+  s.name += ' copy'
+  P.preview = P.scenes.push(s) - 1
+  home()
+  render()
+}
+const titles = [
+  'Speaker',
+  'Artist',
+  'Panelist',
+  'Host',
+  'Guest of honour',
+  'Sponsor',
+  'Opening',
+  'Interval',
+  'Welcome',
+  'Closing',
+  'Lyrics',
+  'Announcement',
+  'Breaking news',
+  'Venue',
+  'Event',
+  'Session',
+  'Next up',
+  'Thank you',
+  'Local time',
+  'Countdown',
+]
+function graphics() {
+  let s = P.scenes[P.preview]
+  if (!s) return addSource()
+  modal(
+    'Graphics · Preview scene',
+    select('Template', 'template', titles, s.style || 0) +
+      field('Title', 'title', s.title) +
+      field('Subtitle', 'sub', s.sub) +
+      field('Accent', 'color', s.color || '#406fff', 'color') +
+      field('Countdown seconds', 'secs', 300, 'number') +
+      btn(
+        'Apply to preview',
+        "Object.assign(P.scenes[P.preview],{style:+$('template').value,title:$('title').value,sub:$('sub').value,color:$('color').value,end:Date.now()+1000*Number($('secs').value)});home();render()",
+        'blue',
+      ) +
+      btn(
+        'Remove graphic',
+        "Object.assign(P.scenes[P.preview],{title:'',sub:'',style:0});home();render()",
+      ),
+  )
+}
+function runner() {
+  modal(
+    'Show Runner',
+    P.scenes
+      .map(
+        (s, i) =>
+          '<div class="row"><small>' +
+          (i + 1) +
+          '</small>' +
+          esc(s.name) +
+          '<div class="grow"></div>' +
+          btn(
+            i === P.program ? 'Program' : 'Take',
+            'runCue(' + i + ')',
+            i === P.program ? 'danger' : '',
+          ) +
+          btn(icon('settings-2'), 'cueSettings(' + i + ')') +
+          btn(icon('arrow-up'), 'moveCue(' + i + ')') +
+          '</div>',
+      )
+      .join('') +
+      btn('Next cue', 'runCue((P.program+1)%P.scenes.length)', 'blue') +
+      btn('Add scene', 'scene()') +
+      btn(
+        deadline ? 'Stop timed playback' : 'Timed playback',
+        deadline ? 'stopSchedule();runner()' : 'playlist()',
+      ),
+  )
+}
+function runCue(i) {
+  if (!P.scenes[i] || transition) return
+  stopSchedule()
+  P.preview = i
+  take('Cut')
+  for (let k of ['wall', 'vertical']) {
+    const n = P.scenes[i][k]
+    if (Number.isInteger(n) && (n === -1 || P.scenes[n])) P[k] = n
+  }
+  render()
+  runner()
+}
+function moveCue(i) {
+  if (!i || transition) return
+  stopSchedule()
+  ;[P.scenes[i - 1], P.scenes[i]] = [P.scenes[i], P.scenes[i - 1]]
+  for (let key of ['preview', 'program', 'wall', 'vertical'])
+    P[key] = P[key] === i ? i - 1 : P[key] === i - 1 ? i : P[key]
+  for (let s of P.scenes)
+    for (let k of ['wall', 'vertical'])
+      if (k in s) s[k] = s[k] === i ? i - 1 : s[k] === i - 1 ? i : s[k]
+  render()
+  runner()
+}
+const pad = (x) => String(x).padStart(2, '0')
+function timer(ms) {
+  let n = Math.max(0, Math.floor(ms / 1000))
+  return [Math.floor(n / 3600), Math.floor(n / 60) % 60, n % 60]
+    .map(pad)
+    .join(':')
+}
+function art(c, s, w, h) {
+  let k = Number(s.style) || 0,
+    title =
+      k === 18
+        ? new Date().toLocaleTimeString()
+        : k === 19
+          ? timer(s.end - Date.now())
+          : s.title
+  if (!title && !s.sub) return
+  c.save()
+  let u = Math.min(w / 16, h / 9)
+  c.translate(w / 2, h / 2)
+  c.scale(u, u)
+  let center = (k >= 6 && k <= 11) || k >= 14,
+    right = k % 3 === 1
+  c.translate(
+    center ? 0 : right ? (w / u) * 0.44 : (-w / u) * 0.44,
+    center ? 0 : (h / u) * 0.38,
+  )
+  c.textAlign = center ? 'center' : right ? 'right' : 'left'
+  let max = (w / u) * 0.86
+  if (center) {
+    c.fillStyle = '#08091097'
+    c.fillRect(-w / u / 2, -h / u / 2, w / u, h / u)
+  } else {
+    c.fillStyle = '#0a0c15db'
+    let len = Math.min(9, max)
+    c.fillRect(right ? -len - 0.26 : -0.26, -1.02, len + 0.52, 1.56)
+    max = len
+  }
+  c.fillStyle = s.color || '#387aff'
+  c.fillRect(center ? -1 : right ? -2 : 0, center ? 0.26 : -1.05, 2, 0.09)
+  c.scale(0.01, 0.01)
+  c.fillStyle = '#fff'
+  c.font = 'bold ' + (center ? 87 : 54) + 'px "Segoe UI",sans-serif'
+  c.fillText(title || '', 0, -22, max * 100)
+  c.font = '32px "Segoe UI",sans-serif'
+  c.fillText(s.sub || '', 0, center ? 85 : 28, max * 100)
+  c.restore()
+}
+function paint(c, s, w, h, override) {
+  if (!s) return
+  if (s.bg >= 0 && media[s.bg]) paint(c, { src: s.bg }, w, h)
+  let m = media[s.src],
+    a = m?.videoWidth || m?.naturalWidth,
+    b = m?.videoHeight || m?.naturalHeight
+  if (a && b && (!(m instanceof HTMLVideoElement) || m.readyState >= 2)) {
+    let fit = override ?? s.fit ?? 1,
+      r =
+        fit === 0
+          ? Math.min(w / a, h / b)
+          : fit === 3
+            ? 1
+            : Math.max(w / a, h / b)
+    let z = (s.zoom || 100) / 100,
+      dw = (fit === 2 ? w : a * r) * z,
+      dh = (fit === 2 ? h : b * r) * z
+    c.save()
+    if (s.bright && s.bright !== 100) c.filter = 'brightness(' + s.bright + '%)'
+    c.globalAlpha *= (s.opacity ?? 100) / 100
+    c.translate(w / 2 + ((s.x || 0) * w) / 100, h / 2 + ((s.y || 0) * h) / 100)
+    c.rotate(((s.rotation || 0) * Math.PI) / 180)
+    if (s.green) {
+      if (applyKey === undefined) {
+        applyKey = createKeyer()
+        if (!applyKey) toast('Green screen requires WebGL')
+      }
+      if (applyKey) m = applyKey(m, a, b)
+    }
+    c.drawImage(m, -dw / 2, -dh / 2, dw, dh)
+    c.restore()
+  } else if (!m) {
+    c.fillStyle = '#aaa'
+    c.textAlign = 'center'
+    c.font = w / 24 + 'px sans-serif'
+    c.fillText('Source offline', w / 2, h / 2)
+  }
+  if (s.pip >= 0 && media[s.pip]) {
+    c.save()
+    c.translate(w * 0.64, h * 0.05)
+    c.beginPath()
+    c.rect(0, 0, w * 0.32, h * 0.32)
+    c.clip()
+    paint(c, { src: s.pip }, w * 0.32, h * 0.32)
+    c.restore()
+  }
+  art(c, s, w, h)
+}
+function draw(canvas, s, program = false, fit) {
+  const live =
+    media[s?.bg] instanceof HTMLVideoElement ||
+    media[s?.src] instanceof HTMLVideoElement ||
+    media[s?.pip] instanceof HTMLVideoElement
+  const signature = [
+    revision,
+    s?.src,
+    media[s?.src]?.naturalWidth,
+    media[s?.pip]?.naturalWidth,
+    media[s?.bg]?.naturalWidth,
+    s?.style >= 18 ? Math.floor(Date.now() / 1000) : 0,
+    program ? fade : 0,
+    fit,
+    canvas.width,
+    canvas.height,
+  ].join(':')
+  const force =
+    canvas.id === 'inspect' ||
+    (canvas === led && program && !!transition) ||
+    (program && (transition || active.size))
+  if (!force && !live && signature === canvas.cached) return
+  canvas.cached = force ? null : signature
+  const c = canvas.getContext('2d'),
+    w = canvas.width,
+    h = canvas.height
+  c.fillStyle = 'black'
+  c.fillRect(0, 0, w, h)
+  paint(c, s, w, h, fit)
+  if (program && transition) {
+    const t = transition,
+      progress = Math.min(1, (performance.now() - t.start) / t.duration)
+    c.save()
+    if (t.effect === 'Wipe') {
+      c.beginPath()
+      c.rect(0, 0, w * progress, h)
+      c.clip()
+    } else if (t.effect === 'Fade') c.globalAlpha = progress
+    else {
+      c.fillStyle = 'black'
+      c.globalAlpha = Math.min(1, progress * 2)
+      c.fillRect(0, 0, w, h)
+      c.globalAlpha = Math.max(0, progress * 2 - 1)
+    }
+    paint(c, P.scenes[P.preview], w, h, fit)
+    c.restore()
+  }
+  if (program && fade) {
+    c.fillStyle = 'rgba(0,0,0,' + fade + ')'
+    c.fillRect(0, 0, w, h)
+  }
+}
+function frame(now) {
+  requestAnimationFrame(frame)
+  if (now - last < 1000 / P.fps - 2) return
+  let delta = now - last
+  last = now
+  frames++
+  if (transition && now - transition.start >= transition.duration) {
+    transition = null
+    take('Cut')
+  }
+  fade = Math.min(1, Math.max(0, fade + ((fadeTarget ? 1 : -1) * delta) / 500))
+  draw($('preview'), P.scenes[P.preview])
+  draw($('program'), P.scenes[P.program], true)
+  if ($('inspect')) draw($('inspect'), draft())
+  drawOutputs()
+  if (frames % 4 === 1) {
+    P.sources.forEach((s, i) => {
+      if ($('src' + i)) draw($('src' + i), { src: i })
+    })
+    P.scenes.forEach((s, i) => {
+      if ($('scene' + i)) draw($('scene' + i), s)
+    })
+    meters()
+  }
+}
+let relink = -1
+function pick(i = -1) {
+  relink = i
+  $('files').value = ''
+  $('files').click()
+}
+$('files').onchange = (e) => importFiles([...e.target.files])
+document.ondragover = (e) => e.preventDefault()
+document.ondrop = (e) => {
+  e.preventDefault()
+  relink = -1
+  importFiles([...e.dataTransfer.files])
+}
+async function importFiles(files) {
+  home()
+  resume()
+  for (const file of files) {
+    if (/\.pdf$/i.test(file.name)) {
+      try {
+        await importDeck(file)
+      } catch {
+        toast('Cannot open PDF. Check the file or remove password protection.')
+      }
+      continue
+    }
+    if (file.name.endsWith('.ocast')) {
+      try {
+        await load(JSON.parse(await file.text()))
+      } catch {
+        toast('Unable to open project')
+      }
+      return
+    }
+    if (!/^(video|image|audio)\//.test(file.type)) {
+      toast('Unsupported file format')
+      continue
+    }
+    let key = crypto.randomUUID(),
+      s = { name: file.name, key, audio: file.type.startsWith('audio') }
+    if (!(await blob(key, file)))
+      toast('Could not cache media. Relink after opening.')
+    let i = relink < 0 ? append(s) : relink
+    if (relink >= 0) {
+      media[i]?.pause?.()
+      P.sources[i] = s
+      relink = -1
+    }
+    attach(file, i)
+    render()
+  }
+}
+function append(source) {
+  let src = P.sources.push(source) - 1
+  P.preview = P.scenes.push({ name: source.name, src }) - 1
+  return src
+}
+function attach(file, i) {
+  let image = file.type.startsWith('image'),
+    m = (media[i] = document.createElement(
+      image ? 'img' : file.type.startsWith('audio') ? 'audio' : 'video',
+    ))
+  m.onerror = () =>
+    toast('Cannot decode ' + file.name + '. Try another format.')
+  m.src = URL.createObjectURL(file)
+  if (!image) {
+    m.loop = P.sources[i].loop ?? true
+    m.playsInline = true
+    m.preload = 'auto'
+    m.onloadeddata = () => syncAudio()
+    connectMedia(m)
+  }
+}
+function library() {
+  modal(
+    'Media library',
+    field('Search', 'search', '', 'search', 'oninput="filterMedia()"') +
+      '<div id="results"></div>' +
+      btn('Import media', 'pick()', 'blue'),
+  )
+  filterMedia()
+}
+function filterMedia() {
+  $('results').innerHTML = P.sources
+    .map((s, i) =>
+      s.name.toLowerCase().includes($('search').value.toLowerCase())
+        ? '<div class="row" style="margin:8px 0"><span style="max-width:45%;overflow:hidden">' +
+          esc(s.name) +
+          '</span><div class="grow"></div>' +
+          btn('Preview', 'choose(' + i + ');home()') +
+          (s.key
+            ? btn('Relink', 'pick(' + i + ')')
+            : s.live
+              ? btn('Reconnect', 'capture(' + !!s.screen + ',' + i + ')')
+              : '') +
+          (s.key && media[i]?.play
+            ? btn('Playback', 'player(' + i + ')')
+            : '') +
+          '</div>'
+        : '',
+    )
+    .join('')
+}
+function player(i) {
+  let m = media[i]
+  modal(
+    'Playback',
+    field(
+      'Position',
+      'pos',
+      m.currentTime,
+      'range',
+      'min="0" max="' +
+        (m.duration || 0) +
+        '" oninput="media[' +
+        i +
+        '].currentTime=+this.value"',
+    ) +
+      check('Loop', 'loop', m.loop) +
+      btn(
+        'Play / Pause',
+        'media[' +
+          i +
+          '].paused?media[' +
+          i +
+          '].play():media[' +
+          i +
+          '].pause()',
+      ) +
+      btn(
+        'Apply',
+        'media[' +
+          i +
+          '].loop=P.sources[' +
+          i +
+          "].loop=$('loop').checked;save();home()",
+        'blue',
+      ),
+  )
+}
+async function addSource() {
+  modal(
+    'Add source',
+    '<div class="grid">' +
+      btn(icon('folder') + 'Media files', 'pick()') +
+      btn(icon('video') + 'Camera', 'capture(false)') +
+      btn(icon('monitor') + 'Share screen', 'capture(true)') +
+      btn(icon('mic') + 'Microphone', 'mic()') +
+      '</div><div id="devices"></div><p>Drop photos, audio or video directly into the studio. Use Share screen to present a slide window.</p>',
+  )
+  try {
+    let devices = await navigator.mediaDevices.enumerateDevices()
+    if ($('devices'))
+      $('devices').innerHTML = ['videoinput', 'audioinput']
+        .map((kind, i) => {
+          let list = devices.filter((d) => d.kind === kind)
+          return list.length
+            ? '<label>' +
+                (i ? 'Microphone' : 'Camera') +
+                '<select id="' +
+                kind +
+                '">' +
+                list
+                  .map(
+                    (d, j) =>
+                      '<option value="' +
+                      esc(d.deviceId) +
+                      '">' +
+                      esc(d.label || 'Default ' + (j + 1)) +
+                      '</option>',
+                  )
+                  .join('') +
+                '</select></label>'
+            : ''
+        })
+        .join('')
+  } catch {}
+}
+async function capture(screen, i = -1) {
+  try {
+    resume()
+    let device = $('videoinput')?.value
+    let stream = screen
+      ? await navigator.mediaDevices.getDisplayMedia({
+          video: true,
+          audio: true,
+        })
+      : await navigator.mediaDevices.getUserMedia({
+          video: {
+            width: { ideal: 1920 },
+            deviceId: device ? { exact: device } : undefined,
+          },
+        })
+    let track = stream.getVideoTracks()[0]
+    if (i < 0) i = append({ name: track.label || 'Camera', live: true, screen })
+    media[i]?.srcObject?.getTracks().forEach((t) => t.stop())
+    const m = (media[i] = document.createElement('video'))
+    m.muted = true
+    m.srcObject = stream
+    track.onended = () => {
+      if (media[i] === m) {
+        m.node?.disconnect()
+        media[i] = null
+        toast('Capture ended')
+        render()
+      }
+    }
+    if (stream.getAudioTracks().length) {
+      let input = ctx.createMediaStreamSource(stream)
+      m.node = ctx.createGain()
+      input.connect(m.node).connect(channels[2].gain)
+    }
+    await m.play()
+    home()
+    render()
+  } catch {
+    toast('Capture unavailable. Check device access and permissions.')
+  }
+}
+let ctx,
+  destination,
+  monitorGain,
+  limiter,
+  channels = [],
+  microphone,
+  eq,
+  delay
+const labels = ['Microphone', 'Media', 'Screen audio', 'Master']
+function audio() {
+  if (ctx) return
+  ctx = new AudioContext({ sampleRate: 48000 })
+  destination = ctx.createMediaStreamDestination()
+  limiter = ctx.createDynamicsCompressor()
+  limiter.threshold.value = -4
+  limiter.ratio.value = 16
+  monitorGain = ctx.createGain()
+  monitorGain.gain.value = 0
+
+  channels = labels.map(() => {
+    let gain = ctx.createGain(),
+      meter = ctx.createAnalyser()
+    meter.fftSize = 512
+    gain.connect(meter)
+    return { gain, meter, muted: false, value: 1 }
+  })
+  buildBuses()
+  eq = ctx.createBiquadFilter()
+  eq.type = 'peaking'
+  eq.frequency.value = 2600
+  delay = ctx.createDelay(2)
+  eq.connect(delay).connect(channels[0].gain)
+}
+function resume() {
+  audio()
+  ctx.resume().catch(() => {})
+}
+document.addEventListener('pointerdown', resume)
+function connectMedia(m) {
+  audio()
+  m.node = ctx.createGain()
+  ctx.createMediaElementSource(m).connect(m.node).connect(channels[1].gain)
+}
+function syncAudio() {
+  media.forEach((m, i) => {
+    if (!m?.node) return
+    let live =
+      P.scenes[P.program]?.src === i ||
+      !!(transition && P.scenes[P.preview]?.src === i)
+    m.node.gain.setTargetAtTime(live ? 1 : 0, ctx.currentTime, 0.015)
+    if (!m.srcObject) {
+      if (
+        live ||
+        [P.program, P.preview, P.wall, P.vertical].some((n) =>
+          [P.scenes[n]?.src, P.scenes[n]?.bg, P.scenes[n]?.pip].includes(i),
+        )
+      )
+        m.play().catch(() => {})
+      else m.pause()
+    }
+  })
+}
+async function mic() {
+  try {
+    resume()
+    let id = $('audioinput')?.value
+    let stream = await navigator.mediaDevices.getUserMedia({
+      audio: {
+        noiseSuppression: true,
+        echoCancellation: true,
+        deviceId: id ? { exact: id } : undefined,
+      },
+    })
+    stopMic()
+    microphone = stream
+    ctx.createMediaStreamSource(stream).connect(eq)
+    home()
+    toast('Microphone connected')
+  } catch {
+    toast('Microphone unavailable. Check permissions.')
+  }
+}
+function stopMic() {
+  microphone?.getTracks().forEach((t) => t.stop())
+  microphone = null
+}
+function audioSettings() {
+  resume()
+  modal(
+    'Audio processing',
+    btn('Audio routing and ducking', 'audioRoutes()') +
+      check('Monitor mix · use headphones', 'monitor', monitorGain.gain.value) +
+      field(
+        'Mic delay (ms)',
+        'delay',
+        delay.delayTime.value * 1000,
+        'number',
+        'min="0" max="2000"',
+      ) +
+      field(
+        'Voice presence (dB)',
+        'presence',
+        eq.gain.value,
+        'range',
+        'min="-12" max="12"',
+      ) +
+      field(
+        'Limiter threshold (dB)',
+        'limit',
+        limiter.threshold.value,
+        'range',
+        'min="-40" max="0"',
+      ) +
+      btn(
+        'Apply',
+        "monitorGain.gain.value=+$('monitor').checked;delay.delayTime.value=Math.max(0,Math.min(2,$('delay').value/1000));eq.gain.value=+$('presence').value;mixes.forEach(m=>m.compressor.threshold.value=+$('limit').value);home()",
+        'blue',
+      ) +
+      btn(
+        microphone ? 'Disconnect microphone' : 'Connect microphone',
+        microphone ? 'stopMic();home()' : 'mic()',
+      ),
+  )
+}
+function mixer() {
+  $('mixer').innerHTML = labels
+    .map(
+      (name, i) =>
+        '<div class="track">' +
+        icon(['mic', 'music', 'monitor', 'audio-lines'][i]) +
+        '<span>' +
+        name +
+        '</span><div class="meter"><div id="meter' +
+        i +
+        '"></div></div><input aria-label="' +
+        name +
+        '" type="range" min="0" max="150" value="100" oninput="volume(' +
+        i +
+        ',this.value/100)"><small id="db' +
+        i +
+        '">0 dB</small><button id="mute' +
+        i +
+        '" onclick="mute(' +
+        i +
+        ')" title="Mute ' +
+        name +
+        '">' +
+        icon('volume-2') +
+        '</button></div>',
+    )
+    .join('')
+  icons()
+}
+function volume(i, v) {
+  resume()
+  let ch = channels[i]
+  ch.value = v
+  ch.gain.gain.value = ch.muted ? 0 : v
+  if (i === 3)
+    mixes.slice(1).forEach((m) => (m.fader.gain.value = ch.gain.gain.value))
+  $('db' + i).textContent = (v ? Math.round(20 * Math.log10(v)) : '−∞') + ' dB'
+}
+function mute(i) {
+  resume()
+  let ch = channels[i]
+  ch.muted = !ch.muted
+  volume(i, ch.value)
+  $('mute' + i).innerHTML = icon(ch.muted ? 'volume-x' : 'volume-2')
+  $('mute' + i).style.color = ch.muted ? 'var(--red)' : ''
+  icons()
+}
+const pcm = new Float32Array(512)
+function meters() {
+  channels.forEach(({ meter }, i) => {
+    meter.getFloatTimeDomainData(pcm)
+    let peak = Math.max(...pcm, -Math.min(...pcm))
+    if (i === 0) updateDucking(peak)
+    $('meter' + i).style.clipPath =
+      'inset(0 ' + Math.min(100, Math.max(0, -35 * Math.log10(peak))) + '% 0 0)'
+  })
+}
+document.onkeydown = (e) => {
+  if ($('panel').open || e.target.matches('input,select,textarea')) return
+  if (e.ctrlKey && e.key === 's') {
+    e.preventDefault()
+    exportShow()
+    return
+  }
+  if (
+    e.key === 'Enter' &&
+    e.target.matches('button') &&
+    e.target.matches(':focus-visible')
+  )
+    return
+  if (e.code === 'Space' || e.key === 'Enter') {
+    e.preventDefault()
+    if (!e.repeat) take(e.code === 'Space' ? undefined : 'Cut')
+  }
+  if (/^[1-9]$/.test(e.key)) choose(+e.key - 1)
+  if (e.key === 'Escape' && wallWindow) setMode('Blackout')
+}
+
+async function importDeck(file) {
+  const pdf = await import('./pdf.js')
+  pdf.GlobalWorkerOptions.workerSrc = './pdf.worker.js'
+  const doc = await pdf.getDocument({
+    data: await file.arrayBuffer(),
+    isEvalSupported: false,
+  }).promise
+  try {
+    for (let i = 1; i <= doc.numPages; i++) {
+      toast('Preparing slide ' + i + ' / ' + doc.numPages)
+      const page = await doc.getPage(i),
+        base = page.getViewport({ scale: 1 })
+      const viewport = page.getViewport({
+        scale: Math.min(1920 / base.width, 1080 / base.height),
+      })
+      const canvas = surface(
+        Math.ceil(viewport.width),
+        Math.ceil(viewport.height),
+      )
+      await page.render({ canvasContext: canvas.getContext('2d'), viewport })
+        .promise
+      let data = await new Promise((done) => canvas.toBlob(done))
+      await importFiles([
+        new File([data], file.name + ' · ' + i, { type: 'image/png' }),
+      ])
+      P.scenes[P.preview].fit = 0
+      save()
+      page.cleanup()
+    }
+  } finally {
+    await doc.destroy()
+  }
+  toast('Slides added to the show')
+}
+
+function removeScene() {
+  if (active.size || transition || wallWindow)
+    return toast('Stop active outputs and transitions before removing a scene')
+  const index = P.preview
+  if (!confirm('Remove this scene? The source stays in the media library.'))
+    return
+  stopSchedule()
+  P.scenes.splice(index, 1)
+  function shift(n) {
+    return n === index ? -1 : n > index ? n - 1 : n
+  }
+  for (const item of [P, ...P.scenes])
+    for (const key of ['wall', 'vertical'])
+      if (key in item) item[key] = shift(item[key])
+  P.program = Math.max(0, shift(P.program))
+  P.preview = Math.max(0, index - 1)
+  home()
+  render()
+}

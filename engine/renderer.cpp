@@ -1,0 +1,205 @@
+#define WIN32_LEAN_AND_MEAN
+#define NOMINMAX
+#include <windows.h>
+#include <d3d11.h>
+#include <d3dcompiler.h>
+#include <wrl/client.h>
+#include <algorithm>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include "protocol.h"
+using Microsoft::WRL::ComPtr;
+using namespace Cast;
+
+// The studio supplies RGBA frames. The renderer owns scanout, calibration,
+// alignment patterns and the emergency latch independent of the UI event loop.
+constexpr char shader[] = R"(
+Texture2D image : register(t0);
+SamplerState linearClamp : register(s0);
+cbuffer Settings : register(b0) { float mode; float gain; float curve; float unused; };
+struct V { float4 p : SV_POSITION; float2 uv : TEXCOORD0; };
+V vs(uint id : SV_VertexID) {
+    V v;
+    v.uv=float2((id<<1)&2,id&2);
+    v.p=float4(v.uv*float2(2,-2)+float2(-1,1),0,1);
+    return v;
+}
+float4 ps(V v) : SV_TARGET {
+    if(mode==1) return float4(0,0,0,1);
+    if(mode==2){
+        uint i=min(7u,(uint)(v.uv.x*8));
+        return float4((i&2)==0?1:0,i<4?1:0,(i&1)==0?1:0,1);
+    }
+    if(mode==3){
+        float2 lines=abs(frac(v.uv*float2(16,9)+0.5)-0.5);
+        float2 center=abs(v.uv-0.5);
+        if(center.x<0.001 || center.y<0.002) return float4(0,1,0.5,1);
+        return min(lines.x,lines.y)<0.012?float4(1,1,1,1):float4(0,0,0,1);
+    }
+    float3 color=image.Sample(linearClamp,v.uv).rgb;
+    return float4(pow(saturate(color*gain),1.0/curve),1);
+}
+)";
+void check(HRESULT result) {
+    if(FAILED(result)) throw result;
+}
+struct Pipeline {
+    ComPtr<ID3D11Device> device;
+    ComPtr<ID3D11DeviceContext> context;
+    ComPtr<IDXGISwapChain> swap;
+    ComPtr<ID3D11RenderTargetView> target;
+    ComPtr<ID3D11VertexShader> vertex;
+    ComPtr<ID3D11PixelShader> pixel;
+    ComPtr<ID3D11SamplerState> sampler;
+    ComPtr<ID3D11Buffer> params;
+    ComPtr<ID3D11Texture2D> texture;
+    ComPtr<ID3D11ShaderResourceView> view;
+    UINT width=0,height=0;
+    bool software=false;
+    void init(HWND hwnd, UINT w, UINT h) {
+        DXGI_SWAP_CHAIN_DESC desc{};
+        desc.BufferDesc.Width=w; desc.BufferDesc.Height=h;
+        desc.BufferDesc.Format=DXGI_FORMAT_R8G8B8A8_UNORM;
+        desc.SampleDesc.Count=1; desc.BufferUsage=DXGI_USAGE_RENDER_TARGET_OUTPUT;
+        desc.BufferCount=2; desc.OutputWindow=hwnd; desc.Windowed=TRUE;
+        desc.SwapEffect=DXGI_SWAP_EFFECT_FLIP_DISCARD;
+        auto create=[&](D3D_DRIVER_TYPE kind) {
+            return D3D11CreateDeviceAndSwapChain(nullptr,kind,nullptr,0,nullptr,0,
+                D3D11_SDK_VERSION,&desc,&swap,&device,nullptr,&context);
+        };
+        if(FAILED(create(D3D_DRIVER_TYPE_HARDWARE))){
+            check(create(D3D_DRIVER_TYPE_WARP));
+            software=true;
+        }
+        ComPtr<IDXGIFactory> factory;
+        check(swap->GetParent(IID_PPV_ARGS(&factory)));
+        check(factory->MakeWindowAssociation(hwnd,DXGI_MWA_NO_ALT_ENTER));
+        ComPtr<ID3D11Texture2D> back;
+        check(swap->GetBuffer(0,IID_PPV_ARGS(&back)));
+        check(device->CreateRenderTargetView(back.Get(),nullptr,&target));
+        auto compile=[](const char* entry,const char* profile){
+            ComPtr<ID3DBlob> binary,errors;
+            check(D3DCompile(shader,sizeof(shader)-1,nullptr,nullptr,nullptr,entry,profile,
+                             D3DCOMPILE_ENABLE_STRICTNESS,0,&binary,&errors));
+            return binary;
+        };
+        auto vs=compile("vs","vs_4_0"), ps=compile("ps","ps_4_0");
+        check(device->CreateVertexShader(vs->GetBufferPointer(),vs->GetBufferSize(),nullptr,&vertex));
+        check(device->CreatePixelShader(ps->GetBufferPointer(),ps->GetBufferSize(),nullptr,&pixel));
+        D3D11_SAMPLER_DESC sd{};
+        sd.Filter=D3D11_FILTER_MIN_MAG_MIP_LINEAR;
+        sd.AddressU=sd.AddressV=sd.AddressW=D3D11_TEXTURE_ADDRESS_CLAMP;
+        sd.ComparisonFunc=D3D11_COMPARISON_NEVER; sd.MaxLOD=D3D11_FLOAT32_MAX;
+        check(device->CreateSamplerState(&sd,&sampler));
+        D3D11_BUFFER_DESC bd{};
+        bd.BindFlags=D3D11_BIND_CONSTANT_BUFFER; bd.ByteWidth=16;
+        check(device->CreateBuffer(&bd,nullptr,&params));
+        D3D11_VIEWPORT vp{0,0,float(w),float(h),0,1};
+        context->RSSetViewports(1,&vp);
+        context->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
+        context->VSSetShader(vertex.Get(),nullptr,0);
+        context->PSSetShader(pixel.Get(),nullptr,0);
+        context->PSSetSamplers(0,1,sampler.GetAddressOf());
+        context->PSSetConstantBuffers(0,1,params.GetAddressOf());
+    }
+    void upload(UINT w,UINT h,const void* data){
+        if(!valid(w,h))throw E_INVALIDARG;
+        if(w!=width||h!=height){
+            D3D11_TEXTURE2D_DESC desc{};
+            desc.Width=w;desc.Height=h;desc.MipLevels=desc.ArraySize=desc.SampleDesc.Count=1;
+            desc.Format=DXGI_FORMAT_R8G8B8A8_UNORM;
+            desc.BindFlags=D3D11_BIND_SHADER_RESOURCE;
+            check(device->CreateTexture2D(&desc,nullptr,&texture));
+            check(device->CreateShaderResourceView(texture.Get(),nullptr,&view));
+            width=w;height=h;
+        }
+        context->UpdateSubresource(texture.Get(),0,nullptr,data,w*4,0);
+    }
+    void draw(Mode mode,UINT gain,UINT gamma){
+        float values[]={float(mode),std::min(gain,150u)/100.f,std::clamp(gamma,50u,250u)/100.f,0};
+        context->UpdateSubresource(params.Get(),0,nullptr,values,0,0);
+        context->PSSetShaderResources(0,1,view.GetAddressOf());
+        context->OMSetRenderTargets(1,target.GetAddressOf(),nullptr);
+        context->Draw(3,0);
+        check(swap->Present(1,0));
+    }
+};
+struct Display { const wchar_t* name; RECT bounds{}; };
+BOOL CALLBACK findDisplay(HMONITOR handle,HDC,LPRECT,LPARAM arg){
+    auto& d=*reinterpret_cast<Display*>(arg);
+    MONITORINFOEXW info{}; info.cbSize=sizeof(info);
+    if(GetMonitorInfoW(handle,&info)&&!wcscmp(info.szDevice,d.name)){
+        d.bounds=info.rcMonitor;return FALSE;
+    }
+    return TRUE;
+}
+LRESULT CALLBACK windowProc(HWND window,UINT msg,WPARAM w,LPARAM l){
+    if(msg==WM_DISPLAYCHANGE || msg==WM_CLOSE){PostQuitMessage(0);return 0;}
+    if(msg==WM_SETCURSOR){SetCursor(nullptr);return TRUE;}
+    return DefWindowProcW(window,msg,w,l);
+}
+int wmain(int argc,wchar_t** argv){
+    if(argc==2 && !wcscmp(argv[1],L"--check-shaders")){
+        for(auto name:{"vs","ps"}){
+            ComPtr<ID3DBlob> code,errors;
+            auto result=D3DCompile(shader,sizeof(shader)-1,nullptr,nullptr,nullptr,name,
+                name[0]=='v'?"vs_4_0":"ps_4_0",D3DCOMPILE_ENABLE_STRICTNESS,0,&code,&errors);
+            if(errors)std::fwrite(errors->GetBufferPointer(),1,errors->GetBufferSize(),stderr);
+            if(FAILED(result))return 9;
+        }
+        return 0;
+    }
+    if(argc!=4)return 2;
+    SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
+    HANDLE parent=OpenProcess(PROCESS_DUP_HANDLE|SYNCHRONIZE,FALSE,wcstoul(argv[1],nullptr,10));
+    HANDLE file=nullptr;
+    if(!parent||!DuplicateHandle(parent,reinterpret_cast<HANDLE>(_wcstoui64(argv[2],nullptr,10)),
+        GetCurrentProcess(),&file,0,FALSE,DUPLICATE_SAME_ACCESS))return 3;
+    auto* header=static_cast<Header*>(MapViewOfFile(file,FILE_MAP_WRITE,0,0,capacity));
+    if(!header)return 4;
+    Display display{argv[3]};
+    EnumDisplayMonitors(nullptr,nullptr,findDisplay,reinterpret_cast<LPARAM>(&display));
+    RECT r=display.bounds;int width=r.right-r.left,height=r.bottom-r.top;
+    if(width<=0||height<=0)return 5;
+    WNDCLASSW cls{}; cls.hInstance=GetModuleHandleW(nullptr);
+    cls.lpfnWndProc=windowProc;cls.lpszClassName=L"OmegaCastOutput";
+    cls.hbrBackground=static_cast<HBRUSH>(GetStockObject(BLACK_BRUSH));
+    if(!RegisterClassW(&cls))return 6;
+    HWND window=CreateWindowExW(WS_EX_TOOLWINDOW|WS_EX_NOACTIVATE|WS_EX_TOPMOST,
+        cls.lpszClassName,L"Omega Cast LED",WS_POPUP,r.left,r.top,width,height,
+        nullptr,nullptr,cls.hInstance,nullptr);
+    if(!window)return 7;
+    try {
+        Pipeline engine;
+        engine.init(window,width,height);
+        engine.draw(Black,100,100);
+        ShowWindow(window,SW_SHOWNOACTIVATE);
+        bool hotkey=RegisterHotKey(window,1,MOD_CONTROL|MOD_SHIFT|MOD_NOREPEAT,VK_F11);
+        std::printf("READY %s %d\n",engine.software?"WARP":"GPU",hotkey);std::fflush(stdout);
+        auto beat=header->heartbeat;
+        auto last=GetTickCount64();
+        while(!header->stop && WaitForSingleObject(parent,0)==WAIT_TIMEOUT){
+            MSG msg;
+            while(PeekMessageW(&msg,nullptr,0,0,PM_REMOVE)){
+                if(msg.message==WM_QUIT)return 0;
+                if(msg.message==WM_HOTKEY)header->emergency=1;
+                TranslateMessage(&msg);DispatchMessageW(&msg);
+            }
+            if(beat!=header->heartbeat){beat=header->heartbeat;last=GetTickCount64();}
+            auto mode=output(header->mode,GetTickCount64()-last,header->emergency!=0);
+            if(InterlockedCompareExchange(reinterpret_cast<volatile LONG*>(&header->pending),1,1)==1){
+                if(mode==Picture){
+                    engine.upload(header->width,header->height,header+1);
+                    ++header->presented;
+                }
+                InterlockedExchange(reinterpret_cast<volatile LONG*>(&header->pending),0);
+            }
+            engine.draw(mode,header->gain,header->gamma);
+            if(IsIconic(window))Sleep(16);
+        }
+    }catch(HRESULT hr){std::fprintf(stderr,"Direct3D error %08lx\n",static_cast<unsigned long>(hr));return 8;}
+    UnmapViewOfFile(header);CloseHandle(file);CloseHandle(parent);
+    DestroyWindow(window);
+    return 0;
+}

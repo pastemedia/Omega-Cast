@@ -1,0 +1,754 @@
+'use strict'
+const active = new Map(),
+  targets = ['YouTube', 'Facebook', 'Instagram', 'Custom RTMP'].map(
+    (name, i) => ({
+      name,
+      url: ['rtmps://a.rtmps.youtube.com/live2/', '', '', ''][i],
+      key: '',
+      vertical: i === 2,
+      rate: i === 2 ? 3500 : 6000,
+      status: 'Offline',
+    }),
+  )
+let info = { screens: [], encoder: false },
+  selected = '',
+  recordStart,
+  wallStarted
+const codecs = [
+  'Software · x264',
+  'NVIDIA NVENC',
+  'Intel Quick Sync',
+  'AMD AMF',
+]
+function surface(w, h) {
+  let c = document.createElement('canvas')
+  c.width = w
+  c.height = h
+  return c
+}
+const portrait = surface(720, 1280),
+  led = surface(1920, 1080)
+function routes() {
+  $('routes').innerHTML = ['LED Wall', ...targets.map((t) => t.name)]
+    .slice(0, targets[3].status === 'Offline' ? 4 : 5)
+    .map((name, i) => {
+      let status = i
+        ? targets[i - 1].status
+        : wallWindow
+          ? wallMode
+          : 'Disconnected'
+      return (
+        '<button class="route" onclick="' +
+        (i ? 'destinationDialog(' + (i - 1) + ')' : 'outputs()') +
+        '"><span style="display:flex;color:' +
+        ['#83acff', '#ff4148', '#468bff', '#ef65bf', '#aea9fe'][i] +
+        '">' +
+        icon(['monitor', 'youtube', 'facebook', 'instagram', 'radio'][i]) +
+        '</span>' +
+        name +
+        '<span class="grow"></span><small class="' +
+        (['Sending', 'Live'].includes(status)
+          ? 'pv'
+          : status === 'Failed'
+            ? 'pg'
+            : '') +
+        '">' +
+        status +
+        '</small>' +
+        icon('chevron-right') +
+        '</button>'
+      )
+    })
+    .join('')
+  $('live').innerHTML =
+    icon('radio') +
+    (targets.some((t, i) => active.has(String(i)))
+      ? 'On Air Controls'
+      : 'Go Live')
+  $('health').textContent =
+    media.filter(Boolean).length < P.sources.length
+      ? 'Check sources'
+      : active.size
+        ? 'Outputs active'
+        : 'Studio ready'
+  icons()
+}
+function settings() {
+  modal(
+    'Studio settings',
+    check('Simple mode · switch instantly', 'simple', P.simple) +
+      check('Light appearance', 'light', P.light) +
+      select(
+        'Target frame rate',
+        'rate',
+        [24, 30, 60],
+        [24, 30, 60].indexOf(P.fps),
+      ) +
+      select('Stream encoder', 'codec', codecs, P.codec) +
+      '<p>Number keys select sources. Enter cuts, Space transitions, Ctrl+S exports and Esc blacks out the LED wall when no dialog is open.</p>' +
+      btn(
+        'Apply settings',
+        "if(active.size)return toast('Stop active encoders first');Object.assign(P,{light:$('light').checked,simple:$('simple').checked,fps:[24,30,60][+$('rate').value],codec:+$('codec').value});home();render()",
+        'blue',
+      ) +
+      (native && info.encoder
+        ? btn(
+            'Convert last recording to MP4',
+            "post('mp4');toast('Converting the latest recording from this session…')",
+          )
+        : '') +
+      (native
+        ? '<p>' +
+          esc(info.folder) +
+          '</p>' +
+          btn(
+            'Change recording folder',
+            "if(active.has('record'))return toast('Stop recording first');home();post('chooseFolder')",
+          )
+        : '') +
+      btn(
+        'Open recording folder',
+        native
+          ? "post('folder')"
+          : "toast('Browser recordings save to Downloads')",
+      ),
+  )
+}
+function drawOutputs() {
+  if (
+    $('portrait') ||
+    targets.some((t, i) => t.vertical && active.has(String(i)))
+  ) {
+    draw(
+      portrait,
+      P.scenes[P.vertical < 0 ? P.program : P.vertical],
+      P.vertical < 0,
+    )
+    $('portrait')?.getContext('2d').drawImage(portrait, 0, 0, 180, 320)
+  }
+  if (!wallWindow && !$('led')) return
+  if (led.width !== P.width || led.height !== P.height) {
+    led.width = P.width
+    led.height = P.height
+  }
+  const c = led.getContext('2d'),
+    w = P.width,
+    h = P.height
+  if (wallMode === 'Live')
+    draw(led, P.scenes[P.wall < 0 ? P.program : P.wall], P.wall < 0, P.fit)
+  else if (wallMode === 'Hold' && hold) c.drawImage(hold, 0, 0, w, h)
+  else if (wallMode === 'Grid') grid(c, w, h)
+  else if (wallMode === 'Bars') {
+    ;['#fff', '#ff0', '#0ff', '#0f0', '#f0f', '#f00', '#00f', '#111'].forEach(
+      (v, i) => {
+        c.fillStyle = v
+        c.fillRect((i * w) / 8, 0, Math.ceil(w / 8), h)
+      },
+    )
+  } else {
+    c.fillStyle = 'black'
+    c.fillRect(0, 0, w, h)
+    if (wallMode === 'Standby') {
+      c.fillStyle = 'white'
+      c.textAlign = 'center'
+      c.font = 'bold ' + Math.min(h / 9, w / 15) + 'px sans-serif'
+      c.fillText(P.name, w / 2, h * 0.5, w * 0.9)
+    }
+  }
+  if ($('led')) {
+    $('led').style.aspectRatio = w + '/' + h
+    $('led').getContext('2d').drawImage(led, 0, 0, 640, 360)
+  }
+  if (outputBuffer) return submitFrame()
+  if (wallWindow) {
+    try {
+      if (wallWindow.closed) return wallClosed()
+      let out = wallWindow.document.querySelector('canvas')
+      if (!out) {
+        if (Date.now() - wallStarted > 5000) {
+          post('close')
+          wallClosed()
+        }
+        return
+      }
+      if (out.width !== w || out.height !== h) {
+        out.width = w
+        out.height = h
+      }
+      out.getContext('2d').drawImage(led, 0, 0)
+    } catch {
+      post('close')
+      wallClosed()
+    }
+  }
+}
+function setMode(mode) {
+  if (mode === 'Hold') {
+    hold = surface(led.width, led.height)
+    hold.getContext('2d').drawImage(led, 0, 0)
+  }
+  if (outputBuffer) {
+    if (mode === 'Live') outputBuffer.header[9] = 0
+    if (outputBuffer.header[9]) mode = 'Blackout'
+    outputBuffer.last = null
+    outputBuffer.header[3] = modes[mode] ?? 1
+  }
+  led.cached = null
+  wallMode = mode
+  routes()
+  if ($('led')) outputs()
+}
+function outputs() {
+  const items = ['Follow program', ...P.scenes.map((x) => x.name)]
+  modal(
+    'Output designer',
+    '<div class="row"><div style="flex:1">LED wall<canvas style="margin-top:8px" id="led" width="640" height="360"></canvas></div><div style="width:22%">Portrait<canvas style="aspect-ratio:9/16;margin-top:8px" id="portrait" width="180" height="320"></canvas></div></div>' +
+      select(
+        'LED scene',
+        'wall',
+        items,
+        P.wall + 1,
+        "onchange='P.wall=this.value-1;revision++;syncAudio();save()'",
+      ) +
+      select(
+        'Portrait scene',
+        'vertical',
+        items,
+        P.vertical + 1,
+        "onchange='P.vertical=this.value-1;revision++;syncAudio();save()'",
+      ) +
+      select(
+        'LED scaling',
+        'fit',
+        ['Fit', 'Fill', 'Stretch', 'Original size'],
+        P.fit,
+        "onchange='P.fit=+this.value;save()'",
+      ) +
+      field('Canvas width', 'w', P.width, 'number') +
+      field('Canvas height', 'h', P.height, 'number') +
+      btn('Apply resolution', 'resolution()') +
+      (native ? btn('LED calibration', 'calibration()') : '') +
+      '<div class="row">' +
+      ['Live', 'Hold', 'Bars', 'Grid', 'Standby', 'Blackout']
+        .map((m) =>
+          btn(m, "setMode('" + m + "')", m === wallMode ? 'blue' : ''),
+        )
+        .join('') +
+      '</div>' +
+      (native
+        ? select(
+            'Extended display',
+            'display',
+            info.screens.length
+              ? info.screens.map((s) => s.id + ' · ' + s.w + ' × ' + s.h)
+              : ['No secondary screen'],
+            Math.max(
+              0,
+              info.screens.findIndex((s) => s.id === selected),
+            ),
+          )
+        : '<p>Browser rehearsal opens a separate window. Move it to the extended display and press F11.</p>') +
+      btn(
+        wallWindow ? 'Disconnect LED' : 'Connect LED',
+        wallWindow ? 'disconnect()' : 'connectWall()',
+        wallWindow ? 'danger' : 'blue',
+      ) +
+      btn('Streaming destinations', 'broadcast()'),
+  )
+}
+function resolution() {
+  let w = +$('w').value,
+    h = +$('h').value
+  if (![w, h].every((n) => Number.isInteger(n) && n >= 64 && n <= 4096))
+    return toast('Enter 64–4096 pixels per side')
+  P.width = w
+  P.height = h
+  save()
+  toast('Resolution applied')
+}
+function connectWall() {
+  if (native) {
+    selected = info.screens[$('display').value]?.id
+    if (!selected)
+      return toast('Connect a second display and enable Extend in Windows.')
+    if (connecting) return toast('Renderer is starting')
+    connecting = true
+    post('select', selected)
+  } else openWall()
+}
+function openWall() {
+  wallStarted = Date.now()
+  wallWindow = window.open('wall.html', 'castLED', 'popup,width=960,height=540')
+  if (!wallWindow) return toast('Output window blocked')
+  home()
+  routes()
+}
+function disconnect() {
+  if (native) post('close')
+  else wallWindow?.close()
+  wallClosed()
+}
+function wallClosed() {
+  releaseFrameBuffer()
+  wallWindow = null
+  routes()
+  if ($('led')) outputs()
+}
+function preflight() {
+  post('info')
+  const rows = [
+    [
+      'Available sources',
+      P.sources.filter((s, i) => media[i]).length + ' / ' + P.sources.length,
+    ],
+    ['Extended screens', native ? info.screens.length : 'Desktop app only'],
+    [
+      'Direct3D renderer',
+      outputBuffer ? stats.backend : info.engine ? 'Installed' : 'Unavailable',
+    ],
+    ['LED frames uploaded', outputBuffer ? outputBuffer.header[6] : 0],
+    ['LED frames skipped while busy', stats.skipped],
+    ['FFmpeg', info.encoder ? 'Found' : 'Unavailable'],
+    [
+      'Video capture',
+      typeof MediaRecorder !== 'undefined' &&
+      MediaRecorder.isTypeSupported('video/webm;codecs=vp8,opus')
+        ? 'Supported'
+        : 'Unavailable',
+    ],
+    ['Microphone', microphone?.active ? 'Connected' : 'Off'],
+    ['Internet', navigator.onLine ? 'Network connected' : 'Offline'],
+    [
+      'Free recording space',
+      native ? (info.free / 1073741824).toFixed(1) + ' GB' : 'Check Downloads',
+    ],
+    ['Stream keys', targets.filter((t) => t.key).length + ' configured'],
+  ]
+  modal(
+    'Preflight',
+    rows
+      .map(
+        ([k, v]) =>
+          '<label>' +
+          k +
+          '<strong style="font-size:14px;text-align:right">' +
+          v +
+          '</strong></label>',
+      )
+      .join('') +
+      '<p>Test the actual upload capacity and confirm the feed in each platform dashboard before going public.</p>' +
+      btn('Refresh', 'preflight()') +
+      btn('Output designer', 'outputs()', 'blue'),
+  )
+}
+function broadcast() {
+  modal(
+    'Live destinations',
+    targets
+      .map(
+        (t, i) =>
+          '<div class="row">' +
+          esc(t.name) +
+          '<small>' +
+          t.status +
+          '</small><div class="grow"></div>' +
+          btn('Configure', 'destinationDialog(' + i + ')') +
+          (active.has(String(i))
+            ? btn('Stop', 'stopLive(' + i + ')', 'danger')
+            : btn('Start', 'go([' + i + '])', 'blue')) +
+          '</div>',
+      )
+      .join('') +
+      '<p>Use the official server URL and stream key from each dashboard. Instagram requires an eligible account. Keys are session-only unless you save them in Windows Credential Manager. FFmpeg receives the destination on its local command line. Confirm publication in each platform dashboard.</p>' +
+      (!info.encoder
+        ? '<p>Live output needs the Windows app with FFmpeg installed. Restart after installing FFmpeg.</p>'
+        : '') +
+      btn(
+        'Start all configured',
+        'go(targets.map((t,i)=>t.key?i:-1).filter(i=>i>=0))',
+        'blue',
+      ) +
+      btn('Stop all streams', 'stopLive(-1)', 'danger'),
+  )
+}
+function destinationDialog(i) {
+  const t = targets[i]
+  if (active.has(String(i))) return broadcast()
+  modal(
+    t.name,
+    field('RTMP(S) server', 'server', t.url) +
+      field('Stream key', 'key', t.key, 'password', 'autocomplete="off"') +
+      select(
+        'Layout',
+        'orient',
+        ['Landscape 1920 × 1080', 'Portrait 720 × 1280'],
+        +t.vertical,
+      ) +
+      field(
+        'Video bitrate (kbps)',
+        'bitrate',
+        t.rate,
+        'number',
+        'min="500" max="30000"',
+      ) +
+      btn('Use for this session', 'configure(' + i + ')', 'blue') +
+      (native
+        ? '<div class="row">' +
+          btn('Save in Windows', 'configure(' + i + ',true)') +
+          btn('Load saved', 'vault(' + i + ',1)') +
+          btn('Forget saved', 'vault(' + i + ',2)') +
+          '</div>'
+        : '') +
+      btn('All destinations', 'broadcast()'),
+  )
+}
+function vault(i, action) {
+  post('credential', String(i), { op: action === 1 ? 'read' : 'forget' })
+}
+function configure(i, persist = false) {
+  let url = $('server').value.trim(),
+    rate = +$('bitrate').value
+  if (url && !/^rtmps?:\/\/[^\s/]+/i.test(url))
+    return toast('Use an RTMP or RTMPS server URL')
+  if (!Number.isInteger(rate) || rate < 500 || rate > 30000)
+    return toast('Use 500–30000 kbps')
+  if (persist && (!url || !$('key').value.trim()))
+    return toast('Enter both a server and key')
+  if (
+    targets[i].url !== url &&
+    targets[i].key &&
+    targets[i].key === $('key').value.trim()
+  )
+    return toast(
+      'Enter a new key for the changed server or clear the old key first',
+    )
+  Object.assign(targets[i], {
+    url,
+    key: $('key').value.trim(),
+    rate,
+    vertical: !!+$('orient').value,
+    status: 'Offline',
+  })
+  if (persist)
+    post('credential', String(i), {
+      op: 'save',
+      server: url,
+      key: targets[i].key,
+    })
+  broadcast()
+  routes()
+}
+function go(ids) {
+  if (!info.encoder) return toast('FFmpeg is required in the Windows app')
+  ids = ids.filter((i) => !active.has(String(i)))
+  if (!ids.length || ids.some((i) => !targets[i].key || !targets[i].url))
+    return toast('Configure a server and stream key first')
+  if (
+    !confirm(
+      'Send program video and master audio to ' +
+        ids.map((i) => targets[i].name).join(', ') +
+        '?',
+    )
+  )
+    return
+  home()
+  ids.forEach((i) => start(String(i)))
+}
+function stopLive(i) {
+  if (!confirm('Stop ' + (i < 0 ? 'all streams' : targets[i].name) + '?'))
+    return
+  targets.forEach((_, j) => {
+    if (i === j || i < 0) stop(String(j))
+  })
+  home()
+}
+function record() {
+  if (active.has('record')) {
+    if (confirm('Stop and save the recording?')) stop('record')
+    return
+  }
+  start('record')
+}
+function start(id) {
+  resume()
+  const t = targets[id],
+    canvas = t?.vertical ? portrait : $('program')
+  try {
+    drawOutputs()
+    let video = canvas.captureStream(P.fps).getVideoTracks()[0]
+    const rec = new MediaRecorder(
+      new MediaStream([
+        video,
+        ...mixes[id === 'record' ? 1 : 0].dest.stream.getAudioTracks(),
+      ]),
+      {
+        mimeType: 'video/webm;codecs=vp8,opus',
+        videoBitsPerSecond: t ? Math.max(t.rate * 1200, 5000000) : 10000000,
+      },
+    )
+    let job = {
+      id,
+      rec,
+      video,
+      queue: [],
+      pending: false,
+      ended: false,
+      bytes: 0,
+      progress: Date.now(),
+    }
+    active.set(id, job)
+    rec.ondataavailable = (e) => {
+      if (!e.data.size || active.get(id) !== job) return
+      job.bytes += e.data.size
+      if (native && job.bytes > 24000000) {
+        fail(id)
+        post('stop', id)
+        return
+      }
+      job.queue.push(e.data)
+      pump(job)
+    }
+    rec.onerror = () => {
+      fail(id)
+      post('stop', id)
+    }
+    rec.onstop = () => {
+      video.stop()
+      if (active.get(id) !== job) return
+      if (!native) {
+        download(
+          new Blob(job.queue, { type: 'video/webm' }),
+          'OmegaCast-' + Date.now() + '.webm',
+        )
+        finish(id)
+      } else {
+        job.ended = true
+        pump(job)
+      }
+    }
+    if (t) t.status = 'Connecting'
+    if (native)
+      post(
+        'start',
+        id,
+        t
+          ? {
+              url: t.url.replace(/\/$/, '') + '/' + t.key,
+              rate: t.rate,
+              fps: P.fps,
+              codec: ['cpu', 'nvenc', 'qsv', 'amf'][P.codec],
+            }
+          : {},
+      )
+    else ready(id)
+    routes()
+  } catch {
+    fail(id)
+  }
+}
+function ready(id) {
+  let job = active.get(id)
+  if (!job) return
+  if (job.stopping) {
+    post('stop', id)
+    return
+  }
+  try {
+    job.rec.start(250)
+  } catch {
+    post('stop', id)
+    fail(id)
+    return
+  }
+  if (id === 'record') {
+    recordStart = Date.now()
+    $('rec').classList.add('danger')
+  }
+}
+function pump(job) {
+  if (!native || job.pending) return
+  if (!job.queue.length) {
+    if (job.ended) post('stop', job.id)
+    return
+  }
+  const reader = new FileReader()
+  job.pending = true
+  reader.onload = () => {
+    if (active.get(job.id) === job)
+      post('chunk', job.id, { data: reader.result.split(',')[1] })
+  }
+  reader.onerror = () => {
+    fail(job.id)
+    post('stop', job.id)
+  }
+  reader.readAsDataURL(job.queue[0])
+}
+function stop(id) {
+  const job = active.get(id)
+  if (!job || job.stopping) return
+  if (job.retry) {
+    active.delete(id)
+    targets[id].status = 'Offline'
+    routes()
+    return
+  }
+  job.stopping = true
+  if (job.rec.state !== 'inactive') job.rec.stop()
+  if (id === 'record') {
+    $('rec').textContent = 'Saving…'
+    recordStart = null
+  } else targets[id].status = 'Stopping'
+  routes()
+}
+function fail(id) {
+  const job = active.get(id)
+  if (
+    job &&
+    targets[id] &&
+    !job.stopping &&
+    job.retries !== 0 &&
+    targets[id].status === 'Sending'
+  ) {
+    active.delete(id)
+    if (job.rec?.state === 'recording') job.rec.stop()
+    job.video?.stop()
+    const retry = { retry: true }
+    active.set(id, retry)
+    targets[id].status = 'Retrying'
+    routes()
+    setTimeout(() => {
+      if (active.get(id) !== retry) return
+      active.delete(id)
+      start(id)
+      if (active.get(id)) active.get(id).retries = 0
+    }, 3000)
+    return
+  }
+  finish(id, true)
+  toast(
+    id === 'record'
+      ? 'Recording failed. Check disk space and codec support.'
+      : 'Stream failed. Check the server, key, encoder and connection.',
+  )
+}
+function finish(id, error = false) {
+  let job = active.get(id)
+  active.delete(id)
+  if (job?.rec?.state === 'recording') job.rec.stop()
+  job?.video?.stop()
+  if (id === 'record') {
+    recordStart = null
+    $('rec').innerHTML = '<em></em>Record'
+    $('rec').classList.remove('danger')
+    if (!error)
+      toast(
+        native ? 'Recording saved to ' + info.folder : 'Recording downloaded',
+      )
+  } else if (targets[id]) targets[id].status = error ? 'Failed' : 'Offline'
+  routes()
+}
+native?.addEventListener('message', ({ data: d }) => {
+  let job = active.get(d.id)
+  switch (d.type) {
+    case 'notice':
+      toast(d.text)
+      break
+    case 'lowSpace':
+      if (active.has('record')) stop('record')
+      toast(
+        'Recording stopped. Less than 512 MB remains on the recording drive.',
+      )
+      break
+    case 'credential':
+      if (!d.ok) {
+        toast('No saved credential found or Windows could not store this key.')
+        break
+      }
+      if (d.op === 'read' && !active.has(d.id)) {
+        Object.assign(targets[d.id], { url: d.server, key: d.key })
+        destinationDialog(Number(d.id))
+      } else if (d.op === 'forget') {
+        targets[d.id].key = ''
+        destinationDialog(Number(d.id))
+        toast('Saved credential removed')
+      } else toast('Saved in Windows Credential Manager')
+      break
+    case 'info':
+      info = d
+      break
+    case 'conversion':
+      toast(
+        d.ok
+          ? 'MP4 saved beside the original recording'
+          : 'Check for a completed recording or existing MP4',
+      )
+      break
+    case 'selected':
+      connecting = false
+      if (d.ok) openWall()
+      else toast('Select an extended display')
+      break
+    case 'closed':
+      wallClosed()
+      if (d.message) toast(d.message)
+      break
+    case 'ready':
+      ready(d.id)
+      break
+    case 'ack':
+      if (job?.queue?.length) {
+        job.bytes -= job.queue.shift().size
+        job.pending = false
+        job.progress = Date.now()
+        pump(job)
+      }
+      break
+    case 'sending':
+      if (
+        job &&
+        !job.retry &&
+        !job.stopping &&
+        targets[d.id].status !== 'Sending'
+      ) {
+        targets[d.id].status = 'Sending'
+        routes()
+      }
+      break
+    case 'failed':
+      fail(d.id)
+      break
+    case 'stopped':
+      if (job?.stopping) finish(d.id)
+      break
+    case 'remuxFailed':
+      toast('MKV conversion failed. WebM retained.')
+      break
+  }
+})
+window.addEventListener('beforeunload', (e) => {
+  if (active.size) {
+    e.preventDefault()
+    e.returnValue = true
+  }
+})
+setInterval(() => {
+  $('time').textContent = timer(performance.now() - started)
+  $('clock').textContent = new Date().toLocaleTimeString()
+  for (const [id, job] of active)
+    if (job.pending && Date.now() - job.progress > 18000) {
+      post('stop', id)
+      fail(id)
+    }
+  if (recordStart) $('rec').textContent = '● ' + timer(Date.now() - recordStart)
+  $('fps').textContent = frames + ' fps rendered'
+  frames = 0
+}, 1000)
+initRenderer()
+post('info')
+mixer()
+try {
+  let p = JSON.parse(localStorage.cast || 'null')
+  if (valid(p)) P = p
+} catch {}
+load(P)
+requestAnimationFrame(frame)

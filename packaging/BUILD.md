@@ -1,0 +1,36 @@
+# Building Omega Cast on Linux
+
+This source snapshot builds an unsigned x64 Windows release candidate. The supplied Windows setup already contains the dependencies. Developing or rebuilding the installer needs the following tools.
+
+- .NET SDK 10.0.405 with Windows targeting enabled. Uses Microsoft.Web.WebView2 1.0.4402.50 and .NET 10.0.16 Windows runtime packs.
+- GCC and MinGW-w64 14.2 with Windows headers 12.0, NSIS 3.11 with amd64-unicode support, Python 3, unzip, sha256sum, 7-Zip.
+- Place the two unmodified downloads below in a private build directory. The build script verifies their SHA-256 values. Microsoft and Gyan update rolling download links. For a new version verify the upstream package, review release notes and licenses, update the pin and retest before shipping.
+
+| File | Upstream |
+|---|---|
+| ffmpeg.zip | https://www.gyan.dev/ffmpeg/builds/ffmpeg-release-essentials.zip (9.1 essentials, FFmpeg revision 74e4393595) |
+| MicrosoftEdgeWebView2RuntimeInstallerX64.exe | https://go.microsoft.com/fwlink/?linkid=2124701 (offline x64), build snapshot https://msedge.sf.dl.delivery.mp.microsoft.com/filestreamingservice/files/d12b912b-206f-4527-a4ae-0133f69b69e6/MicrosoftEdgeWebView2RuntimeInstallerX64.exe |
+
+```sh
+export DEPS=/absolute/path/to/dependencies
+export CXX=x86_64-w64-mingw32-g++-posix
+bash packaging/build.sh
+# Replace the path with the staging directory printed by the build.
+bash packaging/verify.sh /tmp/tmp.example
+```
+
+The build publishes the .NET host and native renderer, stages the FFmpeg executable with the studio, creates an explicit uninstall manifest and bundles the Microsoft runtime separately. The verifier extracts setup, compares every payload file and compares the runtime installer directly. NSIS supports interactive or silent installation with /S. Keep signing material outside the source tree. For public deployment use a trusted organization certificate to sign staged binaries and the uninstaller, sign the final setup and regenerate the checksums. Do not alter third-party signed binaries.
+
+## Tests
+
+Run Node with Playwright and Chromium available. Set CHROME if the executable is outside /usr/bin/chromium. Run `node tests/smoke.cjs` then `bash tests/encode.sh` with FFmpeg and ffprobe installed. The latter uses a short-lived loopback RTMP receiver. FFmpeg may report end-of-stream I/O when the test publisher closes. Decode errors cause failure.
+
+The portable protocol unit test runs as part of the build. For native Windows integration compile tests/renderer_windows.cpp with MinGW using -std=c++17 -municode -static -lgdi32. On an isolated test desktop of at least 1024 × 720, pass the full absolute path of OmegaRenderer.exe as its only argument. The test replaces the primary screen temporarily with output frames. Keep it off audience-facing monitors. It checks shared mapping, colour, freeze, bars, manual and emergency blackout and a stalled producer. OmegaRenderer.exe --check-shaders checks the HLSL without opening a display.
+
+## Windows release gates
+
+1. Use disposable Windows 11 x64 machines with network disconnected. Exercise setup without WebView2 and with current WebView2. Check start, shortcuts, same-version reinstallation, preservation of user data and removal. Check the installer fails cleanly with inadequate space.
+2. Test the shipped FFmpeg for each selected hardware encoder. Check Windows Credential Manager load, forget and user isolation with fake keys. Verify live keys never enter project exports.
+3. Verify the correct secondary monitor on mixed DPI, at 1920 × 1080 and the actual LED processor timing. Measure latency, colour, test pattern alignment and resolution. Simulate loss of producer and display. Check recovery and inspect the emergency shortcut registration.
+4. Rehearse the four-camera workflow, PDF playback, graphics and portrait changes. Use a sync slate to measure audio offset and check each audio route individually. Confirm hot unplug, loss of storage and network outage do not interrupt unrelated feeds.
+5. With authorized private accounts check actual feeds and termination at each provider. Complete an eight-hour simultaneous record, stream and LED test. Log actual dropped frames at the receivers, encoder errors, peak memory, disk consumption and A/V offset. Require under 0.1% local frame loss and sync within 50 ms. Current automated tests do not establish these thresholds.

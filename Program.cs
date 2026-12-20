@@ -1,0 +1,232 @@
+using Microsoft.Web.WebView2.Core;
+using Microsoft.Web.WebView2.WinForms;
+using System.Diagnostics;
+using System.Text.Json;
+using Microsoft.Win32;
+
+static class Program
+{
+    [STAThread]
+    static void Main()
+    {
+        using var mutex = new Mutex(true, @"Local\OmegaCastStudio", out var first);
+        if (!first) { MessageBox.Show("Omega Cast is already running."); return; }
+        Application.SetHighDpiMode(HighDpiMode.PerMonitorV2);
+        Application.EnableVisualStyles();
+        Application.Run(new Studio());
+    }
+}
+
+sealed partial class Studio : Form
+{
+    readonly WebView2 view = new() { Dock = DockStyle.Fill, DefaultBackgroundColor = Color.FromArgb(16, 17, 21) };
+    string media = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyVideos), "Omega Cast");
+    readonly Dictionary<string, Sink> sinks = new();
+
+    string? monitor;
+    string? encoder;
+    string? recent;
+    const string Origin = "https://cast.local/";
+    public Studio()
+    {
+        Text = "Omega Cast";
+        Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
+        WindowState = FormWindowState.Maximized;
+        MinimumSize = new Size(960, 650);
+        Controls.Add(view);
+        Shown += async (_, _) =>
+        {
+            try
+            {
+                var saved = Registry.GetValue(@"HKEY_CURRENT_USER\Software\OmegaCast", "RecordingFolder", null) as string;
+                if (!string.IsNullOrWhiteSpace(saved) && Path.IsPathFullyQualified(saved) && Directory.Exists(saved)) media = saved;
+                Directory.CreateDirectory(media);
+                var ffmpeg = Path.Combine(AppContext.BaseDirectory, "ffmpeg.exe");
+                if (File.Exists(ffmpeg)) encoder = ffmpeg;
+                var env = await CoreWebView2Environment.CreateAsync(null, Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "OmegaCast", "Runtime"),
+                    new CoreWebView2EnvironmentOptions("--disable-background-timer-throttling --disable-renderer-backgrounding --disable-backgrounding-occluded-windows"));
+                await view.EnsureCoreWebView2Async(env);
+                var core = view.CoreWebView2;
+                Configure(core);
+                core.WebMessageReceived += Receive;
+                core.NewWindowRequested += (_, eventArgs) => eventArgs.Handled = true;
+                core.Settings.IsPasswordAutosaveEnabled = false;
+                core.Settings.IsGeneralAutofillEnabled = false;
+                core.ProcessFailed += (_, args) =>
+                {
+                    if (args.ProcessFailedKind is CoreWebView2ProcessFailedKind.RenderProcessExited or CoreWebView2ProcessFailedKind.BrowserProcessExited)
+                    {
+                        foreach (var item in sinks.Values) item.Abort();
+                        sinks.Clear();
+                        MessageBox.Show("Studio rendering stopped. The LED watchdog blacks out the display after three seconds. Restart the studio and verify all feeds.", "Omega Cast");
+                    }
+                };
+                core.Navigate(Origin + "index.html");
+                SystemEvents.DisplaySettingsChanged += DisplaysChanged;
+            }
+            catch (Exception e) { MessageBox.Show(e.Message + "\nCheck the Microsoft Edge WebView2 Runtime installation.", "Omega Cast"); Close(); }
+        };
+        FormClosing += (_, e) =>
+        {
+            if ((sinks.Count > 0 || renderer != null) && MessageBox.Show("Stop active outputs and exit? Stop recording first to finalize files.", "Omega Cast", MessageBoxButtons.YesNo) != DialogResult.Yes) { e.Cancel = true; return; }
+            SystemEvents.DisplaySettingsChanged -= DisplaysChanged;
+            foreach (var sink in sinks.Values) sink.Abort();
+            shuttingDown = true; StopOutput();
+        };
+    }
+    void Configure(CoreWebView2 core)
+    {
+        core.SetVirtualHostNameToFolderMapping("cast.local", Path.Combine(AppContext.BaseDirectory, "studio"), CoreWebView2HostResourceAccessKind.Deny);
+        core.Settings.AreDefaultContextMenusEnabled = false;
+        core.Settings.IsZoomControlEnabled = false;
+        core.Settings.AreBrowserAcceleratorKeysEnabled = false;
+        core.Settings.AreDevToolsEnabled = false;
+        core.ContainsFullScreenElementChanged += (_, _) =>
+        {
+            if (core != view.CoreWebView2) return;
+            FormBorderStyle = core.ContainsFullScreenElement ? FormBorderStyle.None : FormBorderStyle.Sizable;
+            WindowState = FormWindowState.Maximized;
+        };
+        core.NavigationStarting += (_, e) => e.Cancel = !e.Uri.StartsWith(Origin, StringComparison.Ordinal);
+    }
+    Screen? Target() => Screen.AllScreens.FirstOrDefault(s => s.DeviceName == monitor && s.DeviceName != Screen.FromControl(this).DeviceName);
+    void DisplaysChanged(object? sender, EventArgs e) => BeginInvoke(() => { if (renderer != null) StopOutput("Display configuration changed."); Info(); });
+    protected override void OnMove(EventArgs e) { base.OnMove(e); if (renderer != null && Target() == null) StopOutput("Operator and LED displays must be separate."); }
+    void Send(object data) { if (!IsDisposed && !Disposing && view.CoreWebView2 != null) view.CoreWebView2.PostWebMessageAsJson(JsonSerializer.Serialize(data)); }
+    long FreeSpace() { try { return new DriveInfo(Path.GetPathRoot(media)!).AvailableFreeSpace; } catch (IOException) { return 0; } }
+    long diskCheck;
+    void Info() => Send(new
+    {
+        type = "info",
+        encoder = encoder != null,
+        engine = File.Exists(Path.Combine(AppContext.BaseDirectory, "OmegaRenderer.exe")),
+        folder = media,
+        free = FreeSpace(),
+        screens = Screen.AllScreens.Where(s => s.DeviceName != Screen.FromControl(this).DeviceName).Select(s => new { id = s.DeviceName, w = s.Bounds.Width, h = s.Bounds.Height })
+    });
+    async void Receive(object? sender, CoreWebView2WebMessageReceivedEventArgs e)
+    {
+        if (e.Source != Origin + "index.html") return;
+        string id = "";
+        try
+        {
+            using var doc = JsonDocument.Parse(e.WebMessageAsJson);
+            var msg = doc.RootElement;
+            string Get(string key) => msg.GetProperty(key).GetString()!;
+            id = msg.TryGetProperty("id", out var key) ? key.GetString()! : "";
+            switch (Get("action"))
+            {
+                case "info": Info(); break;
+                case "credential":
+                    try { Send(Credentials.Handle(id, Get("op"), msg)); }
+                    catch { Send(new { type = "credential", id, ok = false }); }
+                    break;
+                case "select": await StartOutput(id); break;
+                case "close": StopOutput(); break;
+                case "mp4":
+                    if (encoder == null || !File.Exists(recent)) { Send(new { type = "conversion", ok = false }); break; }
+                    var destination = Path.ChangeExtension(recent, "mp4");
+                    var args = new ProcessStartInfo(encoder) { UseShellExecute = false, CreateNoWindow = true };
+                    foreach (var arg in new[] { "-nostdin", "-n", "-i", recent, "-c:v", "libx264", "-preset", "veryfast", "-crf", "19", "-pix_fmt", "yuv420p", "-c:a", "aac", "-movflags", "+faststart", destination }) args.ArgumentList.Add(arg);
+                    using (var mp4 = Process.Start(args)!)
+                    {
+                        await mp4.WaitForExitAsync();
+                        Send(new { type = "conversion", ok = mp4.ExitCode == 0 });
+                    }
+                    break;
+                case "chooseFolder":
+                    if (sinks.ContainsKey("record")) return;
+                    using (var picker = new FolderBrowserDialog { InitialDirectory = media, Description = "Select a local recording folder", UseDescriptionForTitle = true })
+                    {
+                        if (picker.ShowDialog(this) == DialogResult.OK)
+                        {
+                            var path = picker.SelectedPath;
+                            var drive = new DriveInfo(Path.GetPathRoot(path)!);
+                            if (drive.DriveType is not (DriveType.Fixed or DriveType.Removable))
+                            {
+                                Send(new { type = "notice", text = "Choose a local drive for recordings." });
+                                break;
+                            }
+                            Registry.SetValue(@"HKEY_CURRENT_USER\Software\OmegaCast", "RecordingFolder", path);
+                            media = path;
+                            Info();
+                            Send(new { type = "notice", text = "Recording folder updated." });
+                        }
+                    }
+                    break;
+                case "folder": Process.Start(new ProcessStartInfo(media) { UseShellExecute = true }); break;
+                case "start":
+                    if (sinks.ContainsKey(id)) return;
+                    var sink = new Sink();
+                    if (id is not ("record" or "0" or "1" or "2" or "3")) throw new ArgumentException();
+                    if (id == "record")
+                    {
+                        if (FreeSpace() < 512L * 1024 * 1024) { Send(new { type = "failed", id }); Send(new { type = "lowSpace" }); break; }
+                        sink.FileName = Path.Combine(media, $"Cast-{DateTime.Now:yyyyMMdd-HHmmss-fff}.webm");
+                        sink.Stream = new FileStream(sink.FileName, FileMode.CreateNew, FileAccess.Write, FileShare.Read, 65536, true);
+                    }
+                    else
+                    {
+                        var url = Get("url");
+                        if (encoder == null || !Uri.TryCreate(url, UriKind.Absolute, out var u) || u.Scheme is not ("rtmp" or "rtmps") || string.IsNullOrEmpty(u.Host)) throw new ArgumentException();
+                        var rate = Math.Clamp(msg.GetProperty("rate").GetInt32(), 500, 30000);
+                        var codec = Get("codec") switch { "nvenc" => "h264_nvenc", "qsv" => "h264_qsv", "amf" => "h264_amf", _ => "libx264" };
+                        var start = new ProcessStartInfo(encoder) { UseShellExecute = false, CreateNoWindow = true, RedirectStandardInput = true, RedirectStandardOutput = true, RedirectStandardError = true };
+                        foreach (var arg in new[] { "-hide_banner", "-loglevel", "error", "-progress", "pipe:1", "-fflags", "+genpts", "-analyzeduration", "1000000", "-probesize", "2097152", "-f", "webm", "-i", "pipe:0", "-c:v", codec }) start.ArgumentList.Add(arg);
+                        if (codec == "libx264") foreach (var arg in new[] { "-preset", "veryfast", "-tune", "zerolatency" }) start.ArgumentList.Add(arg);
+                        foreach (var arg in new[] { "-pix_fmt", "yuv420p", "-g", (2 * Math.Clamp(msg.GetProperty("fps").GetInt32(), 24, 60)).ToString(), "-b:v", rate + "k", "-maxrate", rate + "k", "-bufsize", (2 * rate) + "k", "-c:a", "aac", "-ar", "48000", "-b:a", "160k", "-f", "flv", url }) start.ArgumentList.Add(arg);
+                        var proc = sink.Proc = Process.Start(start)!;
+                        proc.OutputDataReceived += (_, line) => { if (line.Data?.StartsWith("frame=") == true && !IsDisposed) BeginInvoke(() => { if (sinks.GetValueOrDefault(id) == sink) Send(new { type = "sending", id }); }); };
+                        proc.BeginOutputReadLine(); proc.BeginErrorReadLine();
+                        sink.Stream = proc.StandardInput.BaseStream;
+                        proc.Exited += (_, _) => { if (!IsDisposed) BeginInvoke(() => { if (sinks.GetValueOrDefault(id) == sink) Fail(id); }); };
+                        sinks.Add(id, sink); proc.EnableRaisingEvents = true;
+                    }
+                    sinks.TryAdd(id, sink);
+                    Send(new { type = "ready", id }); break;
+                case "chunk":
+                    if (!sinks.TryGetValue(id, out var output)) return;
+                    if (id == "record" && Environment.TickCount64 >= diskCheck)
+                    {
+                        diskCheck = Environment.TickCount64 + 5000;
+                        if (FreeSpace() < 512L * 1024 * 1024) Send(new { type = "lowSpace" });
+                    }
+                    var bytes = msg.GetProperty("data").GetBytesFromBase64();
+                    try { using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(15)); await output.Stream.WriteAsync(bytes, timeout.Token); }
+                    catch { if (sinks.GetValueOrDefault(id) == output) Fail(id); return; }
+                    if (sinks.GetValueOrDefault(id) == output) Send(new { type = "ack", id });
+                    break;
+                case "stop":
+                    if (sinks.Remove(id, out var done))
+                    {
+                        done.Stream.Close();
+                        if (done.Proc is Process p)
+                        {
+                            if (!await Task.Run(() => p.WaitForExit(5000))) p.Kill();
+                            p.Dispose();
+                        }
+                        if (done.FileName != null) recent = done.FileName;
+                        if (done.FileName != null && encoder != null)
+                        {
+                            var convert = new ProcessStartInfo(encoder) { UseShellExecute = false, CreateNoWindow = true };
+                            foreach (var a in new[] { "-nostdin", "-n", "-i", done.FileName, "-c", "copy", Path.ChangeExtension(done.FileName, "mkv") }) convert.ArgumentList.Add(a);
+                            using var job = Process.Start(convert)!;
+                            await job.WaitForExitAsync();
+                            if (job.ExitCode != 0) Send(new { type = "remuxFailed" });
+                        }
+                    }
+                    Send(new { type = "stopped", id }); break;
+            }
+        }
+        catch { if (IsSink(id)) Fail(id); else Send(new { type = "notice", text = "Could not complete operation. Check your settings and folder permissions." }); }
+    }
+    static bool IsSink(string id) => id is "0" or "1" or "2" or "3" or "record";
+    void Fail(string id) { if (sinks.Remove(id, out var item)) item.Abort(); Send(new { type = "failed", id }); }
+    sealed class Sink
+    {
+        public Stream Stream = Stream.Null;
+        public Process? Proc;
+        public string? FileName;
+        public void Abort() { try { Proc?.Kill(); } catch { } Stream.Dispose(); Proc?.Dispose(); }
+    }
+}

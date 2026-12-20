@@ -1,0 +1,26 @@
+#!/usr/bin/env bash
+# Linux cross-build. Supply the two verified offline dependency archives.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+: "${DEPS:?Set DEPS to the directory containing ffmpeg.zip and MicrosoftEdgeWebView2RuntimeInstallerX64.exe}"
+: "${CXX:=x86_64-w64-mingw32-g++}"
+DEPS=$(realpath "$DEPS")
+(cd "$DEPS" && sha256sum -c - <<'HASHES'
+b9bbbb3acece000cbeec994f856649354e52c773807841e78908374b24d658fd  ffmpeg.zip
+6cc7c2c8b4b220aac1d593aa80b1bec425933cfc5c57f2a0156409fc13580e01  MicrosoftEdgeWebView2RuntimeInstallerX64.exe
+HASHES
+)
+work=$(mktemp -d)
+echo "Build staging directory: $work"
+payload=$work/payload
+mkdir -p deliverables "$payload"
+g++ -std=c++17 tests/engine.cpp -o "$work/protocol"
+"$work/protocol"
+"$CXX" -std=c++17 -O2 -Wall -Wextra -static -s -municode engine/renderer.cpp -ld3d11 -ldxgi -ld3dcompiler -lgdi32 -o "$payload/OmegaRenderer.exe"
+dotnet publish OmegaCast.csproj -c Release --self-contained true -r win-x64 -o "$work/host" "$@"
+cp "$work/host/OmegaCast.exe" README.md "$payload/"
+cp -r licenses "$work/host/studio" "$payload/"
+unzip -p "$DEPS/ffmpeg.zip" '*/bin/ffmpeg.exe' > "$payload/ffmpeg.exe"
+python3 packaging/manifest.py "$payload" > "$work/remove.nsh"
+makensis -V2 "-DOUTFILE=$PWD/deliverables/Omega-Cast-Setup-x64.exe" "-DMANIFEST=$work/remove.nsh" "-DPAYLOAD=$payload" "-DRUNTIME=$DEPS/MicrosoftEdgeWebView2RuntimeInstallerX64.exe" packaging/installer.nsi
+sha256sum deliverables/Omega-Cast-Setup-x64.exe > deliverables/SHA256SUMS.txt

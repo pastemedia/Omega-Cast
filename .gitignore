@@ -1,0 +1,10 @@
+bin/
+obj/
+publish/
+*.zip
+node_modules/
+deliverables/
+*.exe
+*.webm
+*.ocast
+.env

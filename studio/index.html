@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Omega Cast</title>
+    <link rel="icon" href="assets/cast.svg" />
+    <link rel="stylesheet" href="studio.css" />
+    <script defer src="lucide.min.js"></script>
+    <script defer src="keyer.js"></script>
+    <script defer src="studio.js"></script>
+    <script defer src="schedule.js"></script>
+    <script defer src="routing.js"></script><script defer src="native.js"></script>
+    <script defer src="outputs.js"></script>
+  </head>
+  <body>
+    <header>
+      <img src="assets/cast.svg" width="38" alt="" /><strong>Omega Cast</strong
+      ><i></i>
+      <button onclick="project()" class="plain">
+        <span id="name"></span><b data-lucide="chevron-down"></b>
+      </button>
+      <nav>
+        <button class="tab" onclick="home()">
+          <b data-lucide="panels-top-left"></b>Studio</button
+        ><button onclick="runner()">
+          <b data-lucide="list-video"></b>Show Runner</button
+        ><button onclick="outputs()">
+          <b data-lucide="monitor-up"></b>Outputs
+        </button>
+      </nav>
+      <span class="grow"></span
+      ><button onclick="settings()" title="Settings" class="plain">
+        <b data-lucide="settings"></b>
+      </button>
+      <i></i><button id="rec" onclick="record()"><em></em>Record</button>
+      <button class="blue" onclick="broadcast()" id="live">
+        <b data-lucide="radio"></b>Go Live
+      </button>
+    </header>
+    <main>
+      <section class="monitors">
+        <article>
+          <h3>
+            <label class="pv"><em></em>PREVIEW</label><span id="pvName"></span
+            ><span class="grow"></span
+            ><button onclick="edit()" title="Edit preview">
+              <b data-lucide="sliders-horizontal"></b></button
+            ><button onclick="expand('preview')" title="Expand preview">
+              <b data-lucide="maximize"></b>
+            </button>
+          </h3>
+          <canvas id="preview" width="1920" height="1080"></canvas>
+        </article>
+        <article>
+          <h3>
+            <label class="pg"><em></em>PROGRAM</label><span id="pgName"></span
+            ><span class="grow"></span><small id="time">00:00:00</small
+            ><button onclick="expand('program')" title="Expand program">
+              <b data-lucide="maximize"></b>
+            </button>
+          </h3>
+          <canvas id="program" width="1920" height="1080"></canvas>
+        </article>
+      </section>
+      <section class="switch">
+        <button onclick="take('Cut')" title="Enter">
+          <b data-lucide="scissors"></b>Cut
+        </button>
+        <button class="blue" onclick="take()" title="Space">
+          <b data-lucide="arrow-right-left"></b>Auto
+        </button>
+        <i></i
+        ><select id="effect" aria-label="Transition">
+          <option>Fade</option>
+          <option>Wipe</option>
+          <option>Dip to black</option>
+        </select>
+        <select id="length" aria-label="Duration">
+          <option>300 ms</option>
+          <option selected>500 ms</option>
+          <option>1000 ms</option>
+          <option>2000 ms</option>
+        </select>
+        <i></i
+        ><button onclick="black()" id="black">
+          <b data-lucide="square"></b>Fade to Black
+        </button>
+      </section>
+      <section class="panel sources">
+        <h2>
+          <b data-lucide="layers"></b>Sources <small id="count"></small
+          ><span class="grow"></span
+          ><button onclick="graphics()">
+            <b data-lucide="type"></b>Graphics</button
+          ><button onclick="library()">
+            <b data-lucide="folder-open"></b>Media</button
+          ><button onclick="addSource()" class="add">
+            <b data-lucide="plus"></b>Add Source
+          </button>
+        </h2>
+        <div id="cards"></div>
+      </section>
+      <section class="bottom">
+        <div class="panel">
+          <h2>
+            <b data-lucide="clapperboard"></b>Scenes<span class="grow"></span
+            ><button onclick="runner()" title="Show runner">
+              <b data-lucide="list-ordered"></b></button
+            ><button onclick="scene()" title="Add scene">
+              <b data-lucide="plus"></b>
+            </button>
+          </h2>
+          <div id="scenes"></div>
+        </div>
+        <div class="panel">
+          <h2>
+            <b data-lucide="audio-lines"></b>Audio Mixer<span
+              class="grow"
+            ></span
+            ><button onclick="mic()" title="Add microphone">
+              <b data-lucide="mic"></b></button
+            ><button onclick="audioSettings()" title="Audio processing">
+              <b data-lucide="sliders-horizontal"></b>
+            </button>
+          </h2>
+          <div id="mixer"></div>
+        </div>
+        <div class="panel">
+          <h2>
+            <b data-lucide="monitor"></b>Outputs<span class="grow"></span
+            ><button onclick="outputs()" title="Output settings">
+              <b data-lucide="settings-2"></b>
+            </button>
+          </h2>
+          <div id="routes"></div>
+        </div>
+      </section>
+    </main>
+    <footer>
+      <button id="schedule" class="danger" hidden onclick="stopSchedule()">
+        Stop show</button
+      ><span id="health"></span><i></i><span id="format"></span><i></i
+      ><span id="fps"></span><span class="grow"></span><span id="save"></span
+      ><i></i
+      ><button onclick="preflight()">
+        <b data-lucide="clipboard-check"></b>Preflight</button
+      ><i></i><span id="clock"></span>
+    </footer>
+    <dialog id="panel">
+      <h2>
+        <span id="heading"></span><span class="grow"></span
+        ><button title="Close" onclick="home()"><b data-lucide="x"></b></button>
+      </h2>
+      <div id="content"></div>
+    </dialog>
+    <input
+      type="file"
+      hidden
+      multiple
+      id="files"
+      accept="image/*,audio/*,video/*,.pdf,.ocast"
+    />
+    <div id="toast" role="status"></div>
+  </body>
+</html>

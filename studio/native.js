@@ -1,0 +1,118 @@
+'use strict'
+
+// Match engine/protocol.h. The producer owns the pixel region until it
+// publishes pending=1. The renderer releases it after the D3D upload.
+let outputBuffer = null,
+  stats = { backend: 'Disconnected', skipped: 0 },
+  connecting = false
+const modes = { Live: 0, Blackout: 1, Bars: 2, Grid: 3, Hold: 4, Standby: 0 }
+function releaseFrameBuffer() {
+  if (outputBuffer) {
+    native.releaseBuffer(outputBuffer.memory)
+    outputBuffer = null
+  }
+  stats = { backend: 'Disconnected', skipped: 0 }
+  connecting = false
+}
+function initRenderer() {
+  native?.addEventListener('sharedbufferreceived', (event) => {
+    const memory = event.getBuffer()
+    if (!connecting || memory.byteLength !== 64 + 4096 * 4096 * 4) {
+      native.releaseBuffer(memory)
+      post('close')
+      return
+    }
+    connecting = false
+    outputBuffer = {
+      memory,
+      header: new Int32Array(memory, 0, 16),
+      pixels: new Uint8Array(memory, 64),
+    }
+    stats = {
+      backend: event.additionalData.backend,
+      hotkey: event.additionalData.hotkey,
+      skipped: 0,
+    }
+    wallWindow = { native: true }
+    home()
+    routes()
+    toast(
+      stats.hotkey
+        ? 'LED connected · Ctrl+Shift+F11 emergency blackout'
+        : 'LED connected · global blackout shortcut unavailable',
+    )
+  })
+}
+function submitFrame() {
+  if (!outputBuffer) return
+  const { header, pixels } = outputBuffer
+  if (header[9] && wallMode !== 'Blackout') {
+    wallMode = 'Blackout'
+    routes()
+    toast('Emergency blackout latched. Select Live to release.')
+  }
+  header[7] = Math.round(Math.min(150, Math.max(0, Number(P.gain ?? 100) || 0)))
+  header[8] = Math.round(Math.min(250, Math.max(50, Number(P.gamma) || 100)))
+  header[3] = modes[wallMode] ?? 1
+  header[4]++
+  if (header[3] !== 0) return
+  if (header[0] !== 0) {
+    stats.skipped++
+    return
+  }
+  if (led.cached && led.cached === outputBuffer.last && wallMode === 'Live')
+    return
+  try {
+    const { width, height } = led
+    const data = led.getContext('2d').getImageData(0, 0, width, height)
+    pixels.set(data.data)
+    header[1] = width
+    header[2] = height
+    outputBuffer.last = wallMode === 'Live' ? led.cached : null
+    header[0] = 1
+  } catch {
+    header[3] = 1
+    wallMode = 'Blackout'
+    routes()
+    toast('Could not transfer LED frame. Output blacked out.')
+  }
+}
+function grid(c, w, h) {
+  c.fillStyle = 'black'
+  c.fillRect(0, 0, w, h)
+  for (let i = 0; i <= 16; i++) {
+    c.fillStyle = i === 8 ? '#00ff80' : 'white'
+    c.fillRect(Math.min(w - 2, (w * i) / 16), 0, 2, h)
+  }
+  for (let i = 0; i <= 9; i++) {
+    c.fillStyle = 'white'
+    c.fillRect(0, Math.min(h - 2, (h * i) / 9), w, 2)
+  }
+  c.fillStyle = '#00ff80'
+  c.fillRect(0, h / 2, w, 2)
+}
+function calibration() {
+  modal(
+    'LED calibration',
+    field(
+      'Brightness %',
+      'gain',
+      P.gain ?? 100,
+      'number',
+      'min="0" max="150"',
+    ) +
+      field(
+        'Gamma × 100',
+        'gamma',
+        P.gamma ?? 100,
+        'number',
+        'min="50" max="250"',
+      ) +
+      '<p>These adjustments apply at the Direct3D output. Test patterns bypass calibration.</p>' +
+      btn(
+        'Apply',
+        "P.gain=Math.min(150,Math.max(0,+$('gain').value));P.gamma=Math.min(250,Math.max(50,+$('gamma').value));save();outputs()",
+        'blue',
+      ),
+  )
+}
