@@ -1,10 +1,10 @@
-# Omega Cast 0.2.0 RC9 · Windows 11 x64
+# Omega Cast 0.2.0 RC10 · Windows 11 x64
 
 Omega Cast is a Windows studio for LED walls, camera switching, recording and simultaneous landscape and portrait live streams.
 
 **Test-signed prerelease. Windows cannot verify the publisher.**
 
-**[Download the RC9 Windows installer](https://github.com/pastemedia/Omega-Cast/releases/download/v0.2.0-rc.9/Omega-Cast-Setup-RC9-x64.exe)** · [Release notes and checksum](https://github.com/pastemedia/Omega-Cast/releases/tag/v0.2.0-rc.9) · [Comparison](packaging/COMPARISON.md) · [Validation](packaging/VALIDATION.md) · [Build guide](packaging/BUILD.md)
+**[Download the RC10 Windows installer](https://github.com/pastemedia/Omega-Cast/releases/download/v0.2.0-rc.10/Omega-Cast-Setup-RC10-x64.exe)** · [Release notes and checksum](https://github.com/pastemedia/Omega-Cast/releases/tag/v0.2.0-rc.10) · [Comparison](packaging/COMPARISON.md) · [Validation](packaging/VALIDATION.md) · [Build guide](packaging/BUILD.md)
 
 ![Omega Cast Multiview](docs/multiview.png)
 
@@ -12,9 +12,23 @@ This release candidate is for controlled rehearsals. Keep an independent hardwar
 
 ## Install
 
-1. Open Omega-Cast-Setup-RC9-x64.exe on a Windows 11 x64 computer with at least 3 GB free space. Close the old studio first. Setup is per user. It contains the .NET 10 runtime, Microsoft WebView2 x64 offline installer, FFmpeg 9.1, OmegaRenderer and the entire studio. Existing suitable WebView2 installations are reused. Windows provides Direct3D 11 and the graphics drivers. No separate package download is required.
-2. Launch Omega Cast from Start and open Preflight. For the first rehearsal use the sample project, no network, and an extended display without an audience. RC9 uses a self-signed Authenticode test certificate. Windows cannot confirm the publisher. Do not install the test certificate in any trust store. Observe your Windows security policies.
+1. Open Omega-Cast-Setup-RC10-x64.exe on a Windows 11 x64 computer with at least 3 GB free space. Close the old studio first. Setup is per user. It contains the .NET 10 runtime, Microsoft WebView2 x64 offline installer, FFmpeg 9.1, OmegaRenderer and the entire studio. Existing suitable WebView2 installations are reused. Windows provides Direct3D 11 and the graphics drivers. No separate package download is required.
+2. Launch Omega Cast from Start and open Preflight. For the first rehearsal use the sample project, no network, and an extended display without an audience. RC10 uses a self-signed Authenticode test certificate. Windows cannot confirm the publisher. Do not install the test certificate in any trust store. Observe your Windows security policies.
 3. Uninstall via Settings → Apps. The previous portable preview, if present, is a separate copy. Uninstall keeps project state in %LOCALAPPDATA%\OmegaCast, your recordings, Windows credentials and the shared Microsoft WebView2 runtime. Forget saved keys in Go Live or Windows Credential Manager before decommissioning a machine.
+
+## Present · Service playlists
+
+Open **Present** in the footer. Select a cue to preview it. **Take to Program** displays it over the current Program scene, recording and outputs following Program. Independent pinned scenes keep their picture. Previous and Next go directly on air. Clear removes the presentation and disarms the clicker.
+
+- **Lyrics and readings** · Choose Add text and paste the words. A blank line starts a new cue. Single line breaks stay together. Lyrics use the lower part of the picture. Scripture shows the reference above the text. Slide fills the screen.
+- **Scripture** · Load a UTF-8 TSV file containing a reference, a tab and the verse on each line. Search by reference or text and click a result to add it. Use material you have permission to display. The library is session-only. Selected verses are saved.
+- **PowerPoint** · Import a .pptx up to 64 MB. This extracts text from non-hidden slides in deck order, skipping slides without text. Inspect every cue. Use the PDF media workflow to preserve artwork and positioning. Embedded media, notes, animations and transitions are omitted.
+- **Playlist** · Move, edit or remove cues. Changes leave the live text alone until the next Take. The playlist saves with your project. Export it to JSON to reuse in other shows. Load playlist appends cues. Keep each cue within 600 characters and ten lines, up to 500 cues per project.
+- **Stage** · The dedicated stage output follows the current and next text, cue elapsed time, local time, stage message and private note. Notes are included in project and playlist exports. Check the assigned monitor before writing sensitive information.
+- **Clicker** · Arm only while presenting. With studio focus, Page Down and Page Up advance or return one cue. Other dialogs and text entry suspend navigation. Rehearse your device before connecting audience displays.
+- **Lower thirds** · Live overlays and CSV titles now fade and slide in over 340 ms. Clear conflicting graphics before taking lyrics.
+
+![Service playlist](docs/present.png)
 
 ## Live tools
 

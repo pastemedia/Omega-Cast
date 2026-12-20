@@ -330,6 +330,7 @@ function takeTitle() {
   const [text, sub = ''] = csvTitles.rows[csvTitles.index]
   clearLayer(0)
   csvTitles.item = {
+    entered: performance.now(),
     source: -1,
     text,
     sub,

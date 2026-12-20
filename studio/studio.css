@@ -1167,3 +1167,14 @@ dialog:has(.director) {width:min(720px,94vw)}
 #content .directorReadout canvas {display:block; height:auto; width:100%; margin:auto}
 #content .team input {width:120px}
 #content .team strong {min-width:42px;text-align:center}
+
+dialog:has(.serviceDesk) {width:min(952px,95vw)}
+.serviceDesk {display:grid;grid-template-columns: minmax(240px, 36%) minmax(0,1fr);gap:18px}
+.serviceList {display:flex;flex-direction:column;gap:6px;max-height:48vh;overflow:auto}
+.serviceList button {display:block;text-align:left;height:auto;padding:12px;white-space:normal;overflow-wrap:anywhere}
+.serviceList small {display:block;margin-bottom:5px;opacity:.8}
+.serviceList button.air {box-shadow:inset 4px 0 #ff5865}
+.serviceMonitor {display:grid;gap:12px;align-content:start}
+#content .serviceMonitor canvas {width:100%;height:auto;aspect-ratio:16/9;border-radius:12px}
+#content .serviceEditor textarea {width:100%;resize:vertical;padding:12px;border-radius:10px;background:#111725;color:inherit;font:inherit;line-height:1.6}
+@media(max-width:1120px){footer #save,footer #fps{display:none}}

@@ -125,7 +125,7 @@ function sendLayer(i, take) {
   save()
   if (!take) return toast('Preset saved')
   clearLayer(i)
-  const item = { ...value }
+  const item = { ...value, entered: performance.now() }
   if (item.seconds) {
     item.end = Date.now() + item.seconds * 1000
     item.timeout = setTimeout(() => clearLayer(i), item.seconds * 1000)
@@ -138,6 +138,11 @@ function paintLayer(c, i, item, w, h) {
   if (item.source >= 0) paintPicture(c, item, w, h)
   if (!item.text) return
   c.save()
+  if (i === 0 && item.entered) {
+    const t = Math.min(1, Math.max(0, (performance.now() - item.entered) / 340))
+    c.globalAlpha *= 1 - (1 - t) ** 3
+    c.translate(-w * 0.055 * (1 - t) ** 3, 0)
+  }
   const u = Math.min(w / 16, h / 9)
   const size = i === 1 ? 0.41 : 0.54
   c.font = 'bold ' + size * u + 'px "Segoe UI", sans-serif'

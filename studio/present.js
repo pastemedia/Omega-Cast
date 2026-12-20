@@ -1,0 +1,510 @@
+'use strict'
+
+let presentation
+function resetPresentation() {
+  presentation = { index: 0, live: null, remote: false, verses: [] }
+  $('presentTools').classList.remove('danger')
+}
+const slideKinds = ['Lyrics', 'Scripture', 'Slide']
+function validService(list) {
+  return (
+    Array.isArray(list) &&
+    list.length <= 500 &&
+    list.every(
+      (s) =>
+        slideKinds.includes(s?.kind) &&
+        typeof s.title === 'string' &&
+        s.title.length <= 120 &&
+        typeof s.note === 'string' &&
+        s.note.length <= 240 &&
+        typeof s.text === 'string' &&
+        s.text.trim() &&
+        s.text.length <= 600 &&
+        s.text.split('\n').length <= 10,
+    )
+  )
+}
+function service() {
+  return P.service || []
+}
+function changeService(list, index) {
+  if (!validService(list))
+    return toast('Use up to 500 cues with 600 characters and ten lines per cue')
+  P.service = list
+  presentation.index = Math.max(0, Math.min(index, list.length - 1))
+  save()
+  presentPanel()
+}
+function presentPanel(index = presentation.index) {
+  const list = service(),
+    s = list[index]
+  presentation.index = index
+  const active = presentation.live
+  modal(
+    'Presentation · Service playlist',
+    row(
+      btn(icon('plus') + 'Add text', 'editSlide()'),
+      btn('Scripture', 'versePanel()'),
+      btn('PowerPoint', "$('pptFile').click()"),
+      btn('Load playlist', "$('listFile').click()"),
+      btn('Export', 'exportService()'),
+      '<input hidden id="pptFile" type="file" accept=".pptx" onchange="readService(this.files[0],true)"><input hidden id="listFile" type="file" accept=".json" onchange="readService(this.files[0],false)">',
+    ) +
+      '<div class="serviceDesk"><div class="serviceList">' +
+      (list
+        .map((q, i) =>
+          btn(
+            '<small>' +
+              (i + 1) +
+              '　' +
+              esc(q.title || q.kind) +
+              '</small>' +
+              esc(q.text.slice(0, 76)),
+            'presentPanel(' + i + ')',
+            (i === index ? 'blue ' : '') + (active?.source === q ? 'air' : ''),
+          ),
+        )
+        .join('') ||
+        '<p>Add lyrics, a reading or PowerPoint text to begin. Blank lines separate cues.</p>') +
+      '</div><div class="serviceMonitor"><strong>Preview · ' +
+      (s ? esc(s.title || s.kind) : 'No cue') +
+      '</strong><canvas id="slidePreview" width="960" height="540"></canvas>' +
+      (s
+        ? row(
+            btn('Edit', 'editSlide(true)'),
+            btn('Move up', 'moveSlide(-1)'),
+            btn('Move down', 'moveSlide(1)'),
+            btn('Remove', 'removeSlide()'),
+          )
+        : '') +
+      '<p id="slideStatus"></p>' +
+      row(
+        btn('Previous', 'stepSlide(-1)'),
+        btn('Take to Program', 'takeSlide(presentation.index)', 'blue'),
+        btn('Next', 'stepSlide(1)'),
+        btn('Clear', 'clearSlide()', 'danger'),
+      ) +
+      check(
+        'Arm clicker · Page Up / Page Down',
+        'clicker',
+        presentation.remote,
+      ).replace(
+        '<input',
+        '<input onchange="presentation.remote=this.checked"',
+      ) +
+      '</div></div><p>Take displays text over Program and its following outputs. PowerPoint imports visible slide text only. For original layouts, export to PDF and import as media.</p>',
+  )
+  const c = $('slidePreview').getContext('2d')
+  paint(c, P.scenes[P.program], 960, 540)
+  if (s) paintSlide(c, 960, 540, s)
+  $('slideStatus').textContent = active
+    ? 'Live · ' +
+      (active.title || active.kind) +
+      ' · ' +
+      active.text.slice(0, 46)
+    : 'Off air'
+  document
+    .querySelector('.serviceList .blue')
+    ?.scrollIntoView({ block: 'nearest' })
+}
+function editSlide(edit = false) {
+  const s = edit ? service()[presentation.index] : null
+  modal(
+    edit ? 'Edit cue' : 'Add text',
+    select(
+      'Style',
+      'slideKind',
+      slideKinds,
+      s ? slideKinds.indexOf(s.kind) : 0,
+    ) +
+      field(
+        'Title or reference',
+        'slideTitle',
+        s?.title || '',
+        'text',
+        'maxlength="120"',
+      ) +
+      '<div class="serviceEditor"><textarea id="slideText" rows="7" placeholder="Paste lyrics or reading. Separate cues with a blank line.">' +
+      esc(s?.text) +
+      '</textarea></div>' +
+      field(
+        'Private stage note',
+        'slideNote',
+        s?.note || '',
+        'text',
+        'maxlength="240"',
+      ) +
+      row(
+        btn('Cancel', 'presentPanel()'),
+        btn(
+          edit ? 'Save cue' : 'Add to playlist',
+          'storeSlides(' + edit + ')',
+          'blue',
+        ),
+      ),
+  )
+}
+function storeSlides(edit) {
+  const parts = $('slideText')
+    .value.trim()
+    .split(/\n\s*\n/)
+    .map((text) => ({
+      text,
+      title: $('slideTitle').value.trim(),
+      kind: slideKinds[+$('slideKind').value],
+      note: $('slideNote').value,
+    }))
+  const list = service().slice(),
+    i = edit ? presentation.index : list.length
+  if (!parts[0].text) return toast('Enter cue text')
+  list.splice(i, edit ? 1 : 0, ...parts)
+  changeService(list, i)
+}
+function moveSlide(delta) {
+  const list = service().slice(),
+    i = presentation.index
+  if (!list[i + delta]) return
+  list.splice(i + delta, 0, ...list.splice(i, 1))
+  changeService(list, i + delta)
+}
+function removeSlide() {
+  const list = service().slice()
+  if (!confirm('Remove the preview cue from the playlist?')) return
+  list.splice(presentation.index, 1)
+  changeService(list, presentation.index)
+}
+function exportService() {
+  if (!service().length) return toast('Add a cue first')
+  download(
+    new Blob([JSON.stringify(service())], { type: 'application/json' }),
+    'Service.playlist.json',
+  )
+}
+function takeSlide(i) {
+  const source = service()[i]
+  if (!source) return toast('No cue in that direction')
+  presentation.index = i
+  presentation.live = { ...source, source, started: performance.now() }
+  $('presentTools').classList.add('danger')
+  revision++
+  if ($('slidePreview')) presentPanel(i)
+}
+function clearSlide() {
+  presentation.live = null
+  presentation.remote = false
+  $('presentTools').classList.remove('danger')
+  revision++
+  if ($('slidePreview')) presentPanel()
+}
+function stepSlide(delta) {
+  const live = presentation.live
+  const i = service().indexOf(live?.source)
+  if (live && i < 0) return toast('Live cue changed. Take a cue to resume.')
+  takeSlide(live ? i + delta : presentation.index)
+}
+window.addEventListener('keydown', (e) => {
+  if (
+    !presentation.remote ||
+    !['PageUp', 'PageDown'].includes(e.key) ||
+    e.altKey ||
+    e.ctrlKey ||
+    e.metaKey ||
+    e.shiftKey ||
+    e.target.closest?.(
+      'input:not([type=checkbox]),textarea,select,[contenteditable]',
+    ) ||
+    ($('panel').open && !$('slidePreview'))
+  )
+    return
+  e.preventDefault()
+  if (!e.repeat) stepSlide(e.key === 'PageDown' ? 1 : -1)
+})
+function versePanel() {
+  modal(
+    'Scripture library',
+    '<p>Use a UTF-8 file with one verse per line. Separate each reference and verse with a tab. The library stays in this session. Added readings are saved in the playlist.</p><input id="verseFile" type="file" accept=".tsv,.txt" onchange="readVerses(this.files[0])">' +
+      field(
+        'Find reference or text',
+        'verseSearch',
+        '',
+        'search',
+        'oninput="verseResults()"',
+      ) +
+      '<div class="serviceList" id="verseResults"></div>' +
+      btn('Back', 'presentPanel()'),
+  )
+  verseResults()
+}
+async function readVerses(file) {
+  const state = presentation
+  try {
+    if (!file || file.size > 12000000) throw Error()
+    const rows = (await file.text())
+      .split(/\r?\n/)
+      .filter((s) => s.trim())
+      .map((line) => {
+        const [title, text] = line.split('\t')
+        if (
+          !title?.trim() ||
+          !text?.trim() ||
+          title.length > 120 ||
+          text.length > 600
+        )
+          throw Error()
+        return { title, text, kind: 'Scripture', note: '' }
+      })
+    if (!rows.length || rows.length > 50000) throw Error()
+    if (state !== presentation) return
+    state.verses = rows
+    if ($('verseResults')) verseResults()
+  } catch {
+    toast('Use a tab-separated reference and verse on every line')
+  }
+}
+function verseResults() {
+  const query = $('verseSearch').value.trim().toLowerCase()
+  let html = '',
+    count = 0
+  for (const [i, v] of presentation.verses.entries()) {
+    if (!(v.title + ' ' + v.text).toLowerCase().includes(query)) continue
+    html += btn(
+      '<small>+ ' + esc(v.title) + '</small>' + esc(v.text),
+      'changeService([...service(),{...presentation.verses[' +
+        i +
+        ']}],service().length)',
+    )
+    if (++count === 60) break
+  }
+  $('verseResults').innerHTML = html || '<p>No matching verses</p>'
+}
+
+// Reflow each block independently for landscape, portrait and confidence screens.
+function fitBlock(c, text, x, y, w, h, size, color) {
+  c.save()
+  c.textAlign = 'center'
+  c.textBaseline = 'middle'
+  c.fillStyle = color
+  const cache = (presentation.layouts ??= new Map())
+  const key = JSON.stringify([text, w, h, size])
+  const cached = cache.get(key)
+  let lines
+  if (cached) {
+    lines = cached.lines
+    size = cached.size
+    c.font = cached.font
+  } else {
+    for (;;) {
+      c.font = '600 ' + size + 'px "Segoe UI",sans-serif'
+      lines = []
+      for (const paragraph of text.split('\n')) {
+        let line = ''
+        for (const word of paragraph.split(/\s+/)) {
+          const candidate = line ? line + ' ' + word : word
+          if (c.measureText(candidate).width <= w) {
+            line = candidate
+            continue
+          }
+          if (line) lines.push(line)
+          line = ''
+          for (const ch of word) {
+            if (line && c.measureText(line + ch).width > w) {
+              lines.push(line)
+              line = ''
+            }
+            line += ch
+          }
+        }
+        lines.push(line)
+      }
+      if (lines.length * size * 1.22 <= h || size < 2) break
+      size *= 0.9
+    }
+    if (cache.size >= 96) cache.delete(cache.keys().next().value)
+    cache.set(key, { lines, size, font: c.font })
+  }
+  const step = Math.min(size * 1.22, h / lines.length)
+  lines.forEach((line, i) =>
+    c.fillText(
+      line,
+      x + w / 2,
+      y + h / 2 + (i - (lines.length - 1) / 2) * step,
+      w,
+    ),
+  )
+  c.restore()
+}
+function paintSlide(c, w, h, s) {
+  c.save()
+  const lyric = s.kind === 'Lyrics',
+    full = s.kind === 'Slide',
+    ref = s.kind === 'Scripture'
+  const top = full ? 0 : lyric ? 0.56 : 0.37
+  c.fillStyle = full ? '#101a31' : 'rgba(6,12,26,.86)'
+  c.fillRect(0, h * top, w, h * (1 - top))
+  const u = Math.min(w / 16, h / 9)
+  if (!lyric && s.title)
+    fitBlock(
+      c,
+      s.title,
+      w * 0.06,
+      h * (top + 0.04),
+      w * 0.88,
+      h * 0.1,
+      0.54 * u,
+      '#90caff',
+    )
+  const start = top + (!lyric && s.title ? 0.16 : 0.04)
+  fitBlock(
+    c,
+    s.text,
+    w * 0.065,
+    h * start,
+    w * 0.87,
+    h * (0.95 - start),
+    u * (ref ? 0.65 : 0.84),
+    'white',
+  )
+  c.restore()
+}
+function speakerView(c, message) {
+  const live = presentation.live,
+    i = service().indexOf(live.source),
+    next = i < 0 ? null : service()[i + 1]
+  c.fillStyle = '#080e1a'
+  c.fillRect(0, 0, 1280, 720)
+  const elapsed = Math.floor((performance.now() - live.started) / 1000)
+  fitBlock(
+    c,
+    'NOW   ·   ' + (live.title || live.kind),
+    40,
+    15,
+    840,
+    60,
+    31,
+    '#63e7b4',
+  )
+  fitBlock(
+    c,
+    Math.floor(elapsed / 60) +
+      ':' +
+      String(elapsed % 60).padStart(2, '0') +
+      '    ' +
+      new Date().toTimeString().slice(0, 8),
+    900,
+    15,
+    350,
+    60,
+    32,
+    'white',
+  )
+  fitBlock(c, live.text, 50, 85, 1180, 235, 68, 'white')
+  fitBlock(
+    c,
+    'NEXT   ·   ' + (next?.title || next?.kind || '—'),
+    50,
+    340,
+    1180,
+    45,
+    28,
+    '#8bbaff',
+  )
+  fitBlock(c, next?.text || '—', 50, 390, 1180, 155, 48, '#c2d6f6')
+  fitBlock(c, live.note, 50, 550, 1180, 75, 32, '#ffcf77')
+  fitBlock(c, message || '', 50, 635, 1180, 65, 38, '#ff918d')
+}
+
+// Only parse the slide order, internal relationships and slide text.
+// Do not evaluate embedded objects, external links or PowerPoint macros.
+async function pptSlides(file) {
+  const zip = await JSZip.loadAsync(await file.arrayBuffer())
+  let budget = 12 * 1024 * 1024
+  async function xml(path) {
+    const entry = zip.file(path)
+    if (!entry) throw Error()
+    const raw = await new Promise((resolve, reject) => {
+      const chunks = []
+      let total = 0
+      entry
+        .internalStream('uint8array')
+        .on('data', function (chunk) {
+          total += chunk.length
+          budget -= chunk.length
+          if (total > 2000000 || budget < 0) {
+            this.pause()
+            reject(Error())
+            return
+          }
+          chunks.push(chunk)
+        })
+        .on('error', reject)
+        .on('end', () => resolve(new Blob(chunks).text()))
+        .resume()
+    })
+    if (/<!DOCTYPE/i.test(raw)) throw Error()
+    const doc = new DOMParser().parseFromString(raw, 'application/xml')
+    if (doc.querySelector('parsererror')) throw Error()
+    return doc
+  }
+  const elements = (node, name) =>
+    Array.from(node.getElementsByTagNameNS('*', name))
+  const rels = await xml('ppt/_rels/presentation.xml.rels')
+  const paths = new Map(
+    elements(rels, 'Relationship')
+      .filter((r) => r.getAttribute('TargetMode') !== 'External')
+      .map((r) => [r.getAttribute('Id'), r.getAttribute('Target')]),
+  )
+  const root = await xml('ppt/presentation.xml')
+  const order = elements(elements(root, 'sldIdLst')[0], 'sldId')
+  if (order.length > 500) throw Error()
+  const slides = []
+  for (const id of order) {
+    const path = paths.get(
+      Array.from(id.attributes).find(
+        (a) => a.localName === 'id' && a.namespaceURI,
+      )?.value,
+    )
+    if (!/^(?:\/ppt\/)?slides\/slide\d+\.xml$/.test(path)) throw Error()
+    const doc = await xml('ppt/' + path.replace(/^\/ppt\//, ''))
+    if (['0', 'false'].includes(doc.documentElement.getAttribute('show')))
+      continue
+    const paragraphs = elements(doc, 'p')
+      .map((p) =>
+        elements(p, 't')
+          .map((t) => t.textContent)
+          .join('')
+          .trim(),
+      )
+      .filter(Boolean)
+    if (!paragraphs.length) continue
+    const title =
+      paragraphs.length > 1 && paragraphs[0].length <= 120
+        ? paragraphs.shift()
+        : ''
+    slides.push({ title, text: paragraphs.join('\n'), kind: 'Slide', note: '' })
+  }
+  return slides
+}
+async function readService(file, ppt) {
+  const state = presentation
+  if (!file) return
+  try {
+    if (file.size > (ppt ? 64000000 : 3000000)) throw Error()
+    const rows = ppt ? await pptSlides(file) : JSON.parse(await file.text())
+    if (!validService(rows) || !rows.length) throw Error()
+    if (state !== presentation || !$('slidePreview')) return
+    changeService(
+      [
+        ...service(),
+        ...rows.map(({ title, text, note, kind }) => ({
+          title,
+          text,
+          note,
+          kind,
+        })),
+      ],
+      service().length,
+    )
+  } catch {
+    toast('No import. Check the file, slide text and cue size limits.')
+  }
+}

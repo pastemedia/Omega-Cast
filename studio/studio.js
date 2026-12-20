@@ -145,6 +145,7 @@ function save() {
 function valid(p) {
   return (
     p?.version === 1 &&
+    (p.service === undefined || validService(p.service)) &&
     typeof p.name === 'string' &&
     Array.isArray(p.scenes) &&
     Array.isArray(p.sources) &&
@@ -193,6 +194,7 @@ async function load(p) {
   })
   stopSchedule()
   resetDirector()
+  resetPresentation()
   resetPlugins()
   layers.forEach((_, i) => clearLayer(i))
   stageMessage = ''
@@ -681,7 +683,9 @@ function draw(canvas, s, program = false, fit) {
       canvas === led ||
       canvas === portrait ||
       canvas === $('program')) &&
-      [...onAir.values()].some((item) => item.source >= 0)) ||
+      [...onAir.values()].some(
+        (item) => item.source >= 0 || item.entered > performance.now() - 400,
+      )) ||
     ((canvas.isWall || canvas === led) && program && !!transition) ||
     (program && (transition || active.size))
   if (!force && !live && signature === canvas.cached) return
@@ -711,6 +715,7 @@ function draw(canvas, s, program = false, fit) {
     c.restore()
   }
   if (program) replayFrame(canvas, c, w, h)
+  if (program && presentation.live) paintSlide(c, w, h, presentation.live)
   if (onAir.size || pluginLive) {
     const route =
       canvas.isWall || canvas === led
@@ -1043,7 +1048,8 @@ function audio() {
   voiceCompressor.knee.value = 6
   voiceCompressor.attack.value = 0.005
   voiceCompressor.release.value = 0.16
-  voiceShelves(eq).connect(highPass)
+  voiceShelves(eq)
+    .connect(highPass)
     .connect(voiceCompressor)
     .connect(delay)
     .connect(channels[0].gain)

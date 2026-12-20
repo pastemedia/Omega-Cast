@@ -128,7 +128,8 @@ function drawStage() {
   if (s.blank) {
     c.fillStyle = '#000'
     c.fillRect(0, 0, 1280, 720)
-  } else stageView(c, 1280, 720, s.message)
+  } else if (presentation.live) speakerView(c, s.message)
+  else stageView(c, 1280, 720, s.message)
   if (preview) preview.getContext('2d').drawImage(canvas, 0, 0, 640, 360)
   if (!s.buffer || s.blank || s.header[0]) return
   s.pixels.set(c.getImageData(0, 0, 1280, 720).data)

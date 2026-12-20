@@ -1,4 +1,4 @@
-# Omega Cast RC9 · Operator workflow comparison
+# Omega Cast RC10 · Operator workflow comparison
 
 This review compares documented features with RC1 source behaviour. It does not benchmark encoding speed or rank competitors by reliability.
 
@@ -76,3 +76,13 @@ The mapper transforms audience video with WebGL 2 before transfer to the native 
 | [ProPresenter](https://www.renewedvision.com/propresenter) presentation graphics and clocks | Live scoreboard with countdown and CSV-driven lower thirds alongside the independent stage and audience outputs. | One game clock and one linked lower third. No spreadsheet service or sports hardware feed. |
 
 These are workflow comparisons. Performance, device compatibility and broadcast reliability require separate bench testing.
+
+## RC10 presentation workflows
+
+| Reference workflow | Omega Cast implementation | Limits to rehearse |
+|---|---|---|
+| [ProPresenter](https://www.renewedvision.com/propresenter) lyrics, scripture and stage screens | Search local readings, split stanzas into cues, preview and take, follow current and next text with a clock and private note on the dedicated stage output. | Supply your own licensed text. One dedicated stage layout. No cloud song catalog. |
+| [vMix](https://www.vmix.com/software/) presentation inputs and titles | Read PowerPoint text in slide order, reuse a playlist and animate live lower thirds. | Original PowerPoint layout, builds, video and audio are omitted. Export to PDF for static slide artwork. |
+| [OBS Studio](https://obsproject.com/) scene switching and hotkeys | Layer cues on Program without changing scenes. Advance with an armed Page Up or Page Down clicker. | Studio focus required. No phone control server. |
+
+A cue follows Program across outputs. The dedicated confidence display is the only presentation output that draws speaker notes. Exported project and playlist files include those notes.

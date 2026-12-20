@@ -1,3 +1,22 @@
+# RC10 validation record
+
+Installer SHA-256
+
+`c8923448da3bef170dfb13dfd41cd7ea96a857b0e4f296a984bf7daf3db53f02`
+
+Test certificate
+
+`sha256 Fingerprint=03:B4:FF:08:E0:BA:35:D7:83:C4:BF:32:D4:CD:34:BF:24:78:2A:52:6B:A7:0B:CF:A1:DF:90:32:F9:1C:DC:BA`
+
+- This is a test-signed prerelease. SHA-256 Authenticode signatures were verified against the temporary self-signed certificate for the host, Direct3D renderer, installer and installed uninstaller. The certificate has no public trust chain or timestamp. Do not install it in a trust store. Trusted publisher signing is untested.
+- The C++ protocol tests, Windows cross-build, installer extraction and dependency hashes passed. Wine with simulated WebView2 registration passed RC9 install, RC10 upgrade, installed file comparison, uninstaller signature verification and removal.
+- Chromium verified stanza splitting, local verse search, playlist append and reorder, isolated live edits, Program blackout, slide and lower-third pixels, dedicated stage note separation, and simulated Page Down navigation. PowerPoint import passed both a generated ZIP with reordered and hidden slides and a separate two-slide python-pptx file. PowerPoint rendering fidelity and physical clickers are untested.
+- Chromium exercised the replay buffer and rendered pixels, automatic live return, blackout clearing, score and countdown, CSV quoting, invalid update retention and manual clearing, invitation generation, voice adjustment, simulated camera presets and keyboard and synthetic MIDI actions. No guest call was placed. Physical PTZ, MIDI, Stream Deck and WebView2 permissions remain unverified.
+- Chromium and WebGL 2 tests checked real output pixels for source orientation, a blank cabinet, a partial slice, RGB gain, edge attenuation and black outside the pinned quadrilateral. They also checked preview visibility, corner dragging, serpentine order, rejection of invalid slices and isolation of draft changes.
+- Simulated WebView2 buffers exercised two audience outputs and a stage display together, duplicate monitor refusal, Wall B startup blackout, independent emergency state and disconnect, and Wall B cue selection.
+- Show Runner, Multiview, plugin, camera, ISO recording, overlay, studio, direct encoding and local transport regressions passed. RTMP verified 127 ordered audio packets. Encrypted SRT decoded to a 960 × 540 frame. The local transport tests logged I/O diagnostics when the peer disconnected.
+- The renderer processes and hotkeys still need native Windows testing with physical LED processors, mixed DPI displays, projectors, real GPUs and stage equipment. No long-duration performance, frame synchronization or platform delivery claims are made.
+
 # RC9 validation record
 
 Installer SHA-256
