@@ -15,7 +15,17 @@ function buildBuses() {
     const fader = i === 0 ? channels[3].gain : ctx.createGain()
     const stems = inputs.map((input) => {
       const gain = ctx.createGain()
-      input.connect(gain).connect(fader)
+      input.connect(gain)
+      if (i === 3) {
+        gain.trim = ctx.createGain()
+        gain.pan = ctx.createStereoPanner()
+        gain.listen = ctx.createGain()
+        gain
+          .connect(gain.trim)
+          .connect(gain.pan)
+          .connect(gain.listen)
+          .connect(fader)
+      } else gain.connect(fader)
       return gain
     })
     const compressor = i === 0 ? limiter : ctx.createDynamicsCompressor()

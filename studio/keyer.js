@@ -31,12 +31,16 @@ function createKeyer() {
     `
  precision mediump float;
  uniform sampler2D image;
+ uniform vec4 controls; // blue, threshold, feather, spill suppression
  varying vec2 uv;
  void main(){
   vec4 color=texture2D(image,uv);
-  float diff=color.g-max(color.r,color.b);
-  float alpha=color.a*(1.0-smoothstep(0.055,0.32,diff));
-  color.g=min(color.g,max(color.r,color.b)+0.045);
+  vec3 rgb=controls.x>0.5?color.rbg:color.rgb;
+  float other=max(rgb.r,rgb.b);
+  float diff=rgb.g-other;
+  float alpha=color.a*(1.0-smoothstep(controls.y,controls.y+controls.z,diff));
+  rgb.g=mix(rgb.g,min(rgb.g,other+0.045),controls.w);
+  color.rgb=controls.x>0.5?rgb.rbg:rgb;
   gl_FragColor=vec4(color.rgb*alpha,alpha);
  }`,
   )
@@ -56,8 +60,21 @@ function createKeyer() {
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR)
   for (const axis of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T])
     gl.texParameteri(gl.TEXTURE_2D, axis, gl.CLAMP_TO_EDGE)
-  return (source, w, h) => {
+  const controls = gl.getUniformLocation(program, 'controls')
+  let previous, signature
+  return (source, w, h, scene = {}) => {
     if (gl.isContextLost()) return source
+    const params = [
+      scene.blueKey ? 1 : 0,
+      (scene.keyThreshold ?? 55) / 1000,
+      Math.max(1, scene.keyFeather ?? 265) / 1000,
+      (scene.keySpill ?? 100) / 100,
+    ]
+    // The shader has a single output texture. Only consecutive consumers
+    // of this exact source in the same render tick can reuse its pixels.
+    const key = [last, w, h, ...params].join(':')
+    if (previous === source && signature === key) return canvas
+    gl.uniform4fv(controls, params)
     if (canvas.width !== w || canvas.height !== h) {
       canvas.width = w
       canvas.height = h
@@ -65,6 +82,8 @@ function createKeyer() {
     }
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, source)
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4)
+    signature = key
+    previous = source
     return canvas
   }
 }

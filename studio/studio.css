@@ -1178,3 +1178,16 @@ dialog:has(.serviceDesk) {width:min(952px,95vw)}
 #content .serviceMonitor canvas {width:100%;height:auto;aspect-ratio:16/9;border-radius:12px}
 #content .serviceEditor textarea {width:100%;resize:vertical;padding:12px;border-radius:10px;background:#111725;color:inherit;font:inherit;line-height:1.6}
 @media(max-width:1120px){footer #save,footer #fps{display:none}}
+
+dialog:has(.cameraBank){width:min(1000px,96vw)}
+.cameraBank {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.cameraBank button {display:grid;grid-template-columns:1fr auto;height:auto;gap:9px;padding:6px 6px 10px;text-align:left;border:2px solid transparent}
+#content .cameraBank canvas {grid-column:1/-1;width:100%;height:auto;max-height:25vh;border-radius:7px;aspect-ratio:16/9}
+.cameraBank span {overflow:hidden;text-overflow:ellipsis;padding-left:6px}
+.cameraBank small {padding:3px 7px;border-radius:6px;background:#77839533}
+.cameraBank [data-tally='Preview'] {border-color:#1ac991}
+.cameraBank [data-tally='Program'] {border-color:#ff4560}
+.cameraBank [data-tally='Program'] small {background:#c02441;color:white}
+.cameraBank [data-tally='Preview'] small {background:#087858;color:white}
+.cameraBank [data-tally='Offline'] {opacity:.6}
+.listenStrip {display:grid;gap:8px;background:#77839514;padding:12px;border-radius:14px}

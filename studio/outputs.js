@@ -145,6 +145,10 @@ function drawOutputs() {
     $('portrait')?.getContext('2d').drawImage(portrait, 0, 0, 180, 320)
   }
   if (!multiview && !wallWindow && !$('led')) return
+  // A busy native wall owns the previous frame. Maintain heartbeat and
+  // emergency handling without compositing a 4K picture nobody can read.
+  if (outputBuffer?.header[0] && wallMode === 'Live' && !multiview && !$('led'))
+    return submitFrame(true)
   if (led.width !== P.width || led.height !== P.height) {
     led.width = P.width
     led.height = P.height

@@ -22,6 +22,7 @@ function row(...parts) {
   return '<div class="row">' + parts.join('') + '</div>'
 }
 function directorPanel(tab = 0) {
+  if (tab === 7) return cameraBank()
   resume()
   const tabs = [
     'Replay',
@@ -31,6 +32,7 @@ function directorPanel(tab = 0) {
     'PTZ',
     'Controls',
     'Voice',
+    'Cameras',
   ]
   modal(
     'Live tools',

@@ -432,7 +432,30 @@ function edit() {
         (s.pip ?? -1) + 1,
       ) +
       select('Background', 'bg', ['Black', ...list], (s.bg ?? -1) + 1) +
-      check('Remove green screen', 'green', s.green) +
+      check('Chroma key', 'green', s.green) +
+      select('Screen color', 'keyHue', ['Green', 'Blue'], s.blueKey ? 1 : 0) +
+      field(
+        'Threshold',
+        'keyThreshold',
+        s.keyThreshold ?? 55,
+        'range',
+        'min="0" max="800"',
+      ) +
+      field(
+        'Edge softness',
+        'keyFeather',
+        s.keyFeather ?? 265,
+        'range',
+        'min="1" max="600"',
+      ) +
+      field(
+        'Spill suppression %',
+        'keySpill',
+        s.keySpill ?? 100,
+        'range',
+        'min="0" max="100"',
+      ) +
+      '<p>Choose an image or video as the background. Adjust the key while watching the preview.</p>' +
       field(
         'Opacity %',
         'opacity',
@@ -488,6 +511,10 @@ function draft() {
     pip: $('pip').value - 1,
     bg: $('bg').value - 1,
     green: $('green').checked,
+    blueKey: $('keyHue').value === '1',
+    keyThreshold: +$('keyThreshold').value,
+    keyFeather: +$('keyFeather').value,
+    keySpill: +$('keySpill').value,
     opacity: +$('opacity').value,
     rotation: +$('rotation').value,
     zoom: +$('zoom').value,
@@ -636,9 +663,9 @@ function paint(c, s, w, h, override) {
     if (s.green) {
       if (applyKey === undefined) {
         applyKey = createKeyer()
-        if (!applyKey) toast('Green screen requires WebGL')
+        if (!applyKey) toast('Chroma key requires WebGL')
       }
-      if (applyKey) m = applyKey(m, a, b)
+      if (applyKey) m = applyKey(m, a, b, s)
     }
     c.drawImage(m, -dw / 2, -dh / 2, dw, dh)
     c.restore()
@@ -700,7 +727,25 @@ function draw(canvas, s, program = false, fit) {
     const t = transition,
       progress = Math.min(1, (performance.now() - t.start) / t.duration)
     c.save()
-    if (t.effect === 'Wipe') {
+    const eased = progress * progress * (3 - 2 * progress)
+    if (
+      t.effect === 'Iris' ||
+      t.effect === 'Barn doors' ||
+      t.effect === 'Slide left'
+    ) {
+      c.beginPath()
+      if (t.effect === 'Iris')
+        c.arc(w / 2, h / 2, (Math.hypot(w, h) * eased) / 2, 0, 2 * Math.PI)
+      else if (t.effect === 'Barn doors')
+        c.rect((w * (1 - eased)) / 2, 0, w * eased, h)
+      else {
+        c.translate(w * (1 - eased), 0)
+        c.rect(0, 0, w, h)
+      }
+      c.clip()
+      c.fillStyle = 'black'
+      c.fillRect(0, 0, w, h)
+    } else if (t.effect === 'Wipe') {
       c.beginPath()
       c.rect(0, 0, w * progress, h)
       c.clip()
@@ -765,6 +810,7 @@ function frame(now) {
         if ($('scene' + i)) draw($('scene' + i), s)
       })
     meters()
+    bankFrames()
     boardFrames()
     runnerFrames()
   }
@@ -861,7 +907,12 @@ function filterMedia() {
           (s.key
             ? btn('Relink', 'pick(' + i + ')')
             : s.live
-              ? btn('Reconnect', 'capture(' + !!s.screen + ',' + i + ')')
+              ? btn(
+                  'Reconnect',
+                  s.ndi
+                    ? 'ndiPanel(' + i + ')'
+                    : 'capture(' + !!s.screen + ',' + i + ')',
+                )
               : '') +
           (s.key && media[i]?.play
             ? btn('Playback', 'player(' + i + ')')
@@ -917,6 +968,8 @@ async function addSource() {
     '<div class="grid">' +
       btn(icon('folder') + 'Media files', 'pick()') +
       btn(icon('video') + 'Camera', 'capture(false)') +
+      btn('NDI Webcam', 'ndiPanel()') +
+      btn('Camera switcher', 'cameraBank()') +
       btn('PTZ camera', 'capture(false,-1,true)') +
       btn(icon('monitor') + 'Share screen', 'capture(true)') +
       (native
@@ -955,7 +1008,7 @@ async function addSource() {
         .join('')
   } catch {}
 }
-async function capture(screen, i = -1, ptz = false) {
+async function capture(screen, i = -1, ptz = false, ndi = null) {
   try {
     resume()
     if (
@@ -963,13 +1016,21 @@ async function capture(screen, i = -1, ptz = false) {
       (inputSrt?.i === i || [...active.values()].some((j) => j.iso === i))
     )
       return toast('Stop that input first')
-    let device = $('videoinput')?.value
+    let device = ndi?.video || $('videoinput')?.value
     let stream = screen
       ? await navigator.mediaDevices.getDisplayMedia({
           video: true,
           audio: true,
         })
       : await navigator.mediaDevices.getUserMedia({
+          audio: ndi?.audio
+            ? {
+                deviceId: { exact: ndi.audio },
+                echoCancellation: false,
+                autoGainControl: false,
+                noiseSuppression: false,
+              }
+            : false,
           video: {
             ...(ptz ? { pan: true, tilt: true, zoom: true } : {}),
             width: { ideal: 1920 },
@@ -977,7 +1038,14 @@ async function capture(screen, i = -1, ptz = false) {
           },
         })
     let track = stream.getVideoTracks()[0]
-    if (i < 0) i = append({ name: track.label || 'Camera', live: true, screen })
+    if (i < 0)
+      i = append({
+        name: track.label || 'Camera',
+        live: true,
+        screen,
+        ndi: !!ndi,
+      })
+    media[i]?.node?.disconnect()
     media[i]?.srcObject?.getTracks().forEach((t) => t.stop())
     const m = (media[i] = document.createElement('video'))
     m.muted = true
@@ -986,6 +1054,7 @@ async function capture(screen, i = -1, ptz = false) {
       if (media[i] === m) {
         for (const [id, job] of active) if (job.iso === i) stop(id)
         m.node?.disconnect()
+        stream.getTracks().forEach((t) => t.stop())
         media[i] = null
         toast('Capture ended')
         render()
@@ -1146,6 +1215,7 @@ function audioSettings() {
   modal(
     'Audio processing',
     btn('Audio routing and ducking', 'audioRoutes()') +
+      btn('Headphone mix', 'headphonePanel()') +
       field(
         'Mic low cut (Hz) · 0 off',
         'lowCut',

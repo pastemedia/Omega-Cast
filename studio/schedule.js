@@ -2,7 +2,15 @@
 let show = null,
   deadline = 0,
   cueTimer
-const cueEffects = ['Cut', 'Fade', 'Wipe', 'Dip to black']
+const cueEffects = [
+  'Cut',
+  'Fade',
+  'Wipe',
+  'Dip to black',
+  'Iris',
+  'Barn doors',
+  'Slide left',
+]
 const cueDuration = (s) =>
   Math.min(86400, Math.max(1, Number(s?.duration) || 10))
 const cueEffect = (s) => (cueEffects.includes(s?.effect) ? s.effect : 'Cut')

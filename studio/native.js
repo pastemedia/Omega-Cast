@@ -56,7 +56,7 @@ function initRenderer() {
     )
   })
 }
-function submitFrame() {
+function submitFrame(skipPixels = false) {
   if (!outputBuffer) return
   const { header, pixels } = outputBuffer
   if (header[9] && wallMode !== 'Blackout') {
@@ -69,7 +69,7 @@ function submitFrame() {
   header[3] = modes[wallMode] ?? 1
   header[4]++
   if (header[3] !== 0) return
-  if (header[0] !== 0) {
+  if (skipPixels || header[0] !== 0) {
     stats.skipped++
     return
   }

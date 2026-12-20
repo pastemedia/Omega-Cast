@@ -1,4 +1,4 @@
-# Omega Cast RC10 · Operator workflow comparison
+# Omega Cast RC11 · Operator workflow comparison
 
 This review compares documented features with RC1 source behaviour. It does not benchmark encoding speed or rank competitors by reliability.
 
@@ -86,3 +86,11 @@ These are workflow comparisons. Performance, device compatibility and broadcast 
 | [OBS Studio](https://obsproject.com/) scene switching and hotkeys | Layer cues on Program without changing scenes. Advance with an armed Page Up or Page Down clicker. | Studio focus required. No phone control server. |
 
 A cue follows Program across outputs. The dedicated confidence display is the only presentation output that draws speaker notes. Exported project and playlist files include those notes.
+
+## RC11 camera production
+
+| Reference | RC11 operator workflow | Remaining gap |
+|---|---|---|
+| [OBS Studio](https://obsproject.com/) Studio Mode and chroma key filters | Preview first in the camera switcher, adjust green or blue removal and use a separate background. | The key operates on color dominance. No arbitrary color picker or filter stack. |
+| [vMix](https://www.vmix.com/software/) multi-input switching, NDI and headphones | Six camera-first tiles per page, three additional transition effects and monitor-only level, pan and solo. [NDI Webcam](https://ndi.video/tools/) endpoints can be selected explicitly. | NDI Tools supplies network reception. No native NDI sender or receiver. Monitoring is post-fader across three stems. |
+| [ProPresenter](https://www.renewedvision.com/propresenter) multi-screen events | Pinned audience and confidence feeds remain independent of a Program camera take. Pending Wall A frames can skip a redundant composite. | Test synchronization, GPU load and latency at venue resolution. No frame-lock guarantee. |
