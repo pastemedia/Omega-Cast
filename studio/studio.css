@@ -726,3 +726,245 @@ dialog h2 span:first-child {
   height: 22px;
   width: 16px;
 }
+#board,
+.extraFeed,
+.multi .bottom,
+.multi .sources {
+  display: none;
+}
+.multi #board,
+.multi .extraFeed {
+  display: block;
+}
+.multi .monitors {
+  grid-template-columns: repeat(3, minmax(0, 1fr)) minmax(0, 0.36fr);
+  gap: 1.2vw;
+}
+.multi article {
+  width: 100%;
+}
+.extraFeed {
+  min-width: 0;
+}
+.extraFeed h3 {
+  font-weight: 650;
+  letter-spacing: 0.4px;
+  font-size: 11px;
+  color: var(--text);
+  white-space: nowrap;
+}
+.extraFeed small {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  letter-spacing: 0;
+}
+.extraFeed > div {
+  height: 15.64vw;
+  max-height: 348px;
+  display: grid;
+  place-items: center;
+  border-radius: 10px;
+  background: black;
+  overflow: hidden;
+  box-shadow: 0 0 0 1px var(--line);
+}
+.extraFeed canvas {
+  width: auto;
+  height: auto;
+  max-width: 100%;
+  max-height: 100%;
+  border-radius: 0;
+  object-fit: contain;
+}
+#ledView {
+  width: 100%;
+  max-height: min(15.64vw, 348px);
+}
+#verticalView {
+  height: min(15.64vw, 348px);
+  aspect-ratio: 9/16;
+}
+#tiles {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 15px;
+  padding: 5px 16px 14px;
+}
+.tile {
+  display: block;
+  height: auto;
+  border: 1px solid var(--line);
+  background: var(--bg);
+  padding: 0;
+  overflow: hidden;
+  text-align: left;
+}
+.tile canvas {
+  border-radius: 0;
+  max-height: 21vh;
+  object-fit: contain;
+}
+.tile div {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 7px 10px;
+}
+.tile kbd {
+  padding: 2px 5px;
+  border-radius: 4px;
+  background: var(--button);
+  font:
+    11px 'Segoe UI',
+    sans-serif;
+  color: var(--dim);
+}
+.tile span {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.tile small {
+  font-weight: bold;
+  font-size: 11px;
+}
+.previewTile {
+  box-shadow: 0 0 0 2px var(--green);
+}
+.previewTile small {
+  color: var(--green);
+}
+.programTile {
+  box-shadow: 0 0 0 2px var(--red);
+}
+.programTile small {
+  color: var(--red);
+}
+.tile small.offline {
+  color: #f2963a;
+}
+.boardTools {
+  padding: 12px 16px;
+  border-top: 1px solid var(--line);
+  font-weight: 600;
+}
+.boardTools > svg {
+  color: var(--dim);
+}
+@media (max-width: 1340px) {
+  nav {
+    position: static;
+    transform: none;
+    margin: auto;
+  }
+  nav button {
+    padding: 0 7px;
+  }
+  header {
+    gap: 6px;
+  }
+  header .grow {
+    display: none;
+  }
+  #name {
+    max-width: 90px;
+  }
+}
+@media (max-width: 1110px) {
+  nav button svg,
+  header > i {
+    display: none;
+  }
+  #name {
+    max-width: 70px;
+  }
+  #live,
+  #rec {
+    padding: 0 6px;
+  }
+}
+@media (max-height: 840px) {
+  .tile canvas {
+    max-height: 18vh;
+  }
+  #tiles {
+    gap: 10px;
+  }
+  .tile div {
+    padding: 5px 8px;
+  }
+}
+.booth {
+  border-radius: 10px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  padding: 4px 10px;
+  display: grid;
+  grid-template-rows: repeat(5, 1fr);
+}
+.booth h2 {
+  padding: 0;
+  height: auto;
+  font-size: 13px;
+  border-bottom: 1px solid var(--line);
+}
+.booth button {
+  background: transparent;
+  height: 100%;
+  padding: 0 5px;
+  font-size: 12px;
+}
+.booth button.danger {
+  color: var(--red);
+}
+.booth button:hover {
+  background: var(--hover);
+}
+#signals {
+  display: contents;
+}
+#signals button {
+  justify-content: flex-start;
+}
+#signals button:nth-child(1) svg {
+  color: #ff5868;
+}
+#signals button:nth-child(2) svg {
+  color: #538fff;
+}
+#signals button:nth-child(3) svg {
+  color: #da6de9;
+}
+.level {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.level small {
+  width: 72px;
+}
+#nextTitle {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 15vw;
+}
+#health {
+  white-space: nowrap;
+}
+.multi .boardTools {
+  padding-block: 8px;
+}
+.multi #tiles {
+  row-gap: 12px;
+}
+@media (max-width: 1120px) {
+  .level {
+    gap: 4px;
+  }
+  .level small {
+    width: 60px;
+    font-size: 10px;
+  }
+}

@@ -1,24 +1,32 @@
-# Omega Cast 0.2.0 RC1 · Windows 11 x64
+# Omega Cast 0.2.0 RC2 · Windows 11 x64
 
-Omega Cast is a Windows studio for LED walls, multi-camera switching, recording and simultaneous landscape and portrait live streams.
+Omega Cast is a Windows studio for LED walls, camera switching, recording and simultaneous landscape and portrait live streams.
 
-**[Download the Windows x64 installer](https://github.com/pastemedia/Omega-Cast/releases/download/v0.2.0-rc.1/Omega-Cast-Setup-x64.exe)** · [Release notes and checksum](https://github.com/pastemedia/Omega-Cast/releases/tag/v0.2.0-rc.1) · [Validation report](packaging/VALIDATION.md) · [Build from source](packaging/BUILD.md)
+**[Download the RC2 Windows installer](https://github.com/pastemedia/Omega-Cast/releases/download/v0.2.0-rc.2/Omega-Cast-Setup-RC2-x64.exe)** · [Release notes and checksum](https://github.com/pastemedia/Omega-Cast/releases/tag/v0.2.0-rc.2) · [Comparison](packaging/COMPARISON.md) · [Validation](packaging/VALIDATION.md) · [Build guide](packaging/BUILD.md)
 
-![Omega Cast studio with the Pulse Festival rehearsal project](docs/studio.png)
+![Omega Cast Multiview](docs/multiview.png)
 
 This release candidate is for controlled rehearsals. Keep an independent hardware blackout option available. A physical Windows production bench and private platform tests are required before public use.
 
 ## Install
 
-1. Open Omega-Cast-Setup-x64.exe on a Windows 11 x64 computer with at least 3 GB free space. Close the old studio first. Setup is per user. It contains the .NET 10 runtime, Microsoft WebView2 x64 offline installer, FFmpeg 9.1, OmegaRenderer and the entire studio. Existing suitable WebView2 installations are reused. Windows provides Direct3D 11 and the graphics drivers. No separate package download is required.
+1. Open Omega-Cast-Setup-RC2-x64.exe on a Windows 11 x64 computer with at least 3 GB free space. Close the old studio first. Setup is per user. It contains the .NET 10 runtime, Microsoft WebView2 x64 offline installer, FFmpeg 9.1, OmegaRenderer and the entire studio. Existing suitable WebView2 installations are reused. Windows provides Direct3D 11 and the graphics drivers. No separate package download is required.
 2. Launch Omega Cast from Start and open Preflight. For the first rehearsal use the sample project, no network, and an extended display without an audience. The setup and app are unsigned. Observe your Windows security policies.
 3. Uninstall via Settings → Apps. The previous portable preview, if present, is a separate copy. Uninstall keeps project state in %LOCALAPPDATA%\OmegaCast, your recordings, Windows credentials and the shared Microsoft WebView2 runtime. Forget saved keys in Go Live or Windows Credential Manager before decommissioning a machine.
+
+## Multiview and safer switching
+
+Open Multiview or press M to see Preview, Program, LED and portrait together. Click a tile or use 1–8 to preview a complete scene on the current page. Enter cuts and Space transitions. Selecting a tile in Multiview never takes it directly to Program, including in Simple mode. Up to six tiles leave room for live destination status and audio controls. Seven or eight use the full grid.
+
+Settings → Keyboard shortcuts lets you reassign or turn off shortcuts. Defaults include N and P for the next and previous cues, H to hold the wall, L to resume, A to mute the master mix, B to fade the program to black and F for preflight. These letter shortcuts operate with the studio focused and dialogs closed. Next and previous cues take immediately, apply assigned routes and stop timed playback. A blocked timed cue stops playback and preserves the last program selection.
+
+Applying graphics or inspector changes to a scene assigned to Program, LED or portrait creates a separate preview copy. Take it deliberately, or select the copy in Outputs for independent feeds. Playback controls and relinking still affect shared media. Preflight identifies unavailable sources. The studio blocks a take if the target source, background or picture-in-picture is unavailable. Monitor views show local compositions before downstream calibration and network delivery.
 
 ## First rehearsal
 
 - The Pulse Festival sample uses still photos. Click a source to preview, then Cut or Auto to take it. Number keys 1–9 select sources, Enter cuts and Space transitions. The red Program label identifies the program bus even when offline.
 - Choose the project name to export the demo or create a new show. Drag in media or PDFs. Each PDF page becomes a slide. Use window capture for a PowerPoint slide show. In Add Source choose a camera, microphone or screen. Share only a presentation window to avoid capturing studio controls.
-- The sliders above Preview edit a scene. Duplicate a live scene before editing to keep the current output unchanged. Set a background before using green screen. Graphics offers 20 named presets sharing several layouts. In Show Runner use the settings beside each cue for separate LED and portrait selections. Use Timed playback for a loop or scheduled show.
+- The sliders above Preview edit a scene.  Set a background before using green screen. Graphics offers 20 named presets sharing several layouts. In Show Runner use the settings beside each cue for separate LED and portrait selections. Use Timed playback for a loop or scheduled show.
 - Audio monitoring starts off. Connect a microphone separately from cameras. Monitor with headphones. Check the master meter before recording. Screen audio depends on the capture picker and device. Streams share a live mix. The LED display carries picture only. In Audio Mixer → Audio routing and ducking, select a dedicated venue audio device and route individual microphone, media and screen stems to Live, Record, Venue and Monitor. Enable music ducking to reduce media by 12 dB under speech. Check each mix after restarting. Routing resets on restart.
 - Use Ctrl+S to export a .ocast project. It stores scene settings and local media identifiers. Keep your originals. Local cache can be evicted. On a different PC use Media → Relink, then reconnect cameras and microphones. Media imports stay in the local profile after switching shows.
 

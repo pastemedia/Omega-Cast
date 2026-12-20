@@ -10,7 +10,9 @@
     <script defer src="keyer.js"></script>
     <script defer src="studio.js"></script>
     <script defer src="schedule.js"></script>
-    <script defer src="routing.js"></script><script defer src="native.js"></script>
+    <script defer src="routing.js"></script>
+    <script defer src="native.js"></script>
+    <script defer src="control.js"></script>
     <script defer src="outputs.js"></script>
   </head>
   <body>
@@ -21,8 +23,14 @@
         <span id="name"></span><b data-lucide="chevron-down"></b>
       </button>
       <nav>
-        <button class="tab" onclick="home()">
+        <button
+          class="tab"
+          id="studioTab"
+          onclick="if(multiview)toggleMultiview();home()"
+        >
           <b data-lucide="panels-top-left"></b>Studio</button
+        ><button id="multiToggle" onclick="toggleMultiview()" title="Multiview">
+          <b data-lucide="layout-grid"></b>Multiview</button
         ><button onclick="runner()">
           <b data-lucide="list-video"></b>Show Runner</button
         ><button onclick="outputs()">
@@ -62,6 +70,21 @@
           </h3>
           <canvas id="program" width="1920" height="1080"></canvas>
         </article>
+        <div class="extraFeed">
+          <h3>
+            <b data-lucide="monitor"></b>LED WALL <small id="ledLabel"></small>
+          </h3>
+          <div><canvas id="ledView" width="640" height="360"></canvas></div>
+        </div>
+        <div class="extraFeed">
+          <h3>
+            <b data-lucide="smartphone"></b>9:16
+            <small id="portraitLabel"></small>
+          </h3>
+          <div>
+            <canvas id="verticalView" width="180" height="320"></canvas>
+          </div>
+        </div>
       </section>
       <section class="switch">
         <button onclick="take('Cut')" title="Enter">
@@ -86,6 +109,38 @@
         ><button onclick="black()" id="black">
           <b data-lucide="square"></b>Fade to Black
         </button>
+      </section>
+      <section id="board" class="panel">
+        <h2>
+          <b data-lucide="layers"></b>Scene multiview
+          <small>Click to preview</small><span class="grow"></span>
+          <button onclick="keyPanel()">
+            <b data-lucide="keyboard"></b>Shortcuts
+          </button>
+          <button title="Previous page" id="backPage" onclick="pageScenes(-1)">
+            <b data-lucide="chevron-left"></b></button
+          ><small id="pageNum"></small>
+          <button title="Next page" id="forwardPage" onclick="pageScenes(1)">
+            <b data-lucide="chevron-right"></b>
+          </button>
+        </h2>
+        <div id="tiles"></div>
+        <div class="row boardTools">
+          <b data-lucide="monitor"></b> LED wall
+          <button id="ledHold" onclick="setMode('Hold')">Hold</button>
+          <button id="ledBlack" onclick="setMode('Blackout')">Blackout</button>
+          <button id="ledResume" onclick="setMode('Live')">Resume</button>
+          <span class="grow"></span>
+          <button onclick="addSource()">
+            <b data-lucide="plus"></b>Add source</button
+          ><small id="nextTitle"></small>
+          <button
+            onclick="runCue((P.program+1)%P.scenes.length,false)"
+            class="blue"
+          >
+            Next cue<b data-lucide="skip-forward"></b>
+          </button>
+        </div>
       </section>
       <section class="panel sources">
         <h2>

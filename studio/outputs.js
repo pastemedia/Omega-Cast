@@ -29,6 +29,7 @@ function surface(w, h) {
 const portrait = surface(720, 1280),
   led = surface(1920, 1080)
 function routes() {
+  boardLabels()
   $('routes').innerHTML = ['LED Wall', ...targets.map((t) => t.name)]
     .slice(0, targets[3].status === 'Offline' ? 4 : 5)
     .map((name, i) => {
@@ -65,18 +66,21 @@ function routes() {
     (targets.some((t, i) => active.has(String(i)))
       ? 'On Air Controls'
       : 'Go Live')
-  $('health').textContent =
-    media.filter(Boolean).length < P.sources.length
-      ? 'Check sources'
-      : active.size
-        ? 'Outputs active'
-        : 'Studio ready'
+  updateHealth()
   icons()
+}
+function updateHealth() {
+  $('health').textContent = P.sources.some((_, i) => !sourceReady(i))
+    ? 'Check sources'
+    : active.size
+      ? 'Outputs active'
+      : 'Studio ready'
 }
 function settings() {
   modal(
     'Studio settings',
-    check('Simple mode · switch instantly', 'simple', P.simple) +
+    btn(icon('keyboard') + 'Keyboard shortcuts', 'keyPanel()') +
+      check('Simple mode · switch instantly', 'simple', P.simple) +
       check('Light appearance', 'light', P.light) +
       select(
         'Target frame rate',
@@ -116,6 +120,7 @@ function settings() {
 }
 function drawOutputs() {
   if (
+    multiview ||
     $('portrait') ||
     targets.some((t, i) => t.vertical && active.has(String(i)))
   ) {
@@ -126,7 +131,7 @@ function drawOutputs() {
     )
     $('portrait')?.getContext('2d').drawImage(portrait, 0, 0, 180, 320)
   }
-  if (!wallWindow && !$('led')) return
+  if (!multiview && !wallWindow && !$('led')) return
   if (led.width !== P.width || led.height !== P.height) {
     led.width = P.width
     led.height = P.height
@@ -299,8 +304,13 @@ function preflight() {
   const rows = [
     [
       'Available sources',
-      P.sources.filter((s, i) => media[i]).length + ' / ' + P.sources.length,
+      P.sources.filter((s, i) => sourceReady(i)).length +
+        ' / ' +
+        P.sources.length,
     ],
+    ...P.sources.flatMap((s, i) =>
+      sourceReady(i) ? [] : [['Unavailable', esc(s.name)]],
+    ),
     ['Extended screens', native ? info.screens.length : 'Desktop app only'],
     [
       'Direct3D renderer',
@@ -439,6 +449,13 @@ function configure(i, persist = false) {
   routes()
 }
 function go(ids) {
+  if (!canTake(P.program)) return
+  if (
+    P.vertical >= 0 &&
+    ids.some((i) => targets[i]?.vertical) &&
+    !canTake(P.vertical)
+  )
+    return
   if (!info.encoder) return toast('FFmpeg is required in the Windows app')
   ids = ids.filter((i) => !active.has(String(i)))
   if (!ids.length || ids.some((i) => !targets[i].key || !targets[i].url))
@@ -732,6 +749,7 @@ window.addEventListener('beforeunload', (e) => {
   }
 })
 setInterval(() => {
+  updateHealth()
   $('time').textContent = timer(performance.now() - started)
   $('clock').textContent = new Date().toLocaleTimeString()
   for (const [id, job] of active)

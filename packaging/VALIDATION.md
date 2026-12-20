@@ -1,3 +1,14 @@
+# RC2 validation record
+
+Installer SHA-256
+
+`6ecf48e89241dd4e13ae2554f29df81d51fc664cd2915a7916469a8836a3e1c3`
+
+- Clean protocol tests and Windows cross-build completed. Extracted NSIS files matched staged payload, studio resources and the offline WebView2 package.
+- Chromium tests passed with simulated camera, microphone and desktop bridge. They cover preview-only edits, missing layers, blocked independent cue destinations, emergency blackout, shortcut conflicts and persistence, paging, Simple mode, timed cue cancellation, audio routing, recordings, PDF slides, cache restoration and simultaneous output queues. Layout checks found no horizontal body overflow at 1024, 1280, 1440 and 1920 pixels.
+- In a disposable Wine prefix with a simulated pre-existing WebView2 registry entry, installed RC1, upgraded to RC2, compared the installed files against staging and removed the application.
+- No physical Windows desktop, LED hardware, real streaming account or sustained production test was used. The installer is unsigned. The RC1 checks below describe earlier component tests and are retained for reference.
+
 # RC1 validation record
 
 Installer SHA-256  

@@ -183,6 +183,7 @@ async function load(p) {
     if (m?.src?.startsWith('blob:')) URL.revokeObjectURL(m.src)
   })
   stopSchedule()
+  scenePage = 0
   media = []
   P = p
   transition = null
@@ -236,7 +237,7 @@ function exportShow() {
 function render() {
   revision++
   document.body.className =
-    (P.light ? 'light ' : '') + (P.simple ? 'simple' : '')
+    (P.light ? 'light ' : '') + (P.simple && !multiview ? 'simple' : '')
   $('name').textContent = P.name
   $('count').textContent = P.sources.length
   $('pvName').textContent = P.scenes[P.preview]?.name || 'No scene'
@@ -299,6 +300,7 @@ function render() {
       )
       .join('') || btn('Add Source', 'addSource()')
   $('format').textContent = '1080p · ' + P.fps + ' fps'
+  renderBoard()
   routes()
   icons()
   save()
@@ -314,10 +316,14 @@ function cue(i) {
   if (transition || !P.scenes[i]) return
   P.preview = i
   render()
-  if (P.simple) take('Cut')
+  if (P.simple && !multiview) take('Cut')
 }
 function take(effect = $('effect').value) {
   if (transition || !P.scenes.length) return
+  if (!canTake(P.preview)) {
+    syncAudio()
+    return
+  }
   if (effect === 'Cut') {
     ;[P.preview, P.program] = [P.program, P.preview]
     render()
@@ -358,6 +364,7 @@ function scene() {
   )
 }
 function edit() {
+  if (!protectScene()) return
   let s = P.scenes[P.preview]
   if (!s) return addSource()
   const list = P.sources.map((x) => x.name)
@@ -419,7 +426,7 @@ function edit() {
       field('Subtitle', 'sub', s.sub) +
       field('Accent', 'color', s.color || '#377af6', 'color') +
       '<div class="row">' +
-      btn('Graphics', 'applyScene();graphics()') +
+      btn('Graphics', 'if(applyScene())graphics()') +
       btn('Duplicate', 'duplicateScene()') +
       btn('Remove', 'removeScene()') +
       btn('Apply', 'applyScene()', 'blue') +
@@ -446,11 +453,11 @@ function draft() {
   }
 }
 function applyScene() {
-  P.scenes[P.preview] = draft()
-  home()
-  render()
+  return applyPreview(draft())
 }
 function duplicateScene() {
+  if (editing !== P.scenes[P.preview])
+    return toast('Preview changed. Reopen the editor.')
   const s = draft()
   s.name += ' copy'
   P.preview = P.scenes.push(s) - 1
@@ -480,6 +487,7 @@ const titles = [
   'Countdown',
 ]
 function graphics() {
+  if (!protectScene()) return
   let s = P.scenes[P.preview]
   if (!s) return addSource()
   modal(
@@ -491,13 +499,10 @@ function graphics() {
       field('Countdown seconds', 'secs', 300, 'number') +
       btn(
         'Apply to preview',
-        "Object.assign(P.scenes[P.preview],{style:+$('template').value,title:$('title').value,sub:$('sub').value,color:$('color').value,end:Date.now()+1000*Number($('secs').value)});home();render()",
+        "applyPreview({style:+$('template').value,title:$('title').value,sub:$('sub').value,color:$('color').value,end:Date.now()+1000*Number($('secs').value)})",
         'blue',
       ) +
-      btn(
-        'Remove graphic',
-        "Object.assign(P.scenes[P.preview],{title:'',sub:'',style:0});home();render()",
-      ),
+      btn('Remove graphic', "applyPreview({title:'',sub:'',style:0})"),
   )
 }
 function runner() {
@@ -529,8 +534,8 @@ function runner() {
       ),
   )
 }
-function runCue(i) {
-  if (!P.scenes[i] || transition) return
+function runCue(i, showRunner = true) {
+  if (!P.scenes[i] || transition || !canTake(i, true)) return
   stopSchedule()
   P.preview = i
   take('Cut')
@@ -539,7 +544,7 @@ function runCue(i) {
     if (Number.isInteger(n) && (n === -1 || P.scenes[n])) P[k] = n
   }
   render()
-  runner()
+  if (showRunner) runner()
 }
 function moveCue(i) {
   if (!i || transition) return
@@ -716,13 +721,16 @@ function frame(now) {
   if ($('inspect')) draw($('inspect'), draft())
   drawOutputs()
   if (frames % 4 === 1) {
-    P.sources.forEach((s, i) => {
-      if ($('src' + i)) draw($('src' + i), { src: i })
-    })
-    P.scenes.forEach((s, i) => {
-      if ($('scene' + i)) draw($('scene' + i), s)
-    })
+    if (!multiview)
+      P.sources.forEach((s, i) => {
+        if ($('src' + i)) draw($('src' + i), { src: i })
+      })
+    if (!multiview)
+      P.scenes.forEach((s, i) => {
+        if ($('scene' + i)) draw($('scene' + i), s)
+      })
     meters()
+    boardFrames()
   }
 }
 let relink = -1
@@ -1112,6 +1120,7 @@ function mute(i) {
   volume(i, ch.value)
   $('mute' + i).innerHTML = icon(ch.muted ? 'volume-x' : 'volume-2')
   $('mute' + i).style.color = ch.muted ? 'var(--red)' : ''
+  boardAudio()
   icons()
 }
 const pcm = new Float32Array(512)
@@ -1122,6 +1131,8 @@ function meters() {
     if (i === 0) updateDucking(peak)
     $('meter' + i).style.clipPath =
       'inset(0 ' + Math.min(100, Math.max(0, -35 * Math.log10(peak))) + '% 0 0)'
+    if (multiview && $('level' + i))
+      $('level' + i).style.clipPath = $('meter' + i).style.clipPath
   })
 }
 document.onkeydown = (e) => {
@@ -1141,7 +1152,17 @@ document.onkeydown = (e) => {
     e.preventDefault()
     if (!e.repeat) take(e.code === 'Space' ? undefined : 'Cut')
   }
-  if (/^[1-9]$/.test(e.key)) choose(+e.key - 1)
+  if (e.altKey || e.ctrlKey || e.metaKey || e.repeat || e.isComposing) return
+  if (/^[1-9]$/.test(e.key)) {
+    if (multiview) {
+      if (+e.key <= 8) cue(scenePage * 8 + Number(e.key) - 1)
+    } else choose(+e.key - 1)
+  }
+  const action = shortcuts.indexOf(e.key.toUpperCase())
+  if (action >= 0) {
+    e.preventDefault()
+    actions[action][2]()
+  }
   if (e.key === 'Escape' && wallWindow) setMode('Blackout')
 }
 
@@ -1181,7 +1202,9 @@ async function importDeck(file) {
 }
 
 function removeScene() {
-  if (active.size || transition || wallWindow)
+  if (editing !== P.scenes[P.preview])
+    return toast('Preview changed. Reopen the editor.')
+  if (active.size || transition || wallWindow || deadline)
     return toast('Stop active outputs and transitions before removing a scene')
   const index = P.preview
   if (!confirm('Remove this scene? The source stays in the media library.'))

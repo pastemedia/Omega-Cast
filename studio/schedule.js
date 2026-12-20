@@ -22,15 +22,17 @@ function startSchedule() {
   })
   save()
   home()
+  const cueCount = P.scenes.length
   function schedule(i, ms) {
     deadline = Date.now() + ms
     $('schedule').hidden = false
     $('schedule').textContent = 'Stop show'
     cueTimer = setTimeout(() => {
-      if (i >= P.scenes.length) {
+      if (i >= cueCount) {
         if (!scheduleLoop) return stopSchedule()
         i = 0
       }
+      if (!canTake(i, true)) return stopSchedule()
       transition = null
       P.preview = i
       take('Cut')
