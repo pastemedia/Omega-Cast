@@ -1,10 +1,10 @@
-# Omega Cast 0.2.0 RC7 · Windows 11 x64
+# Omega Cast 0.2.0 RC8 · Windows 11 x64
 
 Omega Cast is a Windows studio for LED walls, camera switching, recording and simultaneous landscape and portrait live streams.
 
 **Test-signed prerelease. Windows cannot verify the publisher.**
 
-**[Download the RC7 Windows installer](https://github.com/pastemedia/Omega-Cast/releases/download/v0.2.0-rc.7/Omega-Cast-Setup-RC7-x64.exe)** · [Release notes and checksum](https://github.com/pastemedia/Omega-Cast/releases/tag/v0.2.0-rc.7) · [Comparison](packaging/COMPARISON.md) · [Validation](packaging/VALIDATION.md) · [Build guide](packaging/BUILD.md)
+**[Download the RC8 Windows installer](https://github.com/pastemedia/Omega-Cast/releases/download/v0.2.0-rc.8/Omega-Cast-Setup-RC8-x64.exe)** · [Release notes and checksum](https://github.com/pastemedia/Omega-Cast/releases/tag/v0.2.0-rc.8) · [Comparison](packaging/COMPARISON.md) · [Validation](packaging/VALIDATION.md) · [Build guide](packaging/BUILD.md)
 
 ![Omega Cast Multiview](docs/multiview.png)
 
@@ -12,9 +12,23 @@ This release candidate is for controlled rehearsals. Keep an independent hardwar
 
 ## Install
 
-1. Open Omega-Cast-Setup-RC7-x64.exe on a Windows 11 x64 computer with at least 3 GB free space. Close the old studio first. Setup is per user. It contains the .NET 10 runtime, Microsoft WebView2 x64 offline installer, FFmpeg 9.1, OmegaRenderer and the entire studio. Existing suitable WebView2 installations are reused. Windows provides Direct3D 11 and the graphics drivers. No separate package download is required.
-2. Launch Omega Cast from Start and open Preflight. For the first rehearsal use the sample project, no network, and an extended display without an audience. RC7 uses a self-signed Authenticode test certificate. Windows cannot confirm the publisher. Do not install the test certificate in any trust store. Observe your Windows security policies.
+1. Open Omega-Cast-Setup-RC8-x64.exe on a Windows 11 x64 computer with at least 3 GB free space. Close the old studio first. Setup is per user. It contains the .NET 10 runtime, Microsoft WebView2 x64 offline installer, FFmpeg 9.1, OmegaRenderer and the entire studio. Existing suitable WebView2 installations are reused. Windows provides Direct3D 11 and the graphics drivers. No separate package download is required.
+2. Launch Omega Cast from Start and open Preflight. For the first rehearsal use the sample project, no network, and an extended display without an audience. RC8 uses a self-signed Authenticode test certificate. Windows cannot confirm the publisher. Do not install the test certificate in any trust store. Observe your Windows security policies.
 3. Uninstall via Settings → Apps. The previous portable preview, if present, is a separate copy. Uninstall keeps project state in %LOCALAPPDATA%\OmegaCast, your recordings, Windows credentials and the shared Microsoft WebView2 runtime. Forget saved keys in Go Live or Windows Credential Manager before decommissioning a machine.
+
+## LED mapper and dual audience walls
+
+![LED mapper](docs/mapper.png)
+
+Open **Outputs → LED mapper · Walls A and B**. The original LED output is Wall A. Wall B uses a second Direct3D process and a separate monitor. With both audience walls and the independent stage active, use four extended Windows displays including the operator screen. Each output must have a different monitor. Connect A in Output designer, B in the mapper and stage under Independent stage display. Wall B starts black. Check cabling and use Grid before selecting Live.
+
+1. Select the wall, a scene or Follow Program, then choose the source slice. To split one picture, select Left half for A and Right half for B. Both walls share the source canvas dimensions from Outputs. Match the final geometry at the processor.
+2. Set up to 24 columns and 16 rows. Numbers identify the source tile at each output position. Straight uses row order. Serpentine reverses alternate rows. Select two tiles to swap their sources. Shift-click blanks or restores a tile. Changing grid dimensions resets tile order. These are equal rectangles in the video signal. No configuration is written to receiver cards.
+3. Drag any corner to align the image. The four points must form a convex quadrilateral. Choose rotation in quarter turns. The white grid and blue handles are preview guides only.
+4. For overlapping projectors, include the shared region in both source slices, then fade their adjacent edges. For example, try A at left 0 and width 55, B at left 45 and width 55, with an 18.2% right fade on A and left fade on B. Keep blends at zero for adjacent LED cabinets with no overlap. Tune red, green and blue gains and gamma per wall. Existing Direct3D brightness and gamma for A are applied afterwards.
+5. **Apply to Wall** commits the selected scene and mapping to the project. Closing the editor, switching walls or resetting the draft discards unapplied edits. Connection, Live, Hold, Grid and Blackout controls act immediately. Hardware assignments are session-only. The preview shows the draft picture even when the wall is black. Check the physical destination before going live.
+
+Show Runner can route each wall independently per cue. The existing LED overlay destination feeds both walls in Live mode. Stage, portrait, recording and streams do not receive the wall geometry. Mapping requires WebGL 2. Test and standby patterns bypass it. A mapped feed that cannot render blacks out. Multiview and existing LED keyboard shortcuts refer to A. When registered, Ctrl+Shift+F11 blanks A, Ctrl+Shift+F9 blanks B and Ctrl+Shift+F10 blanks stage. Use Live to release the affected wall. No frame lock between independent displays is guaranteed.
 
 ## Broadcast monitor and individual recording
 

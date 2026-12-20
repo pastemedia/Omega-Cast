@@ -30,7 +30,7 @@ function canTake(index, withRoutes = false) {
   const s = P.scenes[index]
   const ids = [index]
   if (withRoutes && s)
-    for (const k of ['wall', 'vertical']) if (s[k] >= 0) ids.push(s[k])
+    for (const k of ['wall', 'wallB', 'vertical']) if (s[k] >= 0) ids.push(s[k])
   for (const i of ids) {
     const problem = missing(i)
     if (problem) {
@@ -52,7 +52,7 @@ function applyPreview(change) {
     return false
   }
   const updated = { ...editing, ...change }
-  const shared = [P.program, P.wall, P.vertical].includes(P.preview)
+  const shared = [P.program, P.wall, P.wallB, P.vertical].includes(P.preview)
   if (shared) {
     updated.name += ' · Edit'
     P.preview = P.scenes.push(updated) - 1

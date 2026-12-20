@@ -59,6 +59,8 @@ function connectStage() {
   const s = confidence
   if (s.pending || s.buffer) return
   const device = info.screens[$('stageDevice').value]?.id
+  if (device && device === wallB.device)
+    return toast('That monitor is assigned to Wall B')
   if (!device || ((wallWindow || connecting) && device === selected))
     return toast('Choose a separate extended monitor for stage')
   s.device = device

@@ -130,6 +130,8 @@ function settings() {
   )
 }
 function drawOutputs() {
+  renderWallB()
+  renderMapPreview()
   if (
     multiview ||
     $('portrait') ||
@@ -150,8 +152,7 @@ function drawOutputs() {
   const c = led.getContext('2d'),
     w = P.width,
     h = P.height
-  if (wallMode === 'Live')
-    draw(led, P.scenes[P.wall < 0 ? P.program : P.wall], P.wall < 0, P.fit)
+  if (wallMode === 'Live') drawWall(led, 0)
   else if (wallMode === 'Stage') stageView(c, w, h)
   else if (wallMode === 'Hold' && hold) c.drawImage(hold, 0, 0, w, h)
   else if (wallMode === 'Grid') grid(c, w, h)
@@ -219,7 +220,12 @@ function outputs() {
   const items = ['Follow program', ...P.scenes.map((x) => x.name)]
   modal(
     'Output designer',
-    '<div class="row"><div style="flex:1">LED wall<canvas style="margin-top:8px" id="led" width="640" height="360"></canvas></div><div style="width:22%">Portrait<canvas style="aspect-ratio:9/16;margin-top:8px" id="portrait" width="180" height="320"></canvas></div></div>' +
+    btn(
+      icon('grid-3x3') + 'LED mapper · Walls A and B',
+      'mapPanel(0)',
+      'blue',
+    ) +
+      '<div class="row"><div style="flex:1">LED wall<canvas style="margin-top:8px" id="led" width="640" height="360"></canvas></div><div style="width:22%">Portrait<canvas style="aspect-ratio:9/16;margin-top:8px" id="portrait" width="180" height="320"></canvas></div></div>' +
       select(
         'LED scene',
         'wall',
@@ -299,6 +305,8 @@ function connectWall() {
   if (native) {
     if (connecting || wallWindow) return
     const device = info.screens[$('display').value]?.id
+    if (device && device === wallB.device)
+      return toast('That monitor is assigned to Wall B')
     if (device && device === confidence.device)
       return toast('That monitor is assigned to stage')
     selected = device
@@ -340,6 +348,12 @@ function preflight() {
     ...P.sources.flatMap((s, i) =>
       sourceReady(i) ? [] : [['Unavailable', esc(s.name)]],
     ),
+    [
+      'Wall B',
+      wallB.buffer
+        ? wallB.mode + ' · ' + wallB.header[6] + ' frames'
+        : 'Disconnected',
+    ],
     ['Extended screens', native ? info.screens.length : 'Desktop app only'],
     [
       'Direct3D renderer',
@@ -815,6 +829,11 @@ native?.addEventListener('message', ({ data: d }) => {
       toast(probeLabel())
       break
     case 'selected':
+      if (d.role === 'second') {
+        closeSecond()
+        toast('Choose another extended monitor for Wall B')
+        break
+      }
       if (d.role === 'stage') {
         closeStage()
         toast('Choose a different extended display for stage')
@@ -825,6 +844,11 @@ native?.addEventListener('message', ({ data: d }) => {
       else toast('Select an extended display')
       break
     case 'closed':
+      if (d.role === 'second') {
+        closeSecond()
+        if (d.message) toast(d.message)
+        break
+      }
       if (d.role === 'stage') closeStage()
       else wallClosed()
       if (d.message) toast(d.message)

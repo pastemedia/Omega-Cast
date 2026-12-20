@@ -180,6 +180,8 @@ async function load(p) {
     inputSrt ||
     wallWindow ||
     connecting ||
+    wallB.pending ||
+    wallB.buffer ||
     confidence.pending ||
     confidence.buffer
   )
@@ -196,6 +198,7 @@ async function load(p) {
   scenePage = 0
   media = []
   P = p
+  normalizeMaps()
   transition = null
   fade = fadeTarget = 0
   wallMode = 'Live'
@@ -549,10 +552,10 @@ function moveCue(i) {
   if (!i || transition) return
   stopSchedule()
   ;[P.scenes[i - 1], P.scenes[i]] = [P.scenes[i], P.scenes[i - 1]]
-  for (let key of ['preview', 'program', 'wall', 'vertical'])
+  for (let key of ['preview', 'program', 'wall', 'wallB', 'vertical'])
     P[key] = P[key] === i ? i - 1 : P[key] === i - 1 ? i : P[key]
   for (let s of P.scenes)
-    for (let k of ['wall', 'vertical'])
+    for (let k of ['wall', 'wallB', 'vertical'])
       if (k in s) s[k] = s[k] === i ? i - 1 : s[k] === i - 1 ? i : s[k]
   render()
   runner()
@@ -671,12 +674,15 @@ function draw(canvas, s, program = false, fit) {
   ].join(':')
   const force =
     canvas.id === 'inspect' ||
-    ((canvas === led || canvas === portrait || canvas === $('program')) &&
+    ((canvas.isWall ||
+      canvas === led ||
+      canvas === portrait ||
+      canvas === $('program')) &&
       [...onAir.values()].some((item) => item.source >= 0)) ||
-    (canvas === led && program && !!transition) ||
+    ((canvas.isWall || canvas === led) && program && !!transition) ||
     (program && (transition || active.size))
   if (!force && !live && signature === canvas.cached) return
-  canvas.cached = force ? null : signature
+  canvas.cached = force || live ? null : signature
   const c = canvas.getContext('2d'),
     w = canvas.width,
     h = canvas.height
@@ -703,7 +709,7 @@ function draw(canvas, s, program = false, fit) {
   }
   if (onAir.size || pluginLive) {
     const route =
-      canvas === led
+      canvas.isWall || canvas === led
         ? 'wall'
         : canvas === portrait
           ? 'vertical'
@@ -1087,7 +1093,7 @@ function syncAudio() {
       if (
         live ||
         [...onAir.values()].some((item) => item.source === i) ||
-        [P.program, P.preview, P.wall, P.vertical].some((n) =>
+        [P.program, P.preview, P.wall, P.wallB, P.vertical].some((n) =>
           [P.scenes[n]?.src, P.scenes[n]?.bg, P.scenes[n]?.pip].includes(i),
         )
       )
@@ -1321,7 +1327,7 @@ async function importDeck(file) {
 function removeScene() {
   if (editing !== P.scenes[P.preview])
     return toast('Preview changed. Reopen the editor.')
-  if (active.size || transition || wallWindow || show)
+  if (active.size || transition || wallWindow || wallB.buffer || show)
     return toast('Stop active outputs and transitions before removing a scene')
   const index = P.preview
   if (!confirm('Remove this scene? The source stays in the media library.'))
@@ -1332,7 +1338,7 @@ function removeScene() {
     return n === index ? -1 : n > index ? n - 1 : n
   }
   for (const item of [P, ...P.scenes])
-    for (const key of ['wall', 'vertical'])
+    for (const key of ['wall', 'wallB', 'vertical'])
       if (key in item) item[key] = shift(item[key])
   P.program = Math.max(0, shift(P.program))
   P.preview = Math.max(0, index - 1)

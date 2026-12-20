@@ -26,6 +26,8 @@ function initRenderer() {
   native?.addEventListener('sharedbufferreceived', (event) => {
     const memory = event.getBuffer()
     if (event.additionalData.role === 'srt') return receiveBuffer(memory)
+    if (event.additionalData.role === 'second')
+      return secondReady(memory, event.additionalData)
     if (event.additionalData.role === 'stage')
       return stageReady(memory, event.additionalData)
     if (!connecting || memory.byteLength !== 64 + 4096 * 4096 * 4) {

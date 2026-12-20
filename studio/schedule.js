@@ -104,7 +104,7 @@ function runCue(i, showRunner = true) {
 }
 function finishCue(cue) {
   const s = P.scenes[cue.index]
-  for (const k of ['wall', 'vertical']) {
+  for (const k of ['wall', 'wallB', 'vertical']) {
     const n = s[k]
     if (Number.isInteger(n) && (n === -1 || P.scenes[n])) P[k] = n
   }
@@ -271,7 +271,8 @@ function cueSettings(i) {
         'min="1" max="86400"',
       ) +
       check('Wait for Next cue', 'cueManual', s.manual) +
-      select('LED wall', 'wallCue', list, (s.wall ?? -2) + 2) +
+      select('Wall A', 'wallCue', list, (s.wall ?? -2) + 2) +
+      select('Wall B', 'secondCue', list, (s.wallB ?? -2) + 2) +
       select('Portrait', 'portraitCue', list, (s.vertical ?? -2) + 2) +
       '<p>Time on air starts after the transition. Changes apply on the next take. Notes stay in Show Runner.</p>' +
       '<div class="row">' +
@@ -295,6 +296,7 @@ function saveCue(i) {
   })
   for (const [key, id] of [
     ['wall', 'wallCue'],
+    ['wallB', 'secondCue'],
     ['vertical', 'portraitCue'],
   ]) {
     const value = Number($(id).value) - 2

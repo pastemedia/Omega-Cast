@@ -1,4 +1,4 @@
-# Omega Cast RC7 · Operator workflow comparison
+# Omega Cast RC8 · Operator workflow comparison
 
 This review compares documented features with RC1 source behaviour. It does not benchmark encoding speed or rank competitors by reliability.
 
@@ -56,3 +56,13 @@ The [graphics SDK](../sdk/README.md) includes a buildable sample and resource li
 | [Wirecast](https://www.telestream.net/wirecast/overview.htm) | The broadcast monitor groups individual recording controls with stream progress, CPU and GPU counters. | No integrated remote guest room or native PTZ control. |
 
 SRT uses caller mode for one input and the custom output. There is no native NDI input or output, dedicated DeckLink SDK integration or SDI output. A device accessible through Windows camera capture can be tried as a regular input. This release makes no device compatibility claims.
+
+## RC8 LED mapping
+
+| Reference | RC8 workflow | Limits |
+|---|---|---|
+| [Resolume Advanced Output](https://resolume.com/support/en/advanced-output) | Crop a rectangular slice for each wall, reorder equal cabinet tiles, rotate the image, pin four corners and blend adjacent edges. | One slice and one convex quadrilateral per wall. No arbitrary mesh editing, receiver card programming or projector auto-calibration. |
+| [vMix Fullscreen](https://www.vmix.com/help28/FullScreen.html) | Wall A and Wall B can follow Program or show different scenes. Each has its own renderer and emergency latch. | Both use the same source canvas resolution. Independent Windows scanout is not genlocked. |
+| [ProPresenter](https://www.renewedvision.com/propresenter) | Two audience walls can run alongside the separate stage monitor. Show Runner can change each audience route per cue. | One presenter feed. A four-display setup including the operator is required for all outputs together. |
+
+The mapper transforms audience video with WebGL 2 before transfer to the native Direct3D renderers. The existing Wall A output calibration remains downstream. The preview shows the draft even if the display is black or disconnected.

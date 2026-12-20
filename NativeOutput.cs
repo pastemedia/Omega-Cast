@@ -15,13 +15,14 @@ sealed partial class Studio
         public int Session;
         public string? Device;
     }
-    readonly DisplayPort audience = new("audience"), stage = new("stage");
-    bool DisplayActive => audience.Child != null || stage.Child != null;
+    readonly DisplayPort audience = new("audience"), second = new("second"), stage = new("stage");
+    bool DisplayActive => audience.Child != null || second.Child != null || stage.Child != null;
     Screen? Target(DisplayPort port) => Screen.AllScreens.FirstOrDefault(s =>
         s.DeviceName == port.Device && s.DeviceName != Screen.FromControl(this).DeviceName);
     void StopDisplays(string? message = null)
     {
         if (audience.Child != null) StopOutput(audience, message);
+        if (second.Child != null) StopOutput(second, message);
         if (stage.Child != null) StopOutput(stage, message);
     }
     bool shuttingDown;
@@ -31,9 +32,9 @@ sealed partial class Studio
     async Task StartOutput(DisplayPort port, string device)
     {
         if (port.Child != null) return;
-        var other = port == stage ? audience : stage;
+        var occupied = new[] { audience, second, stage }.Any(p => p != port && p.Device == device);
         port.Device = device;
-        if (other.Device == device || Target(port) is not Screen screen) { port.Device = null; Send(new { type = "selected", role = port.Role, ok = false }); return; }
+        if (occupied || Target(port) is not Screen screen) { port.Device = null; Send(new { type = "selected", role = port.Role, ok = false }); return; }
         var session = ++port.Session;
         try
         {
@@ -51,6 +52,7 @@ sealed partial class Studio
             start.ArgumentList.Add(handle.DangerousGetHandle().ToInt64().ToString());
             start.ArgumentList.Add(screen.DeviceName);
             if (port == stage) start.ArgumentList.Add("--stage");
+            if (port == second) start.ArgumentList.Add("--second");
             var child = Process.Start(start) ?? throw new IOException();
             port.Child = child;
             child.Exited += (_, _) =>

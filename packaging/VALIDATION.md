@@ -1,3 +1,20 @@
+# RC8 validation record
+
+Installer SHA-256
+
+`9a0e80065979fedd6905b27c174e056d4838fdecbdf54f38873d8b01c987565f`
+
+Test certificate
+
+`sha256 Fingerprint=57:6A:B7:6B:45:9A:56:57:DB:46:08:E4:CD:A7:2F:2A:FC:B0:22:B0:BA:F3:FC:49:2B:DD:3F:FE:62:3C:2F:D9`
+
+- This is a test-signed prerelease. SHA-256 Authenticode signatures were verified against the temporary self-signed certificate for the host, Direct3D renderer, installer and installed uninstaller. The certificate has no public trust chain or timestamp. Do not install it in a trust store. Trusted publisher signing is untested.
+- The C++ protocol tests, Windows cross-build, installer extraction and dependency hashes passed. Wine with simulated WebView2 registration passed RC7 install, RC8 upgrade, installed file comparison, uninstaller signature verification and removal.
+- Chromium and WebGL 2 tests checked real output pixels for source orientation, a blank cabinet, a partial slice, RGB gain, edge attenuation and black outside the pinned quadrilateral. They also checked preview visibility, corner dragging, serpentine order, rejection of invalid slices and isolation of draft changes.
+- Simulated WebView2 buffers exercised two audience outputs and a stage display together, duplicate monitor refusal, Wall B startup blackout, independent emergency state and disconnect, and Wall B cue selection.
+- Show Runner, Multiview, plugin, camera, ISO recording, overlay, studio, direct encoding and local transport regressions passed. RTMP verified 123 ordered audio packets. Encrypted SRT decoded to a 960 × 540 frame. The local transport tests logged I/O diagnostics when the peer disconnected.
+- The renderer processes and hotkeys still need native Windows testing with physical LED processors, mixed DPI displays, projectors, real GPUs and stage equipment. No long-duration performance, frame synchronization or platform delivery claims are made.
+
 # RC7 validation record
 
 Installer SHA-256

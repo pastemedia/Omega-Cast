@@ -98,7 +98,7 @@ sealed partial class Studio : Form
     protected override void OnMove(EventArgs e)
     {
         base.OnMove(e);
-        foreach (var port in new[] { audience, stage })
+        foreach (var port in new[] { audience, second, stage })
             if (port?.Child != null && Target(port) == null)
                 StopOutput(port, "Keep the operator on a separate display.");
     }
@@ -136,6 +136,8 @@ sealed partial class Studio : Form
                     break;
                 case "select": await StartOutput(audience, id); break;
                 case "close": StopOutput(audience); break;
+                case "selectSecond": await StartOutput(second, id); break;
+                case "closeSecond": StopOutput(second); break;
                 case "selectStage": await StartOutput(stage, id); break;
                 case "closeStage": StopOutput(stage); break;
                 case "probe":
