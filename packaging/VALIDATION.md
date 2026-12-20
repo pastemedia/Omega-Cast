@@ -1,3 +1,19 @@
+# RC6 validation record
+
+Installer SHA-256
+
+`3158cc3ec90d9824a071134173cc72fa15ff365b16492e39197c436f1cf4f335`
+
+Test certificate
+
+`sha256 Fingerprint=A4:AF:AA:D6:31:3B:BC:1F:06:08:75:95:79:18:C7:44:CC:28:7B:2A:74:AB:EA:36:C7:A5:CE:B1:F1:D3:8F:04`
+
+- This is a test-signed prerelease. SHA-256 Authenticode signatures were verified against the temporary self-signed certificate for the host, Direct3D renderer, installer and installed uninstaller. The certificate has no public trust chain or timestamp. Do not install it in a trust store. Trusted publisher signing is untested.
+- The Windows cross-build, C++ protocol checks, dependency hashes and extracted payload comparison passed. The RC5 installation, RC6 upgrade and removal passed in Wine with existing WebView2 registration simulated.
+- Chromium loaded the sample and a local WebAssembly module, routed graphics independently, updated the live value and terminated a malformed module and a non-returning preview without dropping the active graphic. Opening another show unloaded both workers.
+- Simulated dual-output, encoder fallback, overlay, Show Runner and Multiview tests passed. A fixed-duration capture initially yielded an empty recording under load. The app now reports empty captures as failures. The revised smoke test checks an explicit empty capture and waits for data during normal recording. A test clip exposed duplicate audio timestamps. After enabling asynchronous audio resampling, the local RTMP receiver decoded 1080p H.264 and AAC with 174 strictly ordered audio packets. The receiver logged an I/O error on publisher disconnect.
+- Native Windows, GPU sessions, physical walls and stage displays, long broadcasts, real platform delivery and publisher verification remain release gates. Chromium here used simulated devices and WebView2 messages. No throughput certification was performed.
+
 # RC5 validation record
 
 Installer SHA-256

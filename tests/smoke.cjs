@@ -125,10 +125,25 @@ const { chromium } = require('playwright'),
     assert.equal(await run('P.program'), 1)
     await run('stopSchedule()')
     await p.click('#rec')
+    await p.waitForFunction("active.get('record')?.bytes > 0")
     await p.waitForTimeout(1300)
     let download = p.waitForEvent('download')
     await p.click('#rec')
     await (await download).saveAs('/tmp/record.webm')
+    assert.ok(fs.statSync('/tmp/record.webm').size > 0)
+    // A recorder stopped before its first chunk must not report a saved file.
+    assert.equal(await run(`(() => {
+      const real = window.MediaRecorder
+      try {
+        window.MediaRecorder = class {
+          start() { this.state = 'recording' }
+          stop() { this.state = 'inactive'; this.onstop() }
+        }
+        start('record')
+        stop('record')
+        return !active.has('record') && $('toast').textContent.includes('Recording failed')
+      } finally { window.MediaRecorder = real }
+    })()`), true)
     await p.setInputFiles('#files', 'studio/assets/cast.png')
     await p.waitForFunction('P.sources.length===7')
     await p.reload()

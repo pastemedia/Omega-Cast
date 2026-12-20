@@ -6,7 +6,7 @@ Target amd64-unicode
 !include WordFunc.nsh
 !include WinVer.nsh
 !define PRODUCT "Omega Cast"
-!define VERSION "0.2.0-rc.5"
+!define VERSION "0.2.0-rc.6"
 !define REMOVEKEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\OmegaCast"
 !define EDGEKEY "Software\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}"
 Name "${PRODUCT}"
@@ -15,9 +15,10 @@ InstallDir "$LOCALAPPDATA\Programs\Omega Cast"
 RequestExecutionLevel user
 ManifestSupportedOS Win10
 SetCompressor zlib
+!uninstfinalize 'bash "${SIGNER}" "%1"' = 0
 CRCCheck force
 ShowInstDetails show
-VIProductVersion "0.2.0.5"
+VIProductVersion "0.2.0.6"
 VIAddVersionKey "ProductName" "${PRODUCT}"
 VIAddVersionKey "FileDescription" "Omega Cast offline setup"
 VIAddVersionKey "FileVersion" "${VERSION}"

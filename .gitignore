@@ -8,3 +8,9 @@ deliverables/
 *.webm
 *.ocast
 .env
+
+# Signing material
+*.pfx
+*.p12
+*.key
+*.pem

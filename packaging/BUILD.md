@@ -1,6 +1,6 @@
 # Building Omega Cast on Linux
 
-This source snapshot builds an unsigned x64 Windows release candidate. The supplied Windows setup already contains the dependencies. Developing or rebuilding the installer needs the following tools.
+This source snapshot builds a test-signed x64 Windows release candidate. The supplied Windows setup already contains the dependencies. Developing or rebuilding the installer needs the following tools.
 
 - .NET SDK 10.0.405 with Windows targeting enabled. Uses Microsoft.Web.WebView2 1.0.4402.50 and .NET 10.0.16 Windows runtime packs.
 - GCC and MinGW-w64 14.2 with Windows headers 12.0, NSIS 3.11 with amd64-unicode support, Python 3, unzip, sha256sum, 7-Zip.
@@ -21,9 +21,15 @@ bash packaging/verify.sh /tmp/tmp.example
 
 The build publishes the .NET host and native renderer, stages the FFmpeg executable with the studio, creates an explicit uninstall manifest and bundles the Microsoft runtime separately. The verifier extracts setup, compares every payload file and compares the runtime installer directly. NSIS supports interactive or silent installation with /S. Keep signing material outside the source tree. For public deployment use a trusted organization certificate to sign staged binaries and the uninstaller, sign the final setup and regenerate the checksums. Do not alter third-party signed binaries.
 
+## Authenticode
+
+Install OpenSSL and osslsigncode 2.9. The default build creates a temporary self-signed test certificate valid for 90 days, uses SHA-256 Authenticode on the host, renderer, NSIS uninstaller and final installer, and verifies each against that certificate. The private key is discarded on exit. The public certificate is copied to deliverables/RC6-test.pem. Test signatures lack a trusted chain and timestamp. Never install this certificate as a trust anchor. Use the release checksum to check a downloaded installer.
+
+For a publisher build set SIGN_MODE=publisher, SIGN_PFX to a protected certificate bundle with chain, SIGN_PASSWORD_FILE to a protected password file, and SIGN_TSA to an HTTPS RFC 3161 timestamp service. Use a secured build environment with a CA store suitable for verifying the signer and timestamp. The script stops if signing or verification fails. Do not commit credentials or put secrets in shell arguments. Hardware or cloud signing providers that require their own signing tool need a provider-specific adapter in sign.sh. Verify on clean Windows with SignTool verify /pa /all /v on each first-party binary. Confirm the intended publisher and timestamp before publishing. This branch has only been exercised with a test certificate.
+
 ## Tests
 
-Run Node with Playwright and Chromium available. Set CHROME if the executable is outside /usr/bin/chromium. Run `node tests/production.cjs`, `node tests/live.cjs`, `node tests/smoke.cjs`, `node tests/multiview.cjs` and `node tests/runner.cjs`, then `bash tests/encode.sh` with FFmpeg and ffprobe installed. The latter uses a short-lived loopback RTMP receiver. FFmpeg may report end-of-stream I/O when the test publisher closes. Decode errors cause failure.
+Run Node with Playwright and Chromium available. Set CHROME if the executable is outside /usr/bin/chromium. Run `node tests/plugins.cjs`, `node tests/production.cjs`, `node tests/live.cjs`, `node tests/smoke.cjs`, `node tests/multiview.cjs` and `node tests/runner.cjs`, then `bash tests/encode.sh` with FFmpeg and ffprobe installed. The latter uses a short-lived loopback RTMP receiver. FFmpeg may report end-of-stream I/O when the test publisher closes. Decode errors cause failure.
 
 The portable protocol unit test runs as part of the build. For native Windows integration compile tests/renderer_windows.cpp with MinGW using -std=c++17 -municode -static -lgdi32. On an isolated test desktop of at least 1024 × 720, pass the full absolute path of OmegaRenderer.exe as its only argument. The test replaces the primary screen temporarily with output frames. Keep it off audience-facing monitors. It checks shared mapping, colour, freeze, bars, manual and emergency blackout and a stalled producer. OmegaRenderer.exe --check-shaders checks the HLSL without opening a display.
 

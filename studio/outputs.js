@@ -80,7 +80,8 @@ function updateHealth() {
 function settings() {
   modal(
     'Studio settings',
-    btn(icon('keyboard') + 'Keyboard shortcuts', 'keyPanel()') +
+    btn(icon('puzzle') + 'Graphics plugins', 'pluginPanel()') +
+      btn(icon('keyboard') + 'Keyboard shortcuts', 'keyPanel()') +
       check('Simple mode · switch instantly', 'simple', P.simple) +
       check('Light appearance', 'light', P.light) +
       select(
@@ -578,6 +579,7 @@ function start(id, codec = streamProfile()) {
       video.stop()
       if (active.get(id) !== job) return
       if (!native) {
+        if (!job.bytes) return fail(id)
         download(
           new Blob(job.queue, { type: 'video/webm' }),
           'OmegaCast-' + Date.now() + '.webm',

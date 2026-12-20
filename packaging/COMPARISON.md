@@ -1,4 +1,4 @@
-# Omega Cast RC5 · Operator workflow comparison
+# Omega Cast RC6 · Operator workflow comparison
 
 This review compares documented features with RC1 source behaviour. It does not benchmark encoding speed or rank competitors by reliability.
 
@@ -34,4 +34,14 @@ These are comparisons against published documentation. No head-to-head hardware 
 | [vMix Fullscreen](https://www.vmix.com/help28/FullScreen.html) documents dual fullscreen outputs in supported editions. | Stage mode replaced the audience wall. | Two independently addressed Direct3D processes with separate frame buffers, blackout keys and watchdogs. Picture overlays can also take live cameras and clips. | The second display uses a dedicated stage layout. It is not a general-purpose second video mixer. |
 | [ProPresenter](https://www.renewedvision.com/propresenter) supports multiple stage displays and other feeds. | Sending stage information required repurposing the only external display. | Keep an audience scene on one display while showing cue names, clocks and presenter-only messages on another. | One presenter display. No multi-room stage distribution. |
 
-Custom JSON picture layouts define position, dimensions and opacity. They provide no executable plugin interface. Monitor views show local compositions before downstream calibration and transmission. Verify actual reception independently.
+Custom JSON picture layouts define position, dimensions and opacity. RC6 adds a separate graphics plugin interface. Monitor views show local compositions before downstream calibration and transmission. Verify actual reception independently.
+
+## RC6 extensibility
+
+| Reference | RC6 implementation | Scope |
+|---|---|---|
+| [OBS Plugins Guide](https://obsproject.com/kb/plugins-guide) | Third-party WebAssembly graphics modules can be loaded, previewed, taken and stopped individually. | The Omega interface is specific to graphics. OBS native binaries are incompatible. |
+| [vMix Overlay](https://www.vmix.com/help28/Overlay.html) | A fourth graphic can run under the three existing overlay slots. Preview a replacement independently while the first module stays live. | One plugin slot with manual take and clear. The other three slots support timeouts. |
+| [ProPresenter](https://www.renewedvision.com/propresenter) | A lower third or poll can address Program, portrait and audience LED independently while the presenter monitor keeps its own content. | Caption, number and accent controls. No external data feed or multiple stage distribution. |
+
+The [graphics SDK](../sdk/README.md) includes a buildable sample and resource limits. The comparison covers documented workflows only.

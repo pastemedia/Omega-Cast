@@ -1,8 +1,10 @@
-# Omega Cast 0.2.0 RC5 · Windows 11 x64
+# Omega Cast 0.2.0 RC6 · Windows 11 x64
 
 Omega Cast is a Windows studio for LED walls, camera switching, recording and simultaneous landscape and portrait live streams.
 
-**[Download the RC5 Windows installer](https://github.com/pastemedia/Omega-Cast/releases/download/v0.2.0-rc.5/Omega-Cast-Setup-RC5-x64.exe)** · [Release notes and checksum](https://github.com/pastemedia/Omega-Cast/releases/tag/v0.2.0-rc.5) · [Comparison](packaging/COMPARISON.md) · [Validation](packaging/VALIDATION.md) · [Build guide](packaging/BUILD.md)
+**Test-signed prerelease. Windows cannot verify the publisher.**
+
+**[Download the RC6 Windows installer](https://github.com/pastemedia/Omega-Cast/releases/download/v0.2.0-rc.6/Omega-Cast-Setup-RC6-x64.exe)** · [Release notes and checksum](https://github.com/pastemedia/Omega-Cast/releases/tag/v0.2.0-rc.6) · [Comparison](packaging/COMPARISON.md) · [Validation](packaging/VALIDATION.md) · [Build guide](packaging/BUILD.md)
 
 ![Omega Cast Multiview](docs/multiview.png)
 
@@ -10,9 +12,19 @@ This release candidate is for controlled rehearsals. Keep an independent hardwar
 
 ## Install
 
-1. Open Omega-Cast-Setup-RC5-x64.exe on a Windows 11 x64 computer with at least 3 GB free space. Close the old studio first. Setup is per user. It contains the .NET 10 runtime, Microsoft WebView2 x64 offline installer, FFmpeg 9.1, OmegaRenderer and the entire studio. Existing suitable WebView2 installations are reused. Windows provides Direct3D 11 and the graphics drivers. No separate package download is required.
-2. Launch Omega Cast from Start and open Preflight. For the first rehearsal use the sample project, no network, and an extended display without an audience. The setup and app are unsigned. Observe your Windows security policies.
+1. Open Omega-Cast-Setup-RC6-x64.exe on a Windows 11 x64 computer with at least 3 GB free space. Close the old studio first. Setup is per user. It contains the .NET 10 runtime, Microsoft WebView2 x64 offline installer, FFmpeg 9.1, OmegaRenderer and the entire studio. Existing suitable WebView2 installations are reused. Windows provides Direct3D 11 and the graphics drivers. No separate package download is required.
+2. Launch Omega Cast from Start and open Preflight. For the first rehearsal use the sample project, no network, and an extended display without an audience. RC6 uses a self-signed Authenticode test certificate. Windows cannot confirm the publisher. Do not install the test certificate in any trust store. Observe your Windows security policies.
 3. Uninstall via Settings → Apps. The previous portable preview, if present, is a separate copy. Uninstall keeps project state in %LOCALAPPDATA%\OmegaCast, your recordings, Windows credentials and the shared Microsoft WebView2 runtime. Forget saved keys in Go Live or Windows Credential Manager before decommissioning a machine.
+
+## Third-party graphics plugins
+
+Open Settings → Graphics plugins or Sources → Overlays → Graphics plugins. Choose Try sample for an animated poll, or load a trusted .wasm file built for Omega graphics ABI 1. Adjust the caption, value, accent and destinations in preview. Use {value} in the caption to display the slider value. Take plugin puts the preview on the chosen outputs. With no second preview loaded, Update live applies changed controls to the active graphic. Loading another module leaves the active one running until the next take. Clear live removes it. Stop all plugins also unloads the preview.
+
+One live plugin can run alongside the three regular overlay slots. Graphics are drawn beneath those slots and follow program fade to black on linked feeds. Plugins never appear on the independent stage display. Each plugin runs in its own worker and receives only elapsed time and the slider value. Modules unload on project change and are excluded from project files. Only use trusted files. Native OBS, VST and DLL plugins are incompatible.
+
+[Plugin SDK and example](sdk/README.md)
+
+![Plugin preview](docs/plugin.png)
 
 ## Independent audience and stage displays
 
@@ -20,7 +32,7 @@ Use three extended Windows displays for simultaneous operation. Keep the studio 
 
 Choose Live for the audience wall. Send message under Independent stage display addresses presenters only. Blank stage and Show stage work separately from the audience controls. When registered, Ctrl+Shift+F10 latches a stage blackout, and Ctrl+Shift+F11 latches an audience blackout. Clear each from its own controls. A Windows display configuration change closes both outputs. Verify the physical displays again before reconnecting. Independent stage requires the Windows desktop app.
 
-![Independent stage display](docs/independent.png)
+![Omega Cast independent](docs/independent.png)
 
 ## Stream encoder test
 
@@ -36,7 +48,7 @@ In Sources → Overlays choose a picture from a camera, image, screen or video s
 {"name":"Inset","x":4,"y":6,"width":32,"height":35,"opacity":85}
 ```
 
-Only data layouts up to 4096 bytes are supported. Omega Cast does not load executable third-party plugins.
+JSON layouts are limited to 4096 bytes. Executable graphics plugins use a separate WebAssembly interface.
 
 ## Live overlays, stage display and voice
 
@@ -46,9 +58,7 @@ For a single external display, **Outputs → Stage** replaces the LED picture wi
 
 **Audio processing** adds a mic low-cut filter (0–300 Hz) and compressor before the microphone fader. Start with 80 Hz, a threshold of −20 dB and a 3:1 ratio, then listen on headphones and adjust. Set frequency to zero and ratio to one to disable their effects. These controls reset when the studio restarts.
 
-![Live overlays](docs/overlays.png)
-
-![Stage display](docs/stage.png)
+![Omega Cast overlays](docs/overlays.png)
 
 ## Show Runner
 
@@ -58,7 +68,7 @@ Choose Timed playback to start at a selected cue immediately or later. The cue d
 
 Under Media → Playback, enable Restart on program take to rewind a clip when switching to it from another primary source. This applies to shared media, so a separately routed wall or portrait scene using that clip also sees the rewind. Primary media audio follows the transition with a linear crossfade, or fades through silence for Dip to black. Microphone audio stays independent.
 
-![Omega Cast Show Runner](docs/runner.png)
+![Omega Cast runner](docs/runner.png)
 
 ## Multiview and safer switching
 
@@ -95,7 +105,7 @@ Omega Cast uses a self-contained .NET 10 Windows host with WebView2, Web Audio, 
 
 Build and test instructions are in the source archive under packaging/BUILD.md. Setup contains FFmpeg as a separate executable. See licenses/FFmpeg-build.txt for its configuration and upstream source revision. The publisher provides the Windows build at https://www.gyan.dev/ffmpeg/builds/ and FFmpeg upstream source is at https://github.com/FFmpeg/FFmpeg/commit/74e4393595 . Verify corresponding source and third-party redistribution requirements before public distribution.
 
-Pending release gates include code signing, clean Windows installation, upgrades and removal, offline startup, Windows capture and audio permissions, actual GPU encoder support, LED hot-plug, A/V sync within 50 ms, private platform delivery, loss of network, low disk, recovery, and an eight-hour four-camera session with under 0.1% locally dropped frames. Platform account integrations, hardware failover, advanced timeline editing and comprehensive health telemetry remain outside this build.
+Pending release gates include trusted publisher signing, clean Windows installation, upgrades and removal, offline startup, Windows capture and audio permissions, actual GPU encoder support, LED hot-plug, A/V sync within 50 ms, private platform delivery, loss of network, low disk, recovery, and an eight-hour four-camera session with under 0.1% locally dropped frames. Platform account integrations, hardware failover, advanced timeline editing and comprehensive health telemetry remain outside this build.
 
 ## Notices
 

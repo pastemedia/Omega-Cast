@@ -197,7 +197,7 @@ sealed partial class Studio : Form
                         var start = new ProcessStartInfo(encoder) { UseShellExecute = false, CreateNoWindow = true, RedirectStandardInput = true, RedirectStandardOutput = true, RedirectStandardError = true };
                         foreach (var arg in new[] { "-hide_banner", "-loglevel", "error", "-progress", "pipe:1", "-fflags", "+genpts", "-analyzeduration", "1000000", "-probesize", "2097152", "-f", "webm", "-i", "pipe:0" }) start.ArgumentList.Add(arg);
                         foreach (var arg in EncoderProfiles.Video(codec, msg.GetProperty("fps").GetInt32(), rate)) start.ArgumentList.Add(arg);
-                        foreach (var arg in new[] { "-c:a", "aac", "-ar", "48000", "-b:a", "160k", "-f", "flv", url }) start.ArgumentList.Add(arg);
+                        foreach (var arg in new[] { "-af", "aresample=48000:async=1000", "-c:a", "aac", "-ar", "48000", "-b:a", "160k", "-f", "flv", url }) start.ArgumentList.Add(arg);
                         var proc = sink.Proc = Process.Start(start)!;
                         proc.OutputDataReceived += (_, line) => { if (line.Data?.StartsWith("frame=") == true && !IsDisposed) BeginInvoke(() => { if (sinks.GetValueOrDefault(id) == sink) Send(new { type = "sending", id }); }); };
                         proc.BeginOutputReadLine(); proc.BeginErrorReadLine();
@@ -222,7 +222,13 @@ sealed partial class Studio : Form
                 case "stop":
                     if (sinks.Remove(id, out var done))
                     {
+                        bool emptyRecording = done.FileName != null && done.Stream.Position == 0;
                         done.Stream.Close();
+                        if (emptyRecording)
+                        {
+                            Send(new { type = "failed", id });
+                            break;
+                        }
                         if (done.Proc is Process p)
                         {
                             if (!await Task.Run(() => p.WaitForExit(5000))) p.Kill();

@@ -12,7 +12,7 @@ function clearLayer(i) {
   layerStatus()
 }
 function layerStatus() {
-  $('layers').classList.toggle('danger', !!onAir.size)
+  $('layers').classList.toggle('danger', !!onAir.size || !!pluginLive)
   layers.forEach((_, i) => {
     const button = $('clearLayer' + i)
     if (!button) return
@@ -30,7 +30,8 @@ function layerPanel(i = 0) {
   const item = P.layers?.[i] || {}
   modal(
     'Live overlays',
-    '<div class="layerTabs">' +
+    btn('Graphics plugins', 'pluginPanel()') +
+      '<div class="layerTabs">' +
       layers
         .map(
           (name, n) =>

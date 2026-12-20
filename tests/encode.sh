@@ -5,9 +5,11 @@ ffmpeg -loglevel error -listen 1 -i rtmp://127.0.0.1:19365/live/test -c copy -f 
 receiver=$!
 trap 'kill "$receiver" 2>/dev/null || true' EXIT
 sleep 0.8
-ffmpeg -loglevel error -fflags +genpts -f webm -i pipe:0 -c:v libx264 -pix_fmt yuv420p -g 60 -b:v 6000k -maxrate 6000k -bufsize 12000k -c:a aac -ar 48000 -b:a 160k -f flv rtmp://127.0.0.1:19365/live/test < /tmp/record.webm
+ffmpeg -loglevel error -fflags +genpts -f webm -i pipe:0 -c:v libx264 -pix_fmt yuv420p -g 60 -b:v 6000k -maxrate 6000k -bufsize 12000k -af aresample=48000:async=1000 -c:a aac -ar 48000 -b:a 160k -f flv rtmp://127.0.0.1:19365/live/test < /tmp/record.webm
 wait "$receiver"
 ffprobe -v error -show_entries stream=codec_name,width,height -of compact "$dir/received.flv"
 ffmpeg -v error -i /tmp/record.webm -c copy "$dir/record.mkv"
 ffprobe -v error -show_entries stream=codec_name,width,height -of compact "$dir/record.mkv"
 ffmpeg -v error -xerror -i "$dir/received.flv" -f null -
+ffprobe -v error -select_streams a:0 -show_entries packet=dts_time -of csv=p=0 "$dir/received.flv" |
+  awk 'NR>1 && $1<=previous {bad=1} {previous=$1} END {if (bad || NR<2) exit 1; print NR, "ordered audio packets"}'

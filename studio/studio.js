@@ -189,6 +189,7 @@ async function load(p) {
     if (m?.src?.startsWith('blob:')) URL.revokeObjectURL(m.src)
   })
   stopSchedule()
+  resetPlugins()
   layers.forEach((_, i) => clearLayer(i))
   stageMessage = ''
   scenePage = 0
@@ -699,7 +700,7 @@ function draw(canvas, s, program = false, fit) {
     paint(c, P.scenes[t.target], w, h, fit)
     c.restore()
   }
-  if (onAir.size) {
+  if (onAir.size || pluginLive) {
     const route =
       canvas === led
         ? 'wall'
@@ -708,6 +709,7 @@ function draw(canvas, s, program = false, fit) {
           : canvas === $('program')
             ? 'main'
             : null
+    if (route && pluginLive?.[route]) paintPlugin(c, pluginLive, w, h)
     if (route)
       layers.forEach((_, i) => {
         const item = onAir.get(i)
@@ -732,6 +734,7 @@ function frame(now) {
   draw($('preview'), P.scenes[P.preview])
   draw($('program'), P.scenes[P.program], true)
   if ($('inspect')) draw($('inspect'), draft())
+  pluginFrame(now)
   drawStage()
   drawOutputs()
   if (frames % 4 === 1) {
