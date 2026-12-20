@@ -1,8 +1,8 @@
-# Omega Cast 0.2.0 RC3 · Windows 11 x64
+# Omega Cast 0.2.0 RC4 · Windows 11 x64
 
 Omega Cast is a Windows studio for LED walls, camera switching, recording and simultaneous landscape and portrait live streams.
 
-**[Download the RC3 Windows installer](https://github.com/pastemedia/Omega-Cast/releases/download/v0.2.0-rc.3/Omega-Cast-Setup-RC3-x64.exe)** · [Release notes and checksum](https://github.com/pastemedia/Omega-Cast/releases/tag/v0.2.0-rc.3) · [Comparison](packaging/COMPARISON.md) · [Validation](packaging/VALIDATION.md) · [Build guide](packaging/BUILD.md)
+**[Download the RC4 Windows installer](https://github.com/pastemedia/Omega-Cast/releases/download/v0.2.0-rc.4/Omega-Cast-Setup-RC4-x64.exe)** · [Release notes and checksum](https://github.com/pastemedia/Omega-Cast/releases/tag/v0.2.0-rc.4) · [Comparison](packaging/COMPARISON.md) · [Validation](packaging/VALIDATION.md) · [Build guide](packaging/BUILD.md)
 
 ![Omega Cast Multiview](docs/multiview.png)
 
@@ -10,9 +10,21 @@ This release candidate is for controlled rehearsals. Keep an independent hardwar
 
 ## Install
 
-1. Open Omega-Cast-Setup-RC3-x64.exe on a Windows 11 x64 computer with at least 3 GB free space. Close the old studio first. Setup is per user. It contains the .NET 10 runtime, Microsoft WebView2 x64 offline installer, FFmpeg 9.1, OmegaRenderer and the entire studio. Existing suitable WebView2 installations are reused. Windows provides Direct3D 11 and the graphics drivers. No separate package download is required.
+1. Open Omega-Cast-Setup-RC4-x64.exe on a Windows 11 x64 computer with at least 3 GB free space. Close the old studio first. Setup is per user. It contains the .NET 10 runtime, Microsoft WebView2 x64 offline installer, FFmpeg 9.1, OmegaRenderer and the entire studio. Existing suitable WebView2 installations are reused. Windows provides Direct3D 11 and the graphics drivers. No separate package download is required.
 2. Launch Omega Cast from Start and open Preflight. For the first rehearsal use the sample project, no network, and an extended display without an audience. The setup and app are unsigned. Observe your Windows security policies.
 3. Uninstall via Settings → Apps. The previous portable preview, if present, is a separate copy. Uninstall keeps project state in %LOCALAPPDATA%\OmegaCast, your recordings, Windows credentials and the shared Microsoft WebView2 runtime. Forget saved keys in Go Live or Windows Credential Manager before decommissioning a machine.
+
+## Live overlays, stage display and voice
+
+Open **Sources → Overlays**. Choose a lower third, corner badge or announcement. The thumbnail shows the selected graphic on the current scene. Select any combination of Program (including recording), Portrait and LED. Save preset stores the design without putting it on air. Take overlay replaces the active graphic in that slot and saves the preset. All three slots can stay visible through scene changes. Set seconds to zero for manual clearing. Clear one slot or all three from Overlays. Loading a project always starts with the slots off.
+
+**Outputs → Stage** replaces the LED picture with current and next cue names, show countdown or status, local time and an optional message. Confirm the wall faces the presenters before selecting Stage. Everyone looking at that wall can see the cue names and message. Operator notes remain private. Use Clear message before leaving Stage. Select Live to return to the LED scene, or Blackout to blank the display. Stage uses the same single display as the wall. The stream and recording retain their own picture.
+
+**Audio processing** adds a mic low-cut filter (0–300 Hz) and compressor before the microphone fader. Start with 80 Hz, a threshold of −20 dB and a 3:1 ratio, then listen on headphones and adjust. Set frequency to zero and ratio to one to disable their effects. These controls reset when the studio restarts.
+
+![Live overlays](docs/overlays.png)
+
+![Stage display](docs/stage.png)
 
 ## Show Runner
 

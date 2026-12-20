@@ -22,5 +22,5 @@ cp "$work/host/OmegaCast.exe" README.md "$payload/"
 cp -r licenses "$work/host/studio" "$payload/"
 unzip -p "$DEPS/ffmpeg.zip" '*/bin/ffmpeg.exe' > "$payload/ffmpeg.exe"
 python3 packaging/manifest.py "$payload" > "$work/remove.nsh"
-makensis -V2 "-DOUTFILE=$PWD/deliverables/Omega-Cast-Setup-RC3-x64.exe" "-DMANIFEST=$work/remove.nsh" "-DPAYLOAD=$payload" "-DRUNTIME=$DEPS/MicrosoftEdgeWebView2RuntimeInstallerX64.exe" packaging/installer.nsi
-sha256sum deliverables/Omega-Cast-Setup-RC3-x64.exe > deliverables/SHA256SUMS-RC3.txt
+makensis -V2 "-DOUTFILE=$PWD/deliverables/Omega-Cast-Setup-RC4-x64.exe" "-DMANIFEST=$work/remove.nsh" "-DPAYLOAD=$payload" "-DRUNTIME=$DEPS/MicrosoftEdgeWebView2RuntimeInstallerX64.exe" packaging/installer.nsi
+sha256sum deliverables/Omega-Cast-Setup-RC4-x64.exe > deliverables/SHA256SUMS-RC4.txt

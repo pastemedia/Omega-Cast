@@ -141,6 +141,7 @@ function drawOutputs() {
     h = P.height
   if (wallMode === 'Live')
     draw(led, P.scenes[P.wall < 0 ? P.program : P.wall], P.wall < 0, P.fit)
+  else if (wallMode === 'Stage') stageView(c, w, h)
   else if (wallMode === 'Hold' && hold) c.drawImage(hold, 0, 0, w, h)
   else if (wallMode === 'Grid') grid(c, w, h)
   else if (wallMode === 'Bars') {
@@ -234,12 +235,23 @@ function outputs() {
       btn('Apply resolution', 'resolution()') +
       (native ? btn('LED calibration', 'calibration()') : '') +
       '<div class="row">' +
-      ['Live', 'Hold', 'Bars', 'Grid', 'Standby', 'Blackout']
+      ['Live', 'Stage', 'Hold', 'Bars', 'Grid', 'Standby', 'Blackout']
         .map((m) =>
           btn(m, "setMode('" + m + "')", m === wallMode ? 'blue' : ''),
         )
         .join('') +
       '</div>' +
+      (wallMode === 'Stage'
+        ? field(
+            'Stage message · visible on LED',
+            'stageText',
+            stageMessage,
+            'text',
+            'maxlength="120"',
+          ) +
+          btn('Send to stage', "stageMessage=$('stageText').value.trim()") +
+          btn('Clear message', "stageMessage=$('stageText').value=''")
+        : '') +
       (native
         ? select(
             'Extended display',
@@ -296,6 +308,7 @@ function disconnect() {
 function wallClosed() {
   releaseFrameBuffer()
   wallWindow = null
+  stageMessage = ''
   routes()
   if ($('led')) outputs()
 }

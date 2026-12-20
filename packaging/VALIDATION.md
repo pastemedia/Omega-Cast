@@ -1,3 +1,15 @@
+# RC4 validation record
+
+Installer SHA-256
+
+`6dfb33868698b6ed5bcd603b092cbb402ecf6b53a73ad2b43711810caf0391bd`
+
+- The Windows cross-build, renderer protocol test, dependency hash checks and archive comparison passed. The extracted installer matched the staging payload and offline WebView2 installer.
+- Chromium passed tests/live.cjs for overlay routing, clearing after a timeout, stage text and note isolation, blackout pixels and microphone settings. The tests check the canvas and Web Audio controls. They do not measure physical output or acoustic quality.
+- The Show Runner, Multiview and smoke tests passed with simulated devices and desktop communication.
+- A disposable Wine profile with WebView2 registration simulated passed RC3 installation, RC4 upgrade, file comparison and removal.
+- The unsigned installer still needs testing on native Windows with actual WebView2 setup, physical LED and audio equipment, extended sessions and private streaming destinations.
+
 # RC3 validation record
 
 Installer SHA-256

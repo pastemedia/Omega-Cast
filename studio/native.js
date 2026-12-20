@@ -5,7 +5,15 @@
 let outputBuffer = null,
   stats = { backend: 'Disconnected', skipped: 0 },
   connecting = false
-const modes = { Live: 0, Blackout: 1, Bars: 2, Grid: 3, Hold: 4, Standby: 0 }
+const modes = {
+  Live: 0,
+  Blackout: 1,
+  Bars: 2,
+  Grid: 3,
+  Hold: 4,
+  Standby: 0,
+  Stage: 0,
+}
 function releaseFrameBuffer() {
   if (outputBuffer) {
     native.releaseBuffer(outputBuffer.memory)

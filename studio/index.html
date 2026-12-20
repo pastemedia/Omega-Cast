@@ -8,6 +8,7 @@
     <link rel="stylesheet" href="studio.css" />
     <script defer src="lucide.min.js"></script>
     <script defer src="keyer.js"></script>
+    <script defer src="live.js"></script>
     <script defer src="studio.js"></script>
     <script defer src="schedule.js"></script>
     <script defer src="routing.js"></script>
@@ -143,6 +144,7 @@
         <h2>
           <b data-lucide="layers"></b>Sources <small id="count"></small
           ><span class="grow"></span
+          ><button id="layers" onclick="layerPanel()" title="Live overlays"><b data-lucide="captions"></b>Overlays</button
           ><button onclick="graphics()">
             <b data-lucide="type"></b>Graphics</button
           ><button onclick="library()">

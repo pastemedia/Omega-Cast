@@ -1052,3 +1052,21 @@ dialog h2 span:first-child {
 #runList button:disabled {
   opacity: 0.32;
 }
+
+.layerTabs {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+.layerTabs button {
+  width: 100%;
+  justify-content: center;
+  font-variant-numeric: tabular-nums;
+}
+.layerTabs button[id^="clearLayer"]:disabled {
+  background: transparent;
+  opacity: .55;
+}
+.layerTabs button[id^="clearLayer"]:enabled {
+  background: #ad283f;
+}

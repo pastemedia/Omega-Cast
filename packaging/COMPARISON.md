@@ -1,4 +1,4 @@
-# Omega Cast RC3 · Operator workflow comparison
+# Omega Cast RC4 · Operator workflow comparison
 
 This review compares documented features with RC1 source behaviour. It does not benchmark encoding speed or rank competitors by reliability.
 
@@ -17,6 +17,14 @@ This review compares documented features with RC1 source behaviour. It does not 
 | [ProPresenter](https://www.renewedvision.com/propresenter) describes organizing presentation content into playlists and operating multiple screens. | The list did not show an operator the current cue, next cue and time remaining together. | A thumbnail rundown shows all three with operator-only notes and per-cue screen assignments. |
 
 These are comparisons against published documentation. No head-to-head hardware test was performed.
+
+## RC4 live production
+
+| Reference | RC3 limitation | RC4 change | Remaining gap |
+|---|---|---|---|
+| [OBS Compressor Filter](https://obsproject.com/kb/compressor-filter) | A loud speaker could drive the entire mixed output into the limiter. | Set compression threshold and ratio on the mic before mixing, with an optional low-cut filter. | Attack and release are fixed. No sidechain selector or plugin hosting. |
+| [vMix Overlay](https://www.vmix.com/help28/Overlay.html) | Titles were part of individual scenes. | Three independent text slots survive cuts, with timed removal and separate Program, portrait and wall switches. | Slots have fixed designs and cannot take arbitrary video inputs. |
+| [ProPresenter](https://www.renewedvision.com/propresenter) | The cue clock was only in the operator interface. | Stage displays the current and next scene names, time, countdown and operator-sent message. | Stage takes the LED output. A simultaneous audience wall and dedicated confidence monitor would need another output. |
 
 ## Important differences
 

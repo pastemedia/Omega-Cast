@@ -114,7 +114,7 @@ function finishCue(cue) {
   }
   updateClock()
 }
-function updateClock() {
+function cueClock() {
   const remaining =
     show?.phase === 'paused'
       ? show.remaining
@@ -132,6 +132,10 @@ function updateClock() {
     show && ['waiting', 'running', 'paused'].includes(show.phase)
       ? timer(remaining + 999)
       : ''
+  return { remaining, label, time }
+}
+function updateClock() {
+  const { remaining, label, time } = cueClock()
   $('schedule').hidden = !show
   if (show) $('schedule').textContent = 'Stop show · ' + (time || label)
   if ($('runTime')) {

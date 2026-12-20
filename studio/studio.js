@@ -183,6 +183,8 @@ async function load(p) {
     if (m?.src?.startsWith('blob:')) URL.revokeObjectURL(m.src)
   })
   stopSchedule()
+  layers.forEach((_, i) => clearLayer(i))
+  stageMessage = ''
   scenePage = 0
   media = []
   P = p
@@ -689,6 +691,21 @@ function draw(canvas, s, program = false, fit) {
     paint(c, P.scenes[t.target], w, h, fit)
     c.restore()
   }
+  if (onAir.size) {
+    const route =
+      canvas === led
+        ? 'wall'
+        : canvas === portrait
+          ? 'vertical'
+          : canvas === $('program')
+            ? 'main'
+            : null
+    if (route)
+      layers.forEach((_, i) => {
+        const item = onAir.get(i)
+        if (item?.[route]) paintLayer(c, i, item, w, h)
+      })
+  }
   if (program && fade) {
     c.fillStyle = 'rgba(0,0,0,' + fade + ')'
     c.fillRect(0, 0, w, h)
@@ -950,6 +967,8 @@ let ctx,
   channels = [],
   microphone,
   eq,
+  highPass,
+  voiceCompressor,
   delay
 const labels = ['Microphone', 'Media', 'Screen audio', 'Master']
 function audio() {
@@ -974,7 +993,20 @@ function audio() {
   eq.type = 'peaking'
   eq.frequency.value = 2600
   delay = ctx.createDelay(2)
-  eq.connect(delay).connect(channels[0].gain)
+  highPass = ctx.createBiquadFilter()
+  highPass.type = 'highpass'
+  highPass.frequency.value = 0
+  highPass.Q.value = -3
+  voiceCompressor = ctx.createDynamicsCompressor()
+  voiceCompressor.threshold.value = -20
+  voiceCompressor.ratio.value = 1
+  voiceCompressor.knee.value = 6
+  voiceCompressor.attack.value = 0.005
+  voiceCompressor.release.value = 0.16
+  eq.connect(highPass)
+    .connect(voiceCompressor)
+    .connect(delay)
+    .connect(channels[0].gain)
 }
 function resume() {
   audio()
@@ -1067,6 +1099,27 @@ function audioSettings() {
   modal(
     'Audio processing',
     btn('Audio routing and ducking', 'audioRoutes()') +
+      field(
+        'Mic low cut (Hz) · 0 off',
+        'lowCut',
+        highPass.frequency.value,
+        'number',
+        'min="0" max="300"',
+      ) +
+      field(
+        'Mic compressor threshold (dB)',
+        'voiceThreshold',
+        voiceCompressor.threshold.value,
+        'number',
+        'min="-60" max="0"',
+      ) +
+      field(
+        'Mic compression ratio · 1 off',
+        'voiceRatio',
+        voiceCompressor.ratio.value,
+        'number',
+        'min="1" max="20" step=".5"',
+      ) +
       check('Monitor mix · use headphones', 'monitor', monitorGain.gain.value) +
       field(
         'Mic delay (ms)',
@@ -1091,7 +1144,7 @@ function audioSettings() {
       ) +
       btn(
         'Apply',
-        "monitorGain.gain.value=+$('monitor').checked;delay.delayTime.value=Math.max(0,Math.min(2,$('delay').value/1000));eq.gain.value=+$('presence').value;mixes.forEach(m=>m.compressor.threshold.value=+$('limit').value);home()",
+        "if(!applyVoice())return;monitorGain.gain.value=+$('monitor').checked;delay.delayTime.value=Math.max(0,Math.min(2,$('delay').value/1000));eq.gain.value=+$('presence').value;mixes.forEach(m=>m.compressor.threshold.value=+$('limit').value);home()",
         'blue',
       ) +
       btn(
