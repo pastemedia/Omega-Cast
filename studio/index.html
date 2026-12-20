@@ -134,10 +134,7 @@
           <button onclick="addSource()">
             <b data-lucide="plus"></b>Add source</button
           ><small id="nextTitle"></small>
-          <button
-            onclick="runCue((P.program+1)%P.scenes.length,false)"
-            class="blue"
-          >
+          <button onclick="stepCue(1)" class="blue">
             Next cue<b data-lucide="skip-forward"></b>
           </button>
         </div>

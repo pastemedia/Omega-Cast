@@ -23,7 +23,7 @@ The build publishes the .NET host and native renderer, stages the FFmpeg executa
 
 ## Tests
 
-Run Node with Playwright and Chromium available. Set CHROME if the executable is outside /usr/bin/chromium. Run `node tests/smoke.cjs` and `node tests/multiview.cjs`, then `bash tests/encode.sh` with FFmpeg and ffprobe installed. The latter uses a short-lived loopback RTMP receiver. FFmpeg may report end-of-stream I/O when the test publisher closes. Decode errors cause failure.
+Run Node with Playwright and Chromium available. Set CHROME if the executable is outside /usr/bin/chromium. Run `node tests/smoke.cjs` , `node tests/multiview.cjs` and `node tests/runner.cjs`, then `bash tests/encode.sh` with FFmpeg and ffprobe installed. The latter uses a short-lived loopback RTMP receiver. FFmpeg may report end-of-stream I/O when the test publisher closes. Decode errors cause failure.
 
 The portable protocol unit test runs as part of the build. For native Windows integration compile tests/renderer_windows.cpp with MinGW using -std=c++17 -municode -static -lgdi32. On an isolated test desktop of at least 1024 × 720, pass the full absolute path of OmegaRenderer.exe as its only argument. The test replaces the primary screen temporarily with output frames. Keep it off audience-facing monitors. It checks shared mapping, colour, freeze, bars, manual and emergency blackout and a stalled producer. OmegaRenderer.exe --check-shaders checks the HLSL without opening a display.
 

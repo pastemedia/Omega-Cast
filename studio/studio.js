@@ -318,23 +318,53 @@ function cue(i) {
   render()
   if (P.simple && !multiview) take('Cut')
 }
-function take(effect = $('effect').value) {
+function take(effect = $('effect').value, cue = null) {
   if (transition || !P.scenes.length) return
-  if (!canTake(P.preview)) {
+  if (!canTake(P.preview, !!cue)) {
+    if (cue) stopSchedule()
     syncAudio()
     return
   }
+  if (!cue && show) stopSchedule()
+  const target = P.preview
+  const source = P.scenes[target].src
+  const m = media[source]
+  if (
+    P.sources[source]?.restart &&
+    m?.node &&
+    !m.srcObject &&
+    source !== P.scenes[P.program]?.src
+  ) {
+    m.currentTime = 0
+    m.play().catch(() => toast('Unable to restart media'))
+  }
+  const job = {
+    effect,
+    cue,
+    target,
+    start: performance.now(),
+    duration: cue?.duration ?? parseInt($('length').value),
+  }
   if (effect === 'Cut') {
-    ;[P.preview, P.program] = [P.program, P.preview]
-    render()
+    commitTake(job)
     return
   }
-  transition = {
-    effect,
-    start: performance.now(),
-    duration: parseInt($('length').value),
-  }
+  transition = job
   syncAudio()
+}
+function commitTake(job) {
+  transition = null
+  if (job.effect !== 'Cut' && !canTake(job.target, !!job.cue)) {
+    stopSchedule()
+    syncAudio()
+    return
+  }
+  const previous = P.program
+  P.program = job.target
+  P.preview = previous
+  if (job.cue) finishCue(job.cue)
+  render()
+  refreshRunner()
 }
 function black() {
   fadeTarget = 1 - fadeTarget
@@ -505,47 +535,6 @@ function graphics() {
       btn('Remove graphic', "applyPreview({title:'',sub:'',style:0})"),
   )
 }
-function runner() {
-  modal(
-    'Show Runner',
-    P.scenes
-      .map(
-        (s, i) =>
-          '<div class="row"><small>' +
-          (i + 1) +
-          '</small>' +
-          esc(s.name) +
-          '<div class="grow"></div>' +
-          btn(
-            i === P.program ? 'Program' : 'Take',
-            'runCue(' + i + ')',
-            i === P.program ? 'danger' : '',
-          ) +
-          btn(icon('settings-2'), 'cueSettings(' + i + ')') +
-          btn(icon('arrow-up'), 'moveCue(' + i + ')') +
-          '</div>',
-      )
-      .join('') +
-      btn('Next cue', 'runCue((P.program+1)%P.scenes.length)', 'blue') +
-      btn('Add scene', 'scene()') +
-      btn(
-        deadline ? 'Stop timed playback' : 'Timed playback',
-        deadline ? 'stopSchedule();runner()' : 'playlist()',
-      ),
-  )
-}
-function runCue(i, showRunner = true) {
-  if (!P.scenes[i] || transition || !canTake(i, true)) return
-  stopSchedule()
-  P.preview = i
-  take('Cut')
-  for (let k of ['wall', 'vertical']) {
-    const n = P.scenes[i][k]
-    if (Number.isInteger(n) && (n === -1 || P.scenes[n])) P[k] = n
-  }
-  render()
-  if (showRunner) runner()
-}
 function moveCue(i) {
   if (!i || transition) return
   stopSchedule()
@@ -697,7 +686,7 @@ function draw(canvas, s, program = false, fit) {
       c.fillRect(0, 0, w, h)
       c.globalAlpha = Math.max(0, progress * 2 - 1)
     }
-    paint(c, P.scenes[P.preview], w, h, fit)
+    paint(c, P.scenes[t.target], w, h, fit)
     c.restore()
   }
   if (program && fade) {
@@ -712,8 +701,7 @@ function frame(now) {
   last = now
   frames++
   if (transition && now - transition.start >= transition.duration) {
-    transition = null
-    take('Cut')
+    commitTake(transition)
   }
   fade = Math.min(1, Math.max(0, fade + ((fadeTarget ? 1 : -1) * delta) / 500))
   draw($('preview'), P.scenes[P.preview])
@@ -731,6 +719,7 @@ function frame(now) {
       })
     meters()
     boardFrames()
+    runnerFrames()
   }
 }
 let relink = -1
@@ -851,6 +840,7 @@ function player(i) {
         '].currentTime=+this.value"',
     ) +
       check('Loop', 'loop', m.loop) +
+      check('Restart on program take', 'restart', P.sources[i].restart) +
       btn(
         'Play / Pause',
         'media[' +
@@ -867,7 +857,9 @@ function player(i) {
           i +
           '].loop=P.sources[' +
           i +
-          "].loop=$('loop').checked;save();home()",
+          "].loop=$('loop').checked;P.sources[" +
+          i +
+          "].restart=$('restart').checked;save();home()",
         'blue',
       ),
   )
@@ -992,6 +984,7 @@ document.addEventListener('pointerdown', resume)
 function connectMedia(m) {
   audio()
   m.node = ctx.createGain()
+  m.node.gain.value = 0
   ctx.createMediaElementSource(m).connect(m.node).connect(channels[1].gain)
 }
 function syncAudio() {
@@ -999,8 +992,40 @@ function syncAudio() {
     if (!m?.node) return
     let live =
       P.scenes[P.program]?.src === i ||
-      !!(transition && P.scenes[P.preview]?.src === i)
-    m.node.gain.setTargetAtTime(live ? 1 : 0, ctx.currentTime, 0.015)
+      !!(transition && P.scenes[transition.target]?.src === i)
+    const gain = m.node.gain,
+      now = ctx.currentTime
+    gain.cancelScheduledValues(now)
+    if (
+      transition &&
+      live &&
+      P.scenes[P.program]?.src !== P.scenes[transition.target]?.src
+    ) {
+      const entering = P.scenes[transition.target]?.src === i
+      const duration = transition.duration / 1000
+      const progress = Math.min(
+        1,
+        Math.max(
+          0,
+          (performance.now() - transition.start) / transition.duration,
+        ),
+      )
+      const dip = transition.effect === 'Dip to black'
+      const level = entering
+        ? dip
+          ? Math.max(0, progress * 2 - 1)
+          : progress
+        : dip
+          ? Math.max(0, 1 - progress * 2)
+          : 1 - progress
+      gain.setValueAtTime(level, now)
+      if (dip && progress < 0.5)
+        gain.linearRampToValueAtTime(0, now + duration * (0.5 - progress))
+      gain.linearRampToValueAtTime(
+        entering ? 1 : 0,
+        now + duration * (1 - progress),
+      )
+    } else gain.setTargetAtTime(live ? 1 : 0, now, 0.015)
     if (!m.srcObject) {
       if (
         live ||
@@ -1136,6 +1161,19 @@ function meters() {
   })
 }
 document.onkeydown = (e) => {
+  if (
+    $('panel').open &&
+    $('runList') &&
+    !e.repeat &&
+    !e.ctrlKey &&
+    !e.altKey &&
+    !e.metaKey
+  ) {
+    if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+      e.preventDefault()
+      stepCue(e.key === 'ArrowRight' ? 1 : -1)
+    }
+  }
   if ($('panel').open || e.target.matches('input,select,textarea')) return
   if (e.ctrlKey && e.key === 's') {
     e.preventDefault()
@@ -1204,7 +1242,7 @@ async function importDeck(file) {
 function removeScene() {
   if (editing !== P.scenes[P.preview])
     return toast('Preview changed. Reopen the editor.')
-  if (active.size || transition || wallWindow || deadline)
+  if (active.size || transition || wallWindow || show)
     return toast('Stop active outputs and transitions before removing a scene')
   const index = P.preview
   if (!confirm('Remove this scene? The source stays in the media library.'))

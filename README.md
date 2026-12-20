@@ -1,8 +1,8 @@
-# Omega Cast 0.2.0 RC2 · Windows 11 x64
+# Omega Cast 0.2.0 RC3 · Windows 11 x64
 
 Omega Cast is a Windows studio for LED walls, camera switching, recording and simultaneous landscape and portrait live streams.
 
-**[Download the RC2 Windows installer](https://github.com/pastemedia/Omega-Cast/releases/download/v0.2.0-rc.2/Omega-Cast-Setup-RC2-x64.exe)** · [Release notes and checksum](https://github.com/pastemedia/Omega-Cast/releases/tag/v0.2.0-rc.2) · [Comparison](packaging/COMPARISON.md) · [Validation](packaging/VALIDATION.md) · [Build guide](packaging/BUILD.md)
+**[Download the RC3 Windows installer](https://github.com/pastemedia/Omega-Cast/releases/download/v0.2.0-rc.3/Omega-Cast-Setup-RC3-x64.exe)** · [Release notes and checksum](https://github.com/pastemedia/Omega-Cast/releases/tag/v0.2.0-rc.3) · [Comparison](packaging/COMPARISON.md) · [Validation](packaging/VALIDATION.md) · [Build guide](packaging/BUILD.md)
 
 ![Omega Cast Multiview](docs/multiview.png)
 
@@ -10,15 +10,25 @@ This release candidate is for controlled rehearsals. Keep an independent hardwar
 
 ## Install
 
-1. Open Omega-Cast-Setup-RC2-x64.exe on a Windows 11 x64 computer with at least 3 GB free space. Close the old studio first. Setup is per user. It contains the .NET 10 runtime, Microsoft WebView2 x64 offline installer, FFmpeg 9.1, OmegaRenderer and the entire studio. Existing suitable WebView2 installations are reused. Windows provides Direct3D 11 and the graphics drivers. No separate package download is required.
+1. Open Omega-Cast-Setup-RC3-x64.exe on a Windows 11 x64 computer with at least 3 GB free space. Close the old studio first. Setup is per user. It contains the .NET 10 runtime, Microsoft WebView2 x64 offline installer, FFmpeg 9.1, OmegaRenderer and the entire studio. Existing suitable WebView2 installations are reused. Windows provides Direct3D 11 and the graphics drivers. No separate package download is required.
 2. Launch Omega Cast from Start and open Preflight. For the first rehearsal use the sample project, no network, and an extended display without an audience. The setup and app are unsigned. Observe your Windows security policies.
 3. Uninstall via Settings → Apps. The previous portable preview, if present, is a separate copy. Uninstall keeps project state in %LOCALAPPDATA%\OmegaCast, your recordings, Windows credentials and the shared Microsoft WebView2 runtime. Forget saved keys in Go Live or Windows Credential Manager before decommissioning a machine.
+
+## Show Runner
+
+Use Show Runner to see Program, Up Next and the cue clock. Open the sliders beside a cue to add a private operator note, select Cut, Fade, Wipe or Dip to black, and set the transition length and time on air. A cue can change the LED and portrait routes when its transition completes. Cue notes stay in the project file and do not appear in the video.
+
+Choose Timed playback to start at a selected cue immediately or later. The cue duration starts after its transition finishes. Enable **Wait for Next cue** for speeches or other segments with unpredictable lengths. Pause timer freezes the countdown while media continues playing. Stop show cancels automation and leaves the current program on screen. The left and right arrow keys inside Show Runner step through cues. A manual Cut or Auto from Studio takes over and ends automation.
+
+Under Media → Playback, enable Restart on program take to rewind a clip when switching to it from another primary source. This applies to shared media, so a separately routed wall or portrait scene using that clip also sees the rewind. Primary media audio follows the transition with a linear crossfade, or fades through silence for Dip to black. Microphone audio stays independent.
+
+![Omega Cast Show Runner](docs/runner.png)
 
 ## Multiview and safer switching
 
 Open Multiview or press M to see Preview, Program, LED and portrait together. Click a tile or use 1–8 to preview a complete scene on the current page. Enter cuts and Space transitions. Selecting a tile in Multiview never takes it directly to Program, including in Simple mode. Up to six tiles leave room for live destination status and audio controls. Seven or eight use the full grid.
 
-Settings → Keyboard shortcuts lets you reassign or turn off shortcuts. Defaults include N and P for the next and previous cues, H to hold the wall, L to resume, A to mute the master mix, B to fade the program to black and F for preflight. These letter shortcuts operate with the studio focused and dialogs closed. Next and previous cues take immediately, apply assigned routes and stop timed playback. A blocked timed cue stops playback and preserves the last program selection.
+Settings → Keyboard shortcuts lets you reassign or turn off shortcuts. Defaults include N and P for the next and previous cues, H to hold the wall, L to resume, A to mute the master mix, B to fade the program to black and F for preflight. These letter shortcuts operate with the studio focused and dialogs closed. Next and previous cues use the target transition and continue timed playback from the selected cue. At the end of a non-looping show the final scene remains visible. A blocked timed cue stops playback and preserves the last program selection.
 
 Applying graphics or inspector changes to a scene assigned to Program, LED or portrait creates a separate preview copy. Take it deliberately, or select the copy in Outputs for independent feeds. Playback controls and relinking still affect shared media. Preflight identifies unavailable sources. The studio blocks a take if the target source, background or picture-in-picture is unavailable. Monitor views show local compositions before downstream calibration and network delivery.
 

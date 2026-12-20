@@ -968,3 +968,87 @@ dialog h2 span:first-child {
     font-size: 10px;
   }
 }
+#panel:has(#runList) {
+  width: min(840px, 94vw);
+}
+#runHead {
+  display: grid;
+  grid-template-columns: 1fr 1fr 140px;
+  gap: 12px;
+}
+#runHead > div {
+  display: grid;
+  gap: 8px;
+  padding: 15px;
+  border-radius: 10px;
+  background: var(--bg);
+  min-width: 0;
+}
+#runHead small {
+  font-weight: 650;
+  letter-spacing: 0.8px;
+  text-transform: uppercase;
+  font-size: 11px;
+}
+#runHead strong,
+.cueInfo > * {
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+#runHead > div:last-child {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+#runList {
+  position: relative;
+  overflow-y: auto;
+  max-height: 50vh;
+  display: grid;
+  gap: 6px;
+}
+.cueRow {
+  display: grid;
+  grid-template-columns: 24px 86px 1fr 90px 65px 94px 34px 34px;
+  align-items: center;
+  gap: 9px;
+  padding: 9px 12px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+.cueRow.onAir {
+  border-left: 3px solid var(--red);
+}
+.cueRow.onAir button:first-of-type {
+  color: var(--red);
+  background: transparent;
+}
+.cueRow.queued {
+  background: var(--sel);
+  border-color: var(--blue);
+}
+.cueRow button {
+  padding: 0 6px;
+}
+.cueInfo {
+  min-width: 0;
+  display: grid;
+  gap: 4px;
+}
+.cueInfo strong {
+  font-size: 14px;
+  letter-spacing: 0;
+}
+.cueInfo small:empty {
+  display: none;
+}
+#runList canvas {
+  border-radius: 6px;
+}
+.runControls {
+  padding-top: 4px;
+}
+#runList button:disabled {
+  opacity: 0.32;
+}

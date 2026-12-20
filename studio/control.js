@@ -157,8 +157,7 @@ function boardLabels() {
           '</small></button>',
       )
       .join('')
-  $('nextTitle').textContent =
-    P.scenes[(P.program + 1) % P.scenes.length]?.name || '—'
+  $('nextTitle').textContent = P.scenes[nextIndex()]?.name || 'End of show'
   const name = (n) => (n === -1 ? 'Program' : P.scenes[n]?.name || 'Empty')
   $('ledLabel').textContent =
     (wallWindow ? wallMode : 'Disconnected') + ' · ' + name(P.wall)
@@ -204,21 +203,8 @@ function boardFrames() {
 }
 const actions = [
   ['Multiview', 'M', toggleMultiview],
-  [
-    'Next cue',
-    'N',
-    () => {
-      if (P.scenes.length) runCue((P.program + 1) % P.scenes.length, false)
-    },
-  ],
-  [
-    'Previous cue',
-    'P',
-    () => {
-      if (P.scenes.length)
-        runCue((P.program + P.scenes.length - 1) % P.scenes.length, false)
-    },
-  ],
+  ['Next cue', 'N', () => stepCue(1)],
+  ['Previous cue', 'P', () => stepCue(-1)],
   ['Hold LED', 'H', () => setMode('Hold')],
   ['Resume LED', 'L', () => setMode('Live')],
   ['Mute master', 'A', () => mute(3)],

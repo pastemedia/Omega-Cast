@@ -1,3 +1,15 @@
+# RC3 validation record
+
+Installer SHA-256
+
+`b9c6f902fd4548578c1228fc4b0776b0cb9c4be69c71b0af1a266d8c5fcd6081`
+
+- The Windows cross-build and portable renderer protocol tests passed. Extracted setup payload files matched the staged application, browser assets and Microsoft offline WebView2 installer.
+- The Show Runner test exercised a selected start cue, saved notes, a timed fade, independent LED assignment, manual hold, keyboard advancement, timer pause and resume, manual takeover, looping and a missing input. A generated audio file exercised program restart and fade-out. These are software state checks, not an acoustic measurement.
+- Chromium multiview and studio regressions passed with simulated devices and a simulated desktop bridge. The run included media recovery, independent output, recording and three simultaneous output queues.
+- In a disposable Wine environment simulating a previously installed WebView2 runtime, RC2 installation, RC3 upgrade, installed file comparison and removal passed.
+- This unsigned build has not been qualified on native Windows, physical LED equipment, live streaming services or in an extended production session.
+
 # RC2 validation record
 
 Installer SHA-256
