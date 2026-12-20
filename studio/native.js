@@ -25,6 +25,8 @@ function releaseFrameBuffer() {
 function initRenderer() {
   native?.addEventListener('sharedbufferreceived', (event) => {
     const memory = event.getBuffer()
+    if (event.additionalData.role === 'stage')
+      return stageReady(memory, event.additionalData)
     if (!connecting || memory.byteLength !== 64 + 4096 * 4096 * 4) {
       native.releaseBuffer(memory)
       post('close')

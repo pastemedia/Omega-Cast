@@ -7,24 +7,39 @@ sealed partial class Studio
 {
     const int HeaderBytes = 64;
     const int SharedSize = HeaderBytes + 4096 * 4096 * 4;
-    Process? renderer;
-    CoreWebView2SharedBuffer? frames;
-    int nextSession;
+    sealed class DisplayPort(string role)
+    {
+        public readonly string Role = role;
+        public Process? Child;
+        public CoreWebView2SharedBuffer? Frames;
+        public int Session;
+        public string? Device;
+    }
+    readonly DisplayPort audience = new("audience"), stage = new("stage");
+    bool DisplayActive => audience.Child != null || stage.Child != null;
+    Screen? Target(DisplayPort port) => Screen.AllScreens.FirstOrDefault(s =>
+        s.DeviceName == port.Device && s.DeviceName != Screen.FromControl(this).DeviceName);
+    void StopDisplays(string? message = null)
+    {
+        if (audience.Child != null) StopOutput(audience, message);
+        if (stage.Child != null) StopOutput(stage, message);
+    }
     bool shuttingDown;
 
     // Only the child process duplicates this handle. No named global mapping
     // or listening socket is accessible to unrelated desktop applications.
-    async Task StartOutput(string device)
+    async Task StartOutput(DisplayPort port, string device)
     {
-        if (renderer != null) return;
-        monitor = device;
-        if (Target() is not Screen screen) { Send(new { type = "selected", ok = false }); return; }
-        var session = ++nextSession;
+        if (port.Child != null) return;
+        var other = port == stage ? audience : stage;
+        port.Device = device;
+        if (other.Device == device || Target(port) is not Screen screen) { port.Device = null; Send(new { type = "selected", role = port.Role, ok = false }); return; }
+        var session = ++port.Session;
         try
         {
             var core = view.CoreWebView2;
-            frames = core.Environment.CreateSharedBuffer(SharedSize);
-            Marshal.WriteInt32(frames.Buffer, 12, 1); // start black
+            port.Frames = core.Environment.CreateSharedBuffer(SharedSize);
+            Marshal.WriteInt32(port.Frames.Buffer, 12, 1); // start black
             var start = new ProcessStartInfo(Path.Combine(AppContext.BaseDirectory, "OmegaRenderer.exe"))
             {
                 CreateNoWindow = true,
@@ -32,43 +47,45 @@ sealed partial class Studio
                 RedirectStandardOutput = true
             };
             start.ArgumentList.Add(Environment.ProcessId.ToString());
-            var handle = frames.FileMappingHandle;
+            var handle = port.Frames.FileMappingHandle;
             start.ArgumentList.Add(handle.DangerousGetHandle().ToInt64().ToString());
             start.ArgumentList.Add(screen.DeviceName);
+            if (port == stage) start.ArgumentList.Add("--stage");
             var child = Process.Start(start) ?? throw new IOException();
-            renderer = child;
+            port.Child = child;
             child.Exited += (_, _) =>
             {
                 if (!shuttingDown && IsHandleCreated) BeginInvoke(() =>
                 {
-                    if (renderer == child) StopOutput("Renderer exited. Check the display and GPU.");
+                    if (port.Child == child) StopOutput(port, "Renderer exited. Check the display and GPU.");
                 });
             };
             child.EnableRaisingEvents = true;
             var line = await child.StandardOutput.ReadLineAsync().WaitAsync(TimeSpan.FromSeconds(12));
             GC.KeepAlive(handle);
-            if (session != nextSession || child != renderer) return;
-            if (line == null || !line.StartsWith("READY ") || Target() == null) throw new IOException();
-            core.PostSharedBufferToScript(frames, CoreWebView2SharedBufferAccess.ReadWrite,
-                JsonSerializer.Serialize(new { session, backend = line.Split(' ')[1], hotkey = line.EndsWith(" 1") }));
+            if (session != port.Session || child != port.Child) return;
+            if (line == null || !line.StartsWith("READY ") || Target(port) == null) throw new IOException();
+            core.PostSharedBufferToScript(port.Frames, CoreWebView2SharedBufferAccess.ReadWrite,
+                JsonSerializer.Serialize(new { role = port.Role, session, backend = line.Split(' ')[1], hotkey = line.EndsWith(" 1") }));
         }
-        catch { if (session == nextSession) StopOutput("Unable to initialize Direct3D output."); }
+        catch { if (session == port.Session) StopOutput(port, "Unable to initialize Direct3D output."); }
     }
-    void StopOutput(string? message = null)
+    void StopOutput(DisplayPort port, string? message = null)
     {
-        nextSession++;
-        var child = renderer;
-        renderer = null;
-        if (frames != null)
+        port.Session++;
+        var child = port.Child;
+        port.Child = null;
+        port.Device = null;
+        if (port.Frames != null)
         {
-            Marshal.WriteInt32(frames.Buffer, 20, 1);
-            frames.Dispose();
-            frames = null;
+            Marshal.WriteInt32(port.Frames.Buffer, 20, 1);
+            port.Frames.Dispose();
+            port.Frames = null;
         }
         if (child != null) _ = Task.Run(() =>
         {
             try { if (!child.WaitForExit(2000)) child.Kill(); } catch (InvalidOperationException) { } finally { child.Dispose(); }
         });
-        if (!shuttingDown) Send(new { type = "closed", message });
+        if (!shuttingDown) Send(new { type = "closed", role = port.Role, message });
     }
 }

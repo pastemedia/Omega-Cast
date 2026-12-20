@@ -23,7 +23,7 @@ sealed partial class Studio : Form
     string media = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyVideos), "Omega Cast");
     readonly Dictionary<string, Sink> sinks = new();
 
-    string? monitor;
+    bool probing;
     string? encoder;
     string? recent;
     const string Origin = "https://cast.local/";
@@ -68,10 +68,10 @@ sealed partial class Studio : Form
         };
         FormClosing += (_, e) =>
         {
-            if ((sinks.Count > 0 || renderer != null) && MessageBox.Show("Stop active outputs and exit? Stop recording first to finalize files.", "Omega Cast", MessageBoxButtons.YesNo) != DialogResult.Yes) { e.Cancel = true; return; }
+            if ((sinks.Count > 0 || DisplayActive) && MessageBox.Show("Stop active outputs and exit? Stop recording first to finalize files.", "Omega Cast", MessageBoxButtons.YesNo) != DialogResult.Yes) { e.Cancel = true; return; }
             SystemEvents.DisplaySettingsChanged -= DisplaysChanged;
             foreach (var sink in sinks.Values) sink.Abort();
-            shuttingDown = true; StopOutput();
+            shuttingDown = true; StopDisplays();
         };
     }
     void Configure(CoreWebView2 core)
@@ -89,9 +89,18 @@ sealed partial class Studio : Form
         };
         core.NavigationStarting += (_, e) => e.Cancel = !e.Uri.StartsWith(Origin, StringComparison.Ordinal);
     }
-    Screen? Target() => Screen.AllScreens.FirstOrDefault(s => s.DeviceName == monitor && s.DeviceName != Screen.FromControl(this).DeviceName);
-    void DisplaysChanged(object? sender, EventArgs e) => BeginInvoke(() => { if (renderer != null) StopOutput("Display configuration changed."); Info(); });
-    protected override void OnMove(EventArgs e) { base.OnMove(e); if (renderer != null && Target() == null) StopOutput("Operator and LED displays must be separate."); }
+    void DisplaysChanged(object? sender, EventArgs e) => BeginInvoke(() =>
+    {
+        StopDisplays("Display configuration changed.");
+        Info();
+    });
+    protected override void OnMove(EventArgs e)
+    {
+        base.OnMove(e);
+        foreach (var port in new[] { audience, stage })
+            if (port?.Child != null && Target(port) == null)
+                StopOutput(port, "Keep the operator on a separate display.");
+    }
     void Send(object data) { if (!IsDisposed && !Disposing && view.CoreWebView2 != null) view.CoreWebView2.PostWebMessageAsJson(JsonSerializer.Serialize(data)); }
     long FreeSpace() { try { return new DriveInfo(Path.GetPathRoot(media)!).AvailableFreeSpace; } catch (IOException) { return 0; } }
     long diskCheck;
@@ -121,8 +130,22 @@ sealed partial class Studio : Form
                     try { Send(Credentials.Handle(id, Get("op"), msg)); }
                     catch { Send(new { type = "credential", id, ok = false }); }
                     break;
-                case "select": await StartOutput(id); break;
-                case "close": StopOutput(); break;
+                case "select": await StartOutput(audience, id); break;
+                case "close": StopOutput(audience); break;
+                case "selectStage": await StartOutput(stage, id); break;
+                case "closeStage": StopOutput(stage); break;
+                case "probe":
+                    if (encoder != null && !probing)
+                    {
+                        probing = true;
+                        try
+                        {
+                            var available = await EncoderProfiles.TestAsync(encoder, msg.GetProperty("fps").GetInt32());
+                            if (!shuttingDown) Send(new { type = "profiles", available });
+                        }
+                        finally { probing = false; }
+                    }
+                    break;
                 case "mp4":
                     if (encoder == null || !File.Exists(recent)) { Send(new { type = "conversion", ok = false }); break; }
                     var destination = Path.ChangeExtension(recent, "mp4");
@@ -170,11 +193,11 @@ sealed partial class Studio : Form
                         var url = Get("url");
                         if (encoder == null || !Uri.TryCreate(url, UriKind.Absolute, out var u) || u.Scheme is not ("rtmp" or "rtmps") || string.IsNullOrEmpty(u.Host)) throw new ArgumentException();
                         var rate = Math.Clamp(msg.GetProperty("rate").GetInt32(), 500, 30000);
-                        var codec = Get("codec") switch { "nvenc" => "h264_nvenc", "qsv" => "h264_qsv", "amf" => "h264_amf", _ => "libx264" };
+                        var codec = Get("codec");
                         var start = new ProcessStartInfo(encoder) { UseShellExecute = false, CreateNoWindow = true, RedirectStandardInput = true, RedirectStandardOutput = true, RedirectStandardError = true };
-                        foreach (var arg in new[] { "-hide_banner", "-loglevel", "error", "-progress", "pipe:1", "-fflags", "+genpts", "-analyzeduration", "1000000", "-probesize", "2097152", "-f", "webm", "-i", "pipe:0", "-c:v", codec }) start.ArgumentList.Add(arg);
-                        if (codec == "libx264") foreach (var arg in new[] { "-preset", "veryfast", "-tune", "zerolatency" }) start.ArgumentList.Add(arg);
-                        foreach (var arg in new[] { "-pix_fmt", "yuv420p", "-g", (2 * Math.Clamp(msg.GetProperty("fps").GetInt32(), 24, 60)).ToString(), "-b:v", rate + "k", "-maxrate", rate + "k", "-bufsize", (2 * rate) + "k", "-c:a", "aac", "-ar", "48000", "-b:a", "160k", "-f", "flv", url }) start.ArgumentList.Add(arg);
+                        foreach (var arg in new[] { "-hide_banner", "-loglevel", "error", "-progress", "pipe:1", "-fflags", "+genpts", "-analyzeduration", "1000000", "-probesize", "2097152", "-f", "webm", "-i", "pipe:0" }) start.ArgumentList.Add(arg);
+                        foreach (var arg in EncoderProfiles.Video(codec, msg.GetProperty("fps").GetInt32(), rate)) start.ArgumentList.Add(arg);
+                        foreach (var arg in new[] { "-c:a", "aac", "-ar", "48000", "-b:a", "160k", "-f", "flv", url }) start.ArgumentList.Add(arg);
                         var proc = sink.Proc = Process.Start(start)!;
                         proc.OutputDataReceived += (_, line) => { if (line.Data?.StartsWith("frame=") == true && !IsDisposed) BeginInvoke(() => { if (sinks.GetValueOrDefault(id) == sink) Send(new { type = "sending", id }); }); };
                         proc.BeginOutputReadLine(); proc.BeginErrorReadLine();

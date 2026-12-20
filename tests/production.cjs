@@ -1,0 +1,133 @@
+const { chromium } = require('playwright'),
+  assert = require('node:assert/strict'),
+  path = require('path'),
+  fs = require('fs')
+;(async () => {
+  let b = await chromium.launch({
+    executablePath: process.env.CHROME || '/usr/bin/chromium',
+    args: [
+      '--use-fake-device-for-media-stream',
+      '--use-fake-ui-for-media-stream',
+    ],
+  })
+  try {
+    let p = await b.newPage({
+      viewport: { width: 1440, height: 960 },
+      acceptDownloads: true,
+    })
+    p.setDefaultTimeout(30000)
+    let errors = []
+    p.on('pageerror', (e) => {
+      console.log(e.message)
+      errors.push(e)
+    })
+    p.on('dialog', (d) => d.accept())
+    await p.context().route('https://cast.local/**', (r) =>
+      r.fulfill({
+        path: path.join(
+          process.cwd(),
+          'studio',
+          new URL(r.request().url()).pathname,
+        ),
+      }),
+    )
+    await p.addInitScript(() => {
+      const bridge = (window.chrome.webview = new EventTarget())
+      window.calls = []
+      window.reply = (type, extra = {}) =>
+        bridge.dispatchEvent(
+          new MessageEvent('message', { data: { type, ...extra } }),
+        )
+      bridge.releaseBuffer = () => {}
+      bridge.postMessage = (msg) => calls.push(msg)
+      window.bufferFor = (role) =>
+        bridge.dispatchEvent(
+          Object.assign(new Event('sharedbufferreceived'), {
+            additionalData: { role, backend: 'GPU', hotkey: 1 },
+            getBuffer: () => new ArrayBuffer(64 + 4096 * 4096 * 4),
+          }),
+        )
+    })
+    await p.goto('https://cast.local/index.html')
+    const run = (s) => p.evaluate(s)
+    await p.waitForFunction('media.length===6&&media.every(m=>m.naturalWidth)')
+    await run(`reply('info',{encoder:true,screens:['Wall','Stage'].map(id=>({id,w:1920,h:1080}))});outputs();connectWall();bufferFor('audience');outputs();
+      $('stageDevice').value='0';connectStage()`)
+    assert.equal(await run('confidence.pending'), false)
+    await run(
+      "$('stageDevice').value='1';connectStage();bufferFor('stage');confidence.message='Five minutes left';drawOutputs()",
+    )
+    await p.waitForFunction('confidence.header[0]===1')
+    assert.deepEqual(
+      await run(
+        '[outputBuffer.header[1],confidence.header[1],confidence.header[3],confidence.device]',
+      ),
+      [1920, 1280, 0, 'Stage'],
+    )
+    await p.locator('#stageDevice').scrollIntoViewIfNeeded()
+    await p.screenshot({ path: '/tmp/independent.png' })
+    await run('confidence.header[9]=1;drawStage()')
+    assert.deepEqual(
+      await run('[confidence.header[3],outputBuffer.header[3]]'),
+      [1, 0],
+    )
+    await run(
+      "confidence.header[0]=0;blankStage(false);setMode('Blackout');drawOutputs()",
+    )
+    await p.waitForFunction('confidence.header[3]===0')
+    assert.equal(await run('outputBuffer.header[3]'), 1)
+    await run(
+      "reply('closed',{role:'audience'});$('display').value='1';connectWall()",
+    )
+    assert.equal(
+      await run('!!confidence.buffer&&!connecting&&!outputBuffer'),
+      true,
+    )
+    await run(
+      "reply('closed',{role:'stage'});settings();probeProfiles();reply('profiles',{available:['nvenc','cpu']});P.codec=4",
+    )
+    assert.equal(await run('streamProfile()'), 'nvenc')
+    await run(
+      "home();targets[0].url='rtmps://example.invalid/';targets[0].key='fake';start('0');reply('failed',{id:'0'});reply('failed',{id:'0'})",
+    )
+    assert.deepEqual(
+      await run("calls.filter(x=>x.action==='start').map(x=>x.codec)"),
+      ['nvenc', 'cpu'],
+    )
+    assert.equal(await run('active.size'), 0)
+    assert.equal(await run("tested.ids=['cpu'];streamProfile()"), 'cpu')
+    await run('layerPanel(1)')
+    await p.selectOption('#layerSource', '2')
+    await p.setInputFiles('input[type=file][accept=".json"]', {
+      name: 'inset.json',
+      mimeType: 'application/json',
+      buffer: Buffer.from(
+        '{"name":"Inset","x":10,"y":10,"width":34,"height":32,"opacity":80}',
+      ),
+    })
+    await p.waitForFunction('P.layouts?.length===1')
+    await run('sendLayer(1,true)')
+    assert.deepEqual(
+      await run(
+        '[onAir.get(1).source,onAir.get(1).layout,validLayout({...P.layouts[0],width:100})]',
+      ),
+      [1, 3, false],
+    )
+    await run(
+      `home();clearLayer(1);const cam=document.createElement('video');cam.muted=true;cam.srcObject=await navigator.mediaDevices.getUserMedia({video:true});await cam.play();media[1]=cam;layerPanel(1);sendLayer(1,true);draw($('program'),P.scenes[0],true)`.replace(
+        /^/,
+        '(async()=>{',
+      ) + '})()',
+    )
+    assert.equal(
+      await run("$('program').cached===null && onAir.size===1"),
+      true,
+    )
+    assert.equal(errors.length, 0)
+    console.log(
+      'Independent output, emergency isolation, encoder fallback and picture layouts passed',
+    )
+  } finally {
+    await b.close()
+  }
+})()

@@ -1,3 +1,16 @@
+# RC5 validation record
+
+Installer SHA-256
+
+`fe912e947967b9ffdd97a81c6b74d7a7dd986b8b10a8b607978ee7dda2c9e88f`
+
+- Windows x64 cross-build, C++ protocol tests, offline dependency hashes and installer archive comparison passed. The extracted payload matched staging.
+- Chromium passed tests/production.cjs with simulated WebView2 buffers and messages. It exercised separate outputs, duplicate monitor rejection, independent blackout, one automatic software fallback, custom layout import and a simulated camera overlay. The RC4 overlay, Show Runner, Multiview and studio regression tests passed.
+- The encoder probe ran with Linux FFmpeg and selected x264. The bundled Windows FFmpeg listed NVENC, Quick Sync, AMF and x264 under Wine and encoded eight 1080p test frames with the software profile. No working hardware encoder was available in the build environment.
+- The Linux FFmpeg loopback RTMP test produced 1920 × 1080 H.264 and AAC and decoded the received file. The receiver reported an I/O error at publisher disconnect. MKV remux retained VP8 and Opus.
+- Wine with simulated WebView2 registration passed RC4 install, RC5 upgrade, installed file comparison and removal.
+- This unsigned prerelease needs a real Windows setup, actual GPUs, three physical displays, independent hotkey checks, private streaming tests and extended load testing. Neither simulated buffers nor a listed codec establish hardware operation.
+
 # RC4 validation record
 
 Installer SHA-256

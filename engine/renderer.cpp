@@ -150,7 +150,8 @@ int wmain(int argc,wchar_t** argv){
         }
         return 0;
     }
-    if(argc!=4)return 2;
+    const bool stage=argc==5 && !wcscmp(argv[4],L"--stage");
+    if(argc!=4 && !stage)return 2;
     SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
     HANDLE parent=OpenProcess(PROCESS_DUP_HANDLE|SYNCHRONIZE,FALSE,wcstoul(argv[1],nullptr,10));
     HANDLE file=nullptr;
@@ -167,7 +168,7 @@ int wmain(int argc,wchar_t** argv){
     cls.hbrBackground=static_cast<HBRUSH>(GetStockObject(BLACK_BRUSH));
     if(!RegisterClassW(&cls))return 6;
     HWND window=CreateWindowExW(WS_EX_TOOLWINDOW|WS_EX_NOACTIVATE|WS_EX_TOPMOST,
-        cls.lpszClassName,L"Omega Cast LED",WS_POPUP,r.left,r.top,width,height,
+        cls.lpszClassName,stage?L"Omega Cast Stage":L"Omega Cast LED",WS_POPUP,r.left,r.top,width,height,
         nullptr,nullptr,cls.hInstance,nullptr);
     if(!window)return 7;
     try {
@@ -175,7 +176,7 @@ int wmain(int argc,wchar_t** argv){
         engine.init(window,width,height);
         engine.draw(Black,100,100);
         ShowWindow(window,SW_SHOWNOACTIVATE);
-        bool hotkey=RegisterHotKey(window,1,MOD_CONTROL|MOD_SHIFT|MOD_NOREPEAT,VK_F11);
+        bool hotkey=RegisterHotKey(window,1,MOD_CONTROL|MOD_SHIFT|MOD_NOREPEAT,stage?VK_F10:VK_F11);
         std::printf("READY %s %d\n",engine.software?"WARP":"GPU",hotkey);std::fflush(stdout);
         auto beat=header->heartbeat;
         auto last=GetTickCount64();

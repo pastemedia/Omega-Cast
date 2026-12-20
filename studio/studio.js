@@ -175,7 +175,13 @@ function valid(p) {
 }
 async function load(p) {
   if (!valid(p)) return toast('Invalid project or unsupported version')
-  if (active.size || wallWindow)
+  if (
+    active.size ||
+    wallWindow ||
+    connecting ||
+    confidence.pending ||
+    confidence.buffer
+  )
     return toast('Stop recording, streams and LED output first')
   media.forEach((m) => {
     m?.pause?.()
@@ -663,6 +669,8 @@ function draw(canvas, s, program = false, fit) {
   ].join(':')
   const force =
     canvas.id === 'inspect' ||
+    ((canvas === led || canvas === portrait || canvas === $('program')) &&
+      [...onAir.values()].some((item) => item.source >= 0)) ||
     (canvas === led && program && !!transition) ||
     (program && (transition || active.size))
   if (!force && !live && signature === canvas.cached) return
@@ -724,6 +732,7 @@ function frame(now) {
   draw($('preview'), P.scenes[P.preview])
   draw($('program'), P.scenes[P.program], true)
   if ($('inspect')) draw($('inspect'), draft())
+  drawStage()
   drawOutputs()
   if (frames % 4 === 1) {
     if (!multiview)
@@ -1061,6 +1070,7 @@ function syncAudio() {
     if (!m.srcObject) {
       if (
         live ||
+        [...onAir.values()].some((item) => item.source === i) ||
         [P.program, P.preview, P.wall, P.vertical].some((n) =>
           [P.scenes[n]?.src, P.scenes[n]?.bg, P.scenes[n]?.pip].includes(i),
         )

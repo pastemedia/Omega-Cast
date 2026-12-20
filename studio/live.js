@@ -5,7 +5,9 @@ const layers = ['Lower third', 'Corner badge', 'Announcement']
 const onAir = new Map()
 function clearLayer(i) {
   clearTimeout(onAir.get(i)?.timeout)
+  const hadPicture = onAir.get(i)?.source >= 0
   onAir.delete(i)
+  if (hadPicture) syncAudio()
   revision++
   layerStatus()
 }
@@ -43,6 +45,19 @@ function layerPanel(i = 0) {
         .join('') +
       '</div>' +
       '<canvas id="layerDemo" width="800" height="450" style="display:block;width:100%;max-height:30vh;object-fit:contain"></canvas>' +
+      select(
+        'Picture · silent',
+        'layerSource',
+        ['None', ...P.sources.map((s) => s.name)],
+        (item.source ?? -1) + 1,
+      ) +
+      select(
+        'Picture layout',
+        'layerLayout',
+        layouts().map((l) => l.name),
+        item.layout || 0,
+      ) +
+      '<label>Import layout<input type="file" accept=".json" onchange="importLayout(this.files[0])"></label>' +
       field('Text', 'layerText', item.text, 'text', 'maxlength="100"') +
       (i === 0
         ? field('Second line', 'layerSub', item.sub, 'text', 'maxlength="100"')
@@ -74,13 +89,15 @@ function layerPanel(i = 0) {
     paintLayer(c, i, readLayer(), 800, 450)
   }
   $('content')
-    .querySelectorAll('input')
+    .querySelectorAll('input,select')
     .forEach((input) => input.addEventListener('input', previewLayer))
   previewLayer()
   layerStatus()
 }
 function readLayer() {
   return {
+    source: +$('layerSource').value - 1,
+    layout: +$('layerLayout').value,
     text: $('layerText').value.trim(),
     sub: $('layerSub')?.value.trim() || '',
     color: $('layerColor').value,
@@ -93,13 +110,15 @@ function readLayer() {
 function sendLayer(i, take) {
   const value = readLayer()
   if (
-    !value.text ||
+    (!value.text && value.source < 0) ||
     !$('layerTime').checkValidity() ||
     !(value.main || value.vertical || value.wall)
   )
     return toast(
-      'Enter text, a whole duration from 0 to 86400 and a destination',
+      'Choose a picture or text, a whole duration from 0 to 86400 and a destination',
     )
+  if (take && value.source >= 0 && !pictureReady(value.source))
+    return toast('Choose an available image, camera or video')
   if (!Array.isArray(P.layers)) P.layers = []
   P.layers[i] = value
   save()
@@ -111,9 +130,11 @@ function sendLayer(i, take) {
     item.timeout = setTimeout(() => clearLayer(i), item.seconds * 1000)
   }
   onAir.set(i, item)
+  if (value.source >= 0) syncAudio()
   layerStatus()
 }
 function paintLayer(c, i, item, w, h) {
+  if (item.source >= 0) paintPicture(c, item, w, h)
   if (!item.text) return
   c.save()
   const u = Math.min(w / 16, h / 9)
@@ -148,7 +169,7 @@ function paintLayer(c, i, item, w, h) {
   }
   c.restore()
 }
-function stageView(c, w, h) {
+function stageView(c, w, h, message = stageMessage) {
   const u = Math.min(w / 16, h / 9)
   c.save()
   c.fillStyle = '#080d17'
@@ -175,7 +196,7 @@ function stageView(c, w, h) {
   )
   line('LOCAL TIME', 0.63, 0.51, 0.38, '#91aaff', 0.32)
   line(new Date().toTimeString().slice(0, 8), 0.63, 0.66, 0.8, 'white', 0.32)
-  if (stageMessage) line(stageMessage, 0.05, 0.88, 0.57, '#ffd26a', 0.9)
+  if (message) line(message, 0.05, 0.88, 0.57, '#ffd26a', 0.9)
   c.restore()
 }
 let stageMessage = ''

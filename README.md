@@ -1,8 +1,8 @@
-# Omega Cast 0.2.0 RC4 · Windows 11 x64
+# Omega Cast 0.2.0 RC5 · Windows 11 x64
 
 Omega Cast is a Windows studio for LED walls, camera switching, recording and simultaneous landscape and portrait live streams.
 
-**[Download the RC4 Windows installer](https://github.com/pastemedia/Omega-Cast/releases/download/v0.2.0-rc.4/Omega-Cast-Setup-RC4-x64.exe)** · [Release notes and checksum](https://github.com/pastemedia/Omega-Cast/releases/tag/v0.2.0-rc.4) · [Comparison](packaging/COMPARISON.md) · [Validation](packaging/VALIDATION.md) · [Build guide](packaging/BUILD.md)
+**[Download the RC5 Windows installer](https://github.com/pastemedia/Omega-Cast/releases/download/v0.2.0-rc.5/Omega-Cast-Setup-RC5-x64.exe)** · [Release notes and checksum](https://github.com/pastemedia/Omega-Cast/releases/tag/v0.2.0-rc.5) · [Comparison](packaging/COMPARISON.md) · [Validation](packaging/VALIDATION.md) · [Build guide](packaging/BUILD.md)
 
 ![Omega Cast Multiview](docs/multiview.png)
 
@@ -10,15 +10,39 @@ This release candidate is for controlled rehearsals. Keep an independent hardwar
 
 ## Install
 
-1. Open Omega-Cast-Setup-RC4-x64.exe on a Windows 11 x64 computer with at least 3 GB free space. Close the old studio first. Setup is per user. It contains the .NET 10 runtime, Microsoft WebView2 x64 offline installer, FFmpeg 9.1, OmegaRenderer and the entire studio. Existing suitable WebView2 installations are reused. Windows provides Direct3D 11 and the graphics drivers. No separate package download is required.
+1. Open Omega-Cast-Setup-RC5-x64.exe on a Windows 11 x64 computer with at least 3 GB free space. Close the old studio first. Setup is per user. It contains the .NET 10 runtime, Microsoft WebView2 x64 offline installer, FFmpeg 9.1, OmegaRenderer and the entire studio. Existing suitable WebView2 installations are reused. Windows provides Direct3D 11 and the graphics drivers. No separate package download is required.
 2. Launch Omega Cast from Start and open Preflight. For the first rehearsal use the sample project, no network, and an extended display without an audience. The setup and app are unsigned. Observe your Windows security policies.
 3. Uninstall via Settings → Apps. The previous portable preview, if present, is a separate copy. Uninstall keeps project state in %LOCALAPPDATA%\OmegaCast, your recordings, Windows credentials and the shared Microsoft WebView2 runtime. Forget saved keys in Go Live or Windows Credential Manager before decommissioning a machine.
+
+## Independent audience and stage displays
+
+Use three extended Windows displays for simultaneous operation. Keep the studio on the operator monitor. In Outputs select the audience monitor under Extended display, choose Blackout for alignment, then Connect LED. Reopen Outputs and choose a different Stage monitor under Independent stage display. Check the preview and the physical destination before Connect stage. The stage starts with visible cue names and clocks. It uses a separate Direct3D process and a 1280 × 720 canvas updated up to ten times per second. A 16∶9 monitor is recommended.
+
+Choose Live for the audience wall. Send message under Independent stage display addresses presenters only. Blank stage and Show stage work separately from the audience controls. When registered, Ctrl+Shift+F10 latches a stage blackout, and Ctrl+Shift+F11 latches an audience blackout. Clear each from its own controls. A Windows display configuration change closes both outputs. Verify the physical displays again before reconnecting. Independent stage requires the Windows desktop app.
+
+![Independent stage display](docs/independent.png)
+
+## Stream encoder test
+
+In Settings choose the target frame rate, run **Test encoders** and wait for the results before starting a stream. FFmpeg attempts eight 1080p H.264 frames at 6 Mbps per profile without sending video to a server. Choose **Auto · tested hardware first** and Apply settings. Auto prefers the first passing profile in the order NVIDIA NVENC, Intel Quick Sync, AMD AMF and software x264. Test results last for this session and frame rate only. Untested Auto uses software. A hardware startup failure in Auto retries that destination once with x264, even if the initial error was a network failure. Manual encoder choices stay pinned. Check the active profile in Go Live.
+
+This accelerates the final stream encoding stage. WebView2 still captures VP8 and Opus. The local WebM recording, MKV remux and MP4 export are unchanged. The test does not measure sustained throughput or simultaneous GPU session limits. Rehearse with all intended destinations.
+
+## Picture overlays and custom layouts
+
+In Sources → Overlays choose a picture from a camera, image, screen or video source. Text is optional. Picture routing adds no audio. Playback is shared with any scene using the same clip. Pick a layout or import a JSON layout file. Each coordinate and size is a percentage of the destination canvas. The picture fits within the rectangle and keeps its aspect ratio. Save up to 24 custom layouts per project. This example places a translucent inset near the top left.
+
+```json
+{"name":"Inset","x":4,"y":6,"width":32,"height":35,"opacity":85}
+```
+
+Only data layouts up to 4096 bytes are supported. Omega Cast does not load executable third-party plugins.
 
 ## Live overlays, stage display and voice
 
 Open **Sources → Overlays**. Choose a lower third, corner badge or announcement. The thumbnail shows the selected graphic on the current scene. Select any combination of Program (including recording), Portrait and LED. Save preset stores the design without putting it on air. Take overlay replaces the active graphic in that slot and saves the preset. All three slots can stay visible through scene changes. Set seconds to zero for manual clearing. Clear one slot or all three from Overlays. Loading a project always starts with the slots off.
 
-**Outputs → Stage** replaces the LED picture with current and next cue names, show countdown or status, local time and an optional message. Confirm the wall faces the presenters before selecting Stage. Everyone looking at that wall can see the cue names and message. Operator notes remain private. Use Clear message before leaving Stage. Select Live to return to the LED scene, or Blackout to blank the display. Stage uses the same single display as the wall. The stream and recording retain their own picture.
+For a single external display, **Outputs → Stage** replaces the LED picture with current and next cue names, show countdown or status, local time and an optional message. Confirm the wall faces the presenters before selecting Stage. Everyone looking at that wall can see the cue names and message. Operator notes remain private. Use Clear message before leaving Stage. Select Live to return to the LED scene, or Blackout to blank the display. Stage uses the same single display as the wall. The stream and recording retain their own picture.
 
 **Audio processing** adds a mic low-cut filter (0–300 Hz) and compressor before the microphone fader. Start with 80 Hz, a threshold of −20 dB and a 3:1 ratio, then listen on headphones and adjust. Set frequency to zero and ratio to one to disable their effects. These controls reset when the studio restarts.
 

@@ -19,6 +19,7 @@ const codecs = [
   'NVIDIA NVENC',
   'Intel Quick Sync',
   'AMD AMF',
+  'Auto · tested hardware first',
 ]
 function surface(w, h) {
   let c = document.createElement('canvas')
@@ -89,6 +90,12 @@ function settings() {
         [24, 30, 60].indexOf(P.fps),
       ) +
       select('Stream encoder', 'codec', codecs, P.codec) +
+      (native && info.encoder
+        ? btn('Test encoders', 'probeProfiles()') +
+          '<p id="probeStatus">' +
+          esc(probeLabel()) +
+          '</p>'
+        : '') +
       '<p>Number keys select sources. Enter cuts, Space transitions, Ctrl+S exports and Esc blacks out the LED wall when no dialog is open.</p>' +
       btn(
         'Apply settings',
@@ -270,7 +277,8 @@ function outputs() {
         wallWindow ? 'disconnect()' : 'connectWall()',
         wallWindow ? 'danger' : 'blue',
       ) +
-      btn('Streaming destinations', 'broadcast()'),
+      btn('Streaming destinations', 'broadcast()') +
+      (native ? stageControls() : ''),
   )
 }
 function resolution() {
@@ -285,7 +293,11 @@ function resolution() {
 }
 function connectWall() {
   if (native) {
-    selected = info.screens[$('display').value]?.id
+    if (connecting || wallWindow) return
+    const device = info.screens[$('display').value]?.id
+    if (device && device === confidence.device)
+      return toast('That monitor is assigned to stage')
+    selected = device
     if (!selected)
       return toast('Connect a second display and enable Extend in Windows.')
     if (connecting) return toast('Renderer is starting')
@@ -331,6 +343,18 @@ function preflight() {
     ],
     ['LED frames uploaded', outputBuffer ? outputBuffer.header[6] : 0],
     ['LED frames skipped while busy', stats.skipped],
+    [
+      'Independent stage',
+      confidence.buffer
+        ? confidence.backend +
+          ' · ' +
+          (confidence.blank ? 'Black' : 'Live') +
+          ' · ' +
+          confidence.header[6] +
+          ' frames'
+        : 'Disconnected',
+    ],
+    ['Stream profile', profileName(streamProfile())],
     ['FFmpeg', info.encoder ? 'Found' : 'Unavailable'],
     [
       'Video capture',
@@ -374,6 +398,9 @@ function broadcast() {
           esc(t.name) +
           '<small>' +
           t.status +
+          (active.get(String(i))?.codec
+            ? ' · ' + profileName(active.get(String(i)).codec)
+            : '') +
           '</small><div class="grow"></div>' +
           btn('Configure', 'destinationDialog(' + i + ')') +
           (active.has(String(i))
@@ -469,13 +496,16 @@ function go(ids) {
     !canTake(P.vertical)
   )
     return
+  if (probingFps) return toast('Wait for the encoder test to finish')
   if (!info.encoder) return toast('FFmpeg is required in the Windows app')
   ids = ids.filter((i) => !active.has(String(i)))
   if (!ids.length || ids.some((i) => !targets[i].key || !targets[i].url))
     return toast('Configure a server and stream key first')
   if (
     !confirm(
-      'Send program video and master audio to ' +
+      'Send program video and master audio using ' +
+        profileName(streamProfile()) +
+        ' to ' +
         ids.map((i) => targets[i].name).join(', ') +
         '?',
     )
@@ -499,7 +529,7 @@ function record() {
   }
   start('record')
 }
-function start(id) {
+function start(id, codec = streamProfile()) {
   resume()
   const t = targets[id],
     canvas = t?.vertical ? portrait : $('program')
@@ -519,6 +549,7 @@ function start(id) {
     let job = {
       id,
       rec,
+      codec,
       video,
       queue: [],
       pending: false,
@@ -539,6 +570,7 @@ function start(id) {
       pump(job)
     }
     rec.onerror = () => {
+      if (active.get(id) !== job) return
       fail(id)
       post('stop', id)
     }
@@ -566,7 +598,7 @@ function start(id) {
               url: t.url.replace(/\/$/, '') + '/' + t.key,
               rate: t.rate,
               fps: P.fps,
-              codec: ['cpu', 'nvenc', 'qsv', 'amf'][P.codec],
+              codec,
             }
           : {},
       )
@@ -649,7 +681,7 @@ function fail(id) {
     setTimeout(() => {
       if (active.get(id) !== retry) return
       active.delete(id)
-      start(id)
+      start(id, job.codec)
       if (active.get(id)) active.get(id).retries = 0
     }, 3000)
     return
@@ -713,13 +745,28 @@ native?.addEventListener('message', ({ data: d }) => {
           : 'Check for a completed recording or existing MP4',
       )
       break
+    case 'profiles':
+      tested = {
+        fps: probingFps,
+        ids: d.available.filter((x) => profileIds.slice(0, 4).includes(x)),
+      }
+      probingFps = 0
+      if ($('probeStatus')) $('probeStatus').textContent = probeLabel()
+      toast(probeLabel())
+      break
     case 'selected':
+      if (d.role === 'stage') {
+        closeStage()
+        toast('Choose a different extended display for stage')
+        break
+      }
       connecting = false
       if (d.ok) openWall()
       else toast('Select an extended display')
       break
     case 'closed':
-      wallClosed()
+      if (d.role === 'stage') closeStage()
+      else wallClosed()
       if (d.message) toast(d.message)
       break
     case 'ready':
@@ -745,6 +792,20 @@ native?.addEventListener('message', ({ data: d }) => {
       }
       break
     case 'failed':
+      if (
+        job?.codec &&
+        job.codec !== 'cpu' &&
+        !job.stopping &&
+        P.codec === 4 &&
+        targets[d.id]?.status === 'Connecting'
+      ) {
+        active.delete(d.id)
+        if (job.rec.state === 'recording') job.rec.stop()
+        job.video.stop()
+        toast('Hardware stream failed to start · retrying with software')
+        start(d.id, 'cpu')
+        break
+      }
       fail(d.id)
       break
     case 'stopped':

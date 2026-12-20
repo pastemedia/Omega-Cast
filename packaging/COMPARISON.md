@@ -1,4 +1,4 @@
-# Omega Cast RC4 · Operator workflow comparison
+# Omega Cast RC5 · Operator workflow comparison
 
 This review compares documented features with RC1 source behaviour. It does not benchmark encoding speed or rank competitors by reliability.
 
@@ -26,6 +26,12 @@ These are comparisons against published documentation. No head-to-head hardware 
 | [vMix Overlay](https://www.vmix.com/help28/Overlay.html) | Titles were part of individual scenes. | Three independent text slots survive cuts, with timed removal and separate Program, portrait and wall switches. | Slots have fixed designs and cannot take arbitrary video inputs. |
 | [ProPresenter](https://www.renewedvision.com/propresenter) | The cue clock was only in the operator interface. | Stage displays the current and next scene names, time, countdown and operator-sent message. | Stage takes the LED output. A simultaneous audience wall and dedicated confidence monitor would need another output. |
 
-## Important differences
+## RC5 hardware encoding and simultaneous outputs
 
-Omega Cast still controls a single external LED display. It does not implement ProPresenter's multi-room stage system, vMix hardware control surface support or the full OBS plugin ecosystem. The extra monitors show local compositions before display calibration and transmission. They cannot confirm what an LED processor or streaming platform received. Monitor cues from real receivers during rehearsals.
+| Reference | RC4 limitation | RC5 change | Still to verify or implement |
+|---|---|---|---|
+| [OBS hardware encoding](https://obsproject.com/kb/hardware-encoding) | Manual hardware choices could fail only after the operator started streaming. | Local H.264 encode tests for NVIDIA NVENC, Intel Quick Sync, AMD AMF and x264. Auto uses the first passing profile and retries a failed hardware startup once with software. | Physical GPU and driver testing, session limits and sustained throughput. Browser capture still encodes VP8 first. |
+| [vMix Fullscreen](https://www.vmix.com/help28/FullScreen.html) documents dual fullscreen outputs in supported editions. | Stage mode replaced the audience wall. | Two independently addressed Direct3D processes with separate frame buffers, blackout keys and watchdogs. Picture overlays can also take live cameras and clips. | The second display uses a dedicated stage layout. It is not a general-purpose second video mixer. |
+| [ProPresenter](https://www.renewedvision.com/propresenter) supports multiple stage displays and other feeds. | Sending stage information required repurposing the only external display. | Keep an audience scene on one display while showing cue names, clocks and presenter-only messages on another. | One presenter display. No multi-room stage distribution. |
+
+Custom JSON picture layouts define position, dimensions and opacity. They provide no executable plugin interface. Monitor views show local compositions before downstream calibration and transmission. Verify actual reception independently.
