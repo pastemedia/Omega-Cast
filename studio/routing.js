@@ -16,16 +16,19 @@ function buildBuses() {
     const stems = inputs.map((input) => {
       const gain = ctx.createGain()
       input.connect(gain)
-      if (i === 3) {
-        gain.trim = ctx.createGain()
-        gain.pan = ctx.createStereoPanner()
-        gain.listen = ctx.createGain()
-        gain
-          .connect(gain.trim)
-          .connect(gain.pan)
-          .connect(gain.listen)
-          .connect(fader)
-      } else gain.connect(fader)
+      gain.trim = ctx.createGain()
+      gain.pan = ctx.createStereoPanner()
+      gain.listen = ctx.createGain()
+      gain
+        .connect(gain.trim)
+        .connect(gain.pan)
+        .connect(gain.listen)
+        .connect(fader)
+      if (i === 1) {
+        gain.master = ctx.createGain()
+        gain.track = ctx.createMediaStreamDestination()
+        gain.listen.connect(gain.master).connect(gain.track)
+      }
       return gain
     })
     const compressor = i === 0 ? limiter : ctx.createDynamicsCompressor()
@@ -39,9 +42,11 @@ function buildBuses() {
         : i === 3
           ? monitorGain
           : ctx.createMediaStreamDestination()
-    compressor.connect(dest)
-    return { name, fader, stems, dest, compressor }
+    const ceiling = ctx.createWaveShaper()
+    compressor.connect(ceiling).connect(dest)
+    return { name, fader, stems, dest, compressor, ceiling }
   })
+  mixes.forEach((_, i) => setBusLimit(i, -4))
   monitorGain.connect(ctx.destination)
 }
 function updateDucking(peak) {

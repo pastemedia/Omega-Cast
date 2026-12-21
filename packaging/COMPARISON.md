@@ -1,4 +1,4 @@
-# Omega Cast RC15 · Operator workflow comparison
+# Omega Cast RC16 · Operator workflow comparison
 
 This review compares documented features with RC1 source behaviour. It does not benchmark encoding speed or rank competitors by reliability.
 
@@ -128,3 +128,11 @@ These comparisons describe workflow coverage. They do not measure relative uptim
 | [OBS Studio](https://obsproject.com/kb/media-sources) media sources and missing file recovery | Filter missing or unreadable sources and relink a source across scenes. | Relink files individually. Verify every replacement before enabling outputs. |
 | [vMix](https://www.vmix.com/help28/) input previews and video controls | Scrub a separate video decoder or generate a low-resolution muted review copy. | Proxies are local, limited to ten minutes and used for review only. Verify original playback under show load. |
 | [ProPresenter](https://support.renewedvision.com/) bundled presentations and media organization | Search by scene or source and package cached originals with the project for another workstation. | Reconnect devices, install local plugins and test storage capacity on the destination. Packages are specific to Omega Cast. |
+
+## RC16 audio production
+
+| Reference | Omega Cast workflow | Limits to check |
+|---|---|---|
+| [OBS Studio audio filters](https://obsproject.com/kb/audio-filters) and [multiple audio track recording](https://obsproject.com/kb/multiple-audio-track-recording-guide) | Three group strips with parametric EQ, noise gate, compression and delay. Record microphone, media, screen audio and the stereo mix together. | Fixed group assignments. Each stereo pair is a separate Opus file. Check encoder alignment before editing. |
+| [vMix audio mixer](https://www.vmix.com/help28/AudioMixer.html) | Independent sends, pan and sample limits for Live, Record, Venue and Monitor. Monitor solo leaves the other sends alone. | Session controls and four fixed buses. Check headroom on stems taken before the Record limiter. |
+| [ProPresenter](https://support.renewedvision.com/) venue and broadcast workflows | Separate venue playback device, headphone monitoring and adjustable group delays. | Rehearse device permissions, physical routing and observed lip sync. There is no automatic device latency calibration. |

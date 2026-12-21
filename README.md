@@ -1,10 +1,10 @@
-# Omega Cast 0.2.0 RC15 · Windows 11 x64
+# Omega Cast 0.2.0 RC16 · Windows 11 x64
 
 Omega Cast is a Windows studio for LED walls, camera switching, recording and simultaneous landscape and portrait live streams.
 
 **Test-signed prerelease. Windows cannot verify the publisher.**
 
-**[Download the RC15 Windows installer](https://github.com/pastemedia/Omega-Cast/releases/download/v0.2.0-rc.15/Omega-Cast-Setup-RC15-x64.exe)** · [Release notes and checksum](https://github.com/pastemedia/Omega-Cast/releases/tag/v0.2.0-rc.15) · [Comparison](packaging/COMPARISON.md) · [Validation](packaging/VALIDATION.md) · [Build guide](packaging/BUILD.md)
+**[Download the RC16 Windows installer](https://github.com/pastemedia/Omega-Cast/releases/download/v0.2.0-rc.16/Omega-Cast-Setup-RC16-x64.exe)** · [Release notes and checksum](https://github.com/pastemedia/Omega-Cast/releases/tag/v0.2.0-rc.16) · [Comparison](packaging/COMPARISON.md) · [Validation](packaging/VALIDATION.md) · [Build guide](packaging/BUILD.md)
 
 ![Omega Cast Studio](docs/studio.png)
 
@@ -12,9 +12,21 @@ This release candidate is for controlled rehearsals. Keep an independent hardwar
 
 ## Install
 
-1. Open Omega-Cast-Setup-RC15-x64.exe on a Windows 11 x64 computer with at least 3 GB free space. Close the old studio first. Setup is per user. It contains the .NET 10 runtime, Microsoft WebView2 x64 offline installer, FFmpeg 9.1, OmegaRenderer and the entire studio. Existing suitable WebView2 installations are reused. Windows provides Direct3D 11 and the graphics drivers. No separate package download is required.
-2. Launch Omega Cast from Start and open Preflight. For the first rehearsal use the sample project, no network, and an extended display without an audience. RC15 uses a self-signed Authenticode test certificate. Windows cannot confirm the publisher. Do not install the test certificate in any trust store. Observe your Windows security policies.
+1. Open Omega-Cast-Setup-RC16-x64.exe on a Windows 11 x64 computer with at least 3 GB free space. Close the old studio first. Setup is per user. It contains the .NET 10 runtime, Microsoft WebView2 x64 offline installer, FFmpeg 9.1, OmegaRenderer and the entire studio. Existing suitable WebView2 installations are reused. Windows provides Direct3D 11 and the graphics drivers. No separate package download is required.
+2. Launch Omega Cast from Start and open Preflight. For the first rehearsal use the sample project, no network, and an extended display without an audience. RC16 uses a self-signed Authenticode test certificate. Windows cannot confirm the publisher. Do not install the test certificate in any trust store. Observe your Windows security policies.
 3. Uninstall via Settings → Apps. The previous portable preview, if present, is a separate copy. Uninstall keeps project state in %LOCALAPPDATA%\OmegaCast, your recordings, Windows credentials and the shared Microsoft WebView2 runtime. Forget saved keys in Go Live or Windows Credential Manager before decommissioning a machine.
+
+## Audio Studio
+
+Open the waveform button in **Audio Mixer** or choose **Audio processing → Audio Studio**. Changes apply immediately and reset on restart. Rehearse at low volume with headphones.
+
+- Each strip controls one group of sources. Set the fader, mute, and three parametric EQ bands with frequency, gain and Q. Higher Q narrows the band. Set Gate to −90 dB for bypass and compression ratio to 1:1 for no compression. The gate uses a stereo-linked detector with an 80 ms hold. If its module cannot load, the signal passes through and the gate shows Unavailable.
+- Use Delay to hold audio back by 0–2,000 ms when picture arrives late. Microphone processing is additional to Voice settings. Reset strip restores EQ, gate, compressor and delay. It leaves fader, mute and routing alone.
+- Choose Live, Record, Venue or Monitor to change that bus's sends, stereo pan and sample limiter. Routing enables individual sends and selects the venue device. Headphones enables monitoring and solo. Master mute affects all buses.
+- **Record 4 tracks** writes separate stereo Opus WebM files for microphone, media, screen audio and the Record mix. Look for Cast-stem-mic, Cast-stem-media, Cast-stem-screen and Cast-stem-mix in the recording folder. The app also attempts MKV copies. Stop 4 tracks and wait for saving to finish before exiting. Program and camera recordings have separate controls.
+- Isolated tracks follow processing, faders, ducking, Record routing, send level, pan and master gain before the bus limiter. Unrouted inputs record silence. The stereo mix includes the Record limiter. The four encoders start together after all files open. Check alignment in your editor because individual encoder timing may differ. Keep headroom on isolated tracks. Test physical sync and playback before an event.
+
+![Audio Studio](docs/audio.png)
 
 ## Media library and portable shows
 

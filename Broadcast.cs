@@ -7,7 +7,7 @@ using Microsoft.Web.WebView2.Core;
 sealed partial class Studio
 {
     static bool IsIso(string id) => id is "iso1" or "iso2" or "iso3" or "iso4";
-    static bool IsRecording(string id) => id == "record" || IsIso(id);
+    static bool IsRecording(string id) => id == "record" || IsIso(id) || id is "stem-mic" or "stem-media" or "stem-screen" or "stem-mix";
     static string SrtEndpoint(JsonElement msg)
     {
         var host = msg.GetProperty("host").GetString() ?? "";

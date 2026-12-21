@@ -133,7 +133,7 @@ function settings() {
           '</p>' +
           btn(
             'Change recording folder',
-            "if(active.has('record')||isoIds.some(id=>active.has(id)))return toast('Stop recording first');home();post('chooseFolder')",
+            "if(stemsActive()||active.has('record')||isoIds.some(id=>active.has(id)))return toast('Stop recording first');home();post('chooseFolder')",
           )
         : '') +
       btn(
@@ -618,7 +618,13 @@ function record() {
   }
   start('record')
 }
-function start(id, codec = streamProfile(), iso = null, policy = null) {
+function start(
+  id,
+  codec = streamProfile(),
+  iso = null,
+  policy = null,
+  stemStream = null,
+) {
   resume()
   const t = targets[id],
     endpoint = policy?.usingBackup ? policy.backup : t,
@@ -626,26 +632,32 @@ function start(id, codec = streamProfile(), iso = null, policy = null) {
     canvas = t?.vertical ? portrait : $('program')
   let video
   try {
-    drawOutputs()
+    if (!stemStream) drawOutputs()
     const direct = t && codec === 'direct'
-    video =
-      iso != null
+    video = stemStream
+      ? null
+      : iso != null
         ? media[iso].srcObject.getVideoTracks()[0].clone()
         : canvas.captureStream(P.fps).getVideoTracks()[0]
     const rec = new MediaRecorder(
-      new MediaStream([
-        video,
-        ...mixes[t ? 0 : 1].dest.stream.getAudioTracks(),
-      ]),
-      {
-        mimeType: direct ? directMime : 'video/webm;codecs=vp8,opus',
-        ...(direct || segment ? { videoKeyFrameIntervalDuration: 2000 } : {}),
-        videoBitsPerSecond: direct
-          ? t.rate * 1000
-          : t
-            ? Math.max(t.rate * 1200, 5000000)
-            : 10000000,
-      },
+      stemStream ||
+        new MediaStream([
+          video,
+          ...mixes[t ? 0 : 1].dest.stream.getAudioTracks(),
+        ]),
+      stemStream
+        ? { mimeType: 'audio/webm;codecs=opus', audioBitsPerSecond: 192000 }
+        : {
+            mimeType: direct ? directMime : 'video/webm;codecs=vp8,opus',
+            ...(direct || segment
+              ? { videoKeyFrameIntervalDuration: 2000 }
+              : {}),
+            videoBitsPerSecond: direct
+              ? t.rate * 1000
+              : t
+                ? Math.max(t.rate * 1200, 5000000)
+                : 10000000,
+          },
     )
     let job = {
       id,
@@ -684,7 +696,7 @@ function start(id, codec = streamProfile(), iso = null, policy = null) {
       post('stop', id)
     }
     rec.onstop = () => {
-      video.stop()
+      video?.stop()
       if (active.get(id) !== job) return
       if (!native) {
         if (!job.bytes) return fail(id)
@@ -730,6 +742,7 @@ function ready(id) {
     post('stop', id)
     return
   }
+  if (stemIds.includes(id)) return readyStem(job)
   try {
     job.rec.start(250)
   } catch {
@@ -775,6 +788,8 @@ function stop(id) {
     return
   }
   job.stopping = true
+  if (stemIds.includes(id) && job.rec.state === 'inactive' && job.prepared)
+    post('stop', id)
   if (job.rec.state !== 'inactive') job.rec.stop()
   if (id === 'record') {
     $('rec').textContent = 'Saving…'
@@ -798,6 +813,7 @@ function finish(id, error = false) {
   active.delete(id)
   if (job?.rec?.state === 'recording') job.rec.stop()
   job?.video?.stop()
+  if (stemIds.includes(id)) finishStem(error)
   if (id === 'record') {
     recordStart = null
     $('rec').innerHTML = '<em></em>Record'
@@ -831,6 +847,7 @@ native?.addEventListener('message', ({ data: d }) => {
       inputClosed()
       break
     case 'lowSpace':
+      stopStems()
       isoIds.forEach(stop)
       if (active.has('record')) stop('record')
       toast(

@@ -184,6 +184,7 @@ function refreshMonitor() {
       m = j.stats
     const name =
       t?.name ||
+      (stemIds.includes(id) ? id : null) ||
       (j.iso != null
         ? id.toUpperCase() + ' · ' + P.sources[j.iso]?.name
         : 'Program recording')

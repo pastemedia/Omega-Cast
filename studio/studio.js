@@ -1141,6 +1141,7 @@ function audio() {
     gain.connect(meter)
     return { gain, meter, muted: false, value: 1 }
   })
+  buildStrips()
   buildBuses()
   eq = ctx.createBiquadFilter()
   eq.type = 'peaking'
@@ -1253,7 +1254,8 @@ function audioSettings() {
   resume()
   modal(
     'Audio processing',
-    btn('Audio routing and ducking', 'audioRoutes()') +
+    btn('Audio Studio', 'audioDesk()', 'blue') +
+      btn('Audio routing and ducking', 'audioRoutes()') +
       btn('Headphone mix', 'headphonePanel()') +
       field(
         'Mic low cut (Hz) · 0 off',
@@ -1292,7 +1294,7 @@ function audioSettings() {
         'min="-12" max="12"',
       ) +
       field(
-        'Limiter threshold (dB)',
+        'Live limiter threshold (dB)',
         'limit',
         limiter.threshold.value,
         'range',
@@ -1300,7 +1302,7 @@ function audioSettings() {
       ) +
       btn(
         'Apply',
-        "if(!applyVoice())return;monitorGain.gain.value=+$('monitor').checked;delay.delayTime.value=Math.max(0,Math.min(2,$('delay').value/1000));eq.gain.value=+$('presence').value;mixes.forEach(m=>m.compressor.threshold.value=+$('limit').value);home()",
+        "if(!applyVoice())return;monitorGain.gain.value=+$('monitor').checked;delay.delayTime.value=Math.max(0,Math.min(2,$('delay').value/1000));eq.gain.value=+$('presence').value;setBusLimit(0,+$('limit').value);home()",
         'blue',
       ) +
       btn(
@@ -1342,9 +1344,13 @@ function volume(i, v) {
   resume()
   let ch = channels[i]
   ch.value = v
+  const slider = document.querySelectorAll('#mixer input')[i]
+  if (slider) slider.value = Math.round(v * 100)
   ch.gain.gain.value = ch.muted ? 0 : v
-  if (i === 3)
+  if (i === 3) {
     mixes.slice(1).forEach((m) => (m.fader.gain.value = ch.gain.gain.value))
+    mixes[1].stems.forEach((s) => (s.master.gain.value = ch.gain.gain.value))
+  }
   $('db' + i).textContent = (v ? Math.round(20 * Math.log10(v)) : '−∞') + ' dB'
 }
 function mute(i) {
@@ -1363,6 +1369,8 @@ function meters() {
     meter.getFloatTimeDomainData(pcm)
     let peak = Math.max(...pcm, -Math.min(...pcm))
     if (i === 0) updateDucking(peak)
+    if ($('stripPeak' + i))
+      $('stripPeak' + i).value = Math.max(-60, 20 * Math.log10(peak))
     $('meter' + i).style.clipPath =
       'inset(0 ' + Math.min(100, Math.max(0, -35 * Math.log10(peak))) + '% 0 0)'
     if (multiview && $('level' + i))
