@@ -88,7 +88,7 @@ function saveBankGroup() {
   save()
   cameraBank()
 }
-function cameraBank(page = 0) {
+function bankShots() {
   const groups = [
     '',
     ...new Set(P.scenes.map((s) => s.cameraGroup).filter(Boolean)),
@@ -107,6 +107,26 @@ function cameraBank(page = 0) {
       Number(!!P.sources[P.scenes[b].src].live) -
       Number(!!P.sources[P.scenes[a].src].live),
   )
+  return { groups, list }
+}
+function stepBank(delta) {
+  if (transition) return
+  const { list } = bankShots()
+  let origin = list.indexOf(P.preview)
+  if (origin < 0) origin = delta > 0 ? -1 : 0
+  for (let n = 1; n <= list.length; n++) {
+    const pos = (origin + n * delta + list.length) % list.length
+    const i = list[pos]
+    if (i === P.program || i === P.preview || missing(i)) continue
+    if ($('bankReady') && !document.querySelector('[data-angle="' + i + '"]'))
+      cameraBank(Math.floor(pos / 6))
+    bankCue(i, true)
+    return
+  }
+  toast('No other ready shot in this group')
+}
+function cameraBank(page = 0) {
+  const { groups, list } = bankShots()
   const tiles = list.slice(page * 6, page * 6 + 6)
   modal(
     'Camera Studio',
@@ -138,12 +158,12 @@ function cameraBank(page = 0) {
       '<div class="cameraBank">' +
       tiles
         .map(
-          (i) =>
+          (i, slot) =>
             '<button data-angle="' +
             i +
             '" onclick="bankCue(' +
             i +
-            ')"><canvas width="320" height="180"></canvas><span>' +
+            ')"><canvas width="320" height="180"></canvas><span><kbd>' + (slot + 1) + '</kbd> ' +
             esc(P.scenes[i].name) +
             '</span><small></small></button>',
         )
@@ -151,11 +171,13 @@ function cameraBank(page = 0) {
       '</div>' +
       row(
         '<strong id="bankReady"></strong><span class="grow"></span>',
+        btn('Previous ready', 'stepBank(-1)'),
+        btn('Next ready', 'stepBank(1)'),
         '<button id="bankStop" class="danger" hidden onclick="stopCycle()">Stop rotation</button>',
         btn('Cut', 'take("Cut")'.replaceAll('"', '&quot;'), 'danger'),
         btn('Auto · ' + esc($('effect').value), 'take()', 'blue'),
       ) +
-      '<p>Choose a picture to preview, then Cut or Auto to take it live. Cameras appear first. A manual take stops the show runner.</p>',
+      '<p>Keys 1–6 preview the visible shots. Ready buttons skip Program and offline shots in this group. Single-click cut applies only when activating a tile directly.</p>',
   )
   if ($('bankGroup'))
     $('bankGroup').onchange = (e) => {
@@ -164,10 +186,10 @@ function cameraBank(page = 0) {
     }
   bankFrames()
 }
-function bankCue(i) {
+function bankCue(i, previewOnly = false) {
   stopCycle()
   if (transition || !P.scenes[i]) return
-  const direct = $('bankDirect')?.checked
+  const direct = !previewOnly && $('bankDirect')?.checked
   if (direct && (fade || fadeTarget || i === P.program || !canTake(i))) return
   P.preview = i
   render()

@@ -128,6 +128,7 @@ function replayPanel() {
   return (
     '<div class="directorReadout" id="replayRead"></div>' +
     angleStrip(replay.play?.names ?? angleNames()) +
+    (replay.play ? replayTransport(replay.play) : '') +
     select(
       'Clip length',
       'clipDuration',
@@ -145,10 +146,7 @@ function replayPanel() {
     row(
       ...(replay.play
         ? [
-            btn(
-              replay.play.paused == null ? 'Pause' : 'Resume',
-              'toggleReplayPause()',
-            ),
+            '<button id="replayPause" onclick="toggleReplayPause()">Pause</button>',
             btn('Return live', 'returnLive()', 'danger'),
           ]
         : [
@@ -287,7 +285,10 @@ function directorStatus() {
     $('gameToggle').textContent = score.until ? 'Pause' : 'Start'
   }
   const f = replay.frames
-  if ($('replayRead')) refreshReplayViews()
+  if ($('replayRead')) {
+    refreshReplayViews()
+    refreshReplayPosition()
+  }
   if ($('replayRead'))
     $('replayRead').textContent = replay.play
       ? (replay.play.paused != null ? 'Paused on air' : 'On air · Replay') +

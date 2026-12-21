@@ -1,4 +1,4 @@
-# Omega Cast RC34 · Operator workflow comparison
+# Omega Cast RC35 · Operator workflow comparison
 
 This review compares documented features with RC1 source behaviour. It does not benchmark encoding speed or rank competitors by reliability.
 
@@ -298,3 +298,13 @@ These checks cover three grouped inputs. They do not establish per-device routin
 | ProPresenter graphics | Take a lower third on one output, animate it out and replace it before the exit completes. |
 
 The layout controls use two picture sources plus the existing background and graphics. Test the source framing on every assigned output. These workflow comparisons do not measure other products' performance.
+
+## RC35 camera and replay checks
+
+| Reference workflow | Omega Cast rehearsal |
+| --- | --- |
+| OBS Studio hotkeys | Assign operator letters, reload and verify existing mappings and duplicate rejection. |
+| vMix instant replay | Pause on air, step through synchronized angles, then resume at quarter speed. |
+| ProPresenter operator controls | Cue a numbered shot during rehearsal and confirm that Program stays unchanged until a take. |
+
+This comparison describes operator tasks. Omega Cast keeps a short in-memory picture buffer, with live audio and graphics. It does not provide full-resolution multichannel replay recording.

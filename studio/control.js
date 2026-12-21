@@ -237,6 +237,18 @@ const actions = [
   ['Mute master', 'A', () => mute(3)],
   ['Fade to black', 'B', black],
   ['Preflight', 'F', () => preflight()],
+  ['Camera Studio', 'Off', () => cameraBank()],
+  ['Previous ready shot', 'Off', () => stepBank(-1), 'bank'],
+  ['Next ready shot', 'Off', () => stepBank(1), 'bank'],
+  ['Cut preview', 'Off', () => take('Cut'), 'bank'],
+  ['Auto transition', 'Off', () => take(), 'bank'],
+  ['Replay panel', 'Off', () => directorPanel()],
+  ['Play replay on Program', 'Off', () => playReplay(), 'replay'],
+  ['Pause or resume replay', 'Off', () => toggleReplayPause(), 'replay'],
+  ['Previous replay frame', 'Off', () => stepReplay(-1), 'replay'],
+  ['Next replay frame', 'Off', () => stepReplay(1), 'replay'],
+  ['Next replay angle', 'Off', () => nextReplayAngle(), 'replay'],
+  ['Return live', 'Off', () => { if (replay.play) returnLive() }, 'replay'],
 ]
 
 const letters = ['Off', ...'ABCDEFGHIJKLMNOPQRSTUVWXYZ']
@@ -246,15 +258,16 @@ try {
   const keys = JSON.parse(localStorage.castShortcuts)
   if (
     Array.isArray(keys) &&
-    keys.length === actions.length &&
+    keys.length >= 8 && keys.length <= actions.length &&
+    new Set(keys.filter(k => k !== 'Off')).size === keys.filter(k => k !== 'Off').length &&
     keys.every((k) => letters.includes(k))
   )
-    shortcuts = keys
+    shortcuts = keys.concat(defaults.slice(keys.length))
 } catch {}
 function keyPanel(reset = false) {
   modal(
     'Keyboard shortcuts',
-    '<p>In Multiview, keys 1–8 preview a tile on the current page. Enter cuts and Space transitions. Esc blacks out a connected LED screen.</p>' +
+    '<p>In Multiview, keys 1–8 preview a tile on the current page. Enter cuts and Space transitions. Esc blacks out a connected LED screen. Camera and replay controls also work in their own panels. New assignments are optional.</p><div class="keyGrid">' +
       actions
         .map(([name], i) =>
           select(
@@ -265,7 +278,7 @@ function keyPanel(reset = false) {
           ),
         )
         .join('') +
-      '<div class="row">' +
+      '</div><div class="row">' +
       btn('Restore defaults', 'keyPanel(true)') +
       btn('Save shortcuts', 'saveKeys()', 'blue') +
       '</div>',
@@ -280,4 +293,24 @@ function saveKeys() {
   shortcuts = next
   home()
   toast('Keyboard shortcuts saved on this PC')
+}
+
+function panelShortcut(e) {
+  if (e.ctrlKey || e.altKey || e.metaKey || e.repeat || e.isComposing ||
+      e.target.matches('input:not([type=checkbox]),select,textarea,[contenteditable]')) return
+  const scope = $('bankReady') ? 'bank' : $('replayRead') ? 'replay' : null
+  if (!scope) return
+  if (scope === 'bank' && /^[1-6]$/.test(e.key)) {
+    const tile = document.querySelectorAll('[data-angle]')[Number(e.key) - 1]
+    if (tile) {
+      e.preventDefault()
+      bankCue(+tile.dataset.angle, true)
+    }
+    return
+  }
+  const action = actions[shortcuts.indexOf(e.key.toUpperCase())]
+  if (action?.[3] === scope) {
+    e.preventDefault()
+    action[2]()
+  }
 }

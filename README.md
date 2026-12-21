@@ -1,10 +1,10 @@
-# Omega Cast 0.2.0 RC34 · Windows 11 x64
+# Omega Cast 0.2.0 RC35 · Windows 11 x64
 
 Omega Cast is a Windows studio for LED walls, camera switching, recording and simultaneous landscape and portrait live streams.
 
 **Test-signed prerelease. Windows cannot verify the publisher.**
 
-**[Download the RC34 Windows installer](https://github.com/pastemedia/Omega-Cast/releases/download/v0.2.0-rc.34/Omega-Cast-Setup-RC34-x64.exe)** · [Release notes and checksum](https://github.com/pastemedia/Omega-Cast/releases/tag/v0.2.0-rc.34) · [Comparison](packaging/COMPARISON.md) · [Validation](packaging/VALIDATION.md) · [Build guide](packaging/BUILD.md)
+**[Download the RC35 Windows installer](https://github.com/pastemedia/Omega-Cast/releases/download/v0.2.0-rc.35/Omega-Cast-Setup-RC35-x64.exe)** · [Release notes and checksum](https://github.com/pastemedia/Omega-Cast/releases/tag/v0.2.0-rc.35) · [Comparison](packaging/COMPARISON.md) · [Validation](packaging/VALIDATION.md) · [Build guide](packaging/BUILD.md)
 
 ![Omega Cast Studio](docs/studio.png)
 
@@ -12,9 +12,32 @@ This release candidate is for controlled rehearsals. Keep an independent hardwar
 
 ## Install
 
-1. Open Omega-Cast-Setup-RC34-x64.exe on a Windows 11 x64 computer with at least 3 GB free space. Close the old studio first. Setup is per user. It contains the .NET 10 runtime, Microsoft WebView2 x64 offline installer, FFmpeg 9.1, OmegaRenderer and the entire studio. Existing suitable WebView2 installations are reused. Windows provides Direct3D 11 and the graphics drivers. No separate package download is required.
-2. Launch Omega Cast from Start and open Preflight. For the first rehearsal use the sample project, no network, and an extended display without an audience. RC34 uses a self-signed Authenticode test certificate. Windows cannot confirm the publisher. Do not install the test certificate in any trust store. Observe your Windows security policies.
+1. Open Omega-Cast-Setup-RC35-x64.exe on a Windows 11 x64 computer with at least 3 GB free space. Close the old studio first. Setup is per user. It contains the .NET 10 runtime, Microsoft WebView2 x64 offline installer, FFmpeg 9.1, OmegaRenderer and the entire studio. Existing suitable WebView2 installations are reused. Windows provides Direct3D 11 and the graphics drivers. No separate package download is required.
+2. Launch Omega Cast from Start and open Preflight. For the first rehearsal use the sample project, no network, and an extended display without an audience. RC35 uses a self-signed Authenticode test certificate. Windows cannot confirm the publisher. Do not install the test certificate in any trust store. Observe your Windows security policies.
 3. Uninstall via Settings → Apps. The previous portable preview, if present, is a separate copy. Uninstall keeps project state in %LOCALAPPDATA%\OmegaCast, your recordings, Windows credentials and the shared Microsoft WebView2 runtime. Forget saved keys in Go Live or Windows Credential Manager before decommissioning a machine.
+
+## Replay and camera controls
+
+[Camera Studio](docs/bank35.png) · [Replay controls](docs/replay35.png) · [Example key assignments](docs/keys35.png)
+
+In Live tools → Replay, arm the buffer and let it fill before choosing Play on
+Program. During playback the position slider and frame buttons **pause the
+picture on air**. Audio and graphics stay live. Next angle skips views missing
+at the selected frame. Resume continues from the captured timestamp at your
+chosen speed. Return live ends playback. The six-second buffer holds up to
+15 frames per second and two additional views alongside Program.
+
+In Camera Studio, keys 1–6 preview the numbered tiles on the current page.
+Previous ready and Next ready cycle through the selected group, skipping
+Program, the current preview and unavailable shots. These actions only cue
+Preview, even with single-click cut enabled. Cut switches immediately and
+Auto uses the selected transition. Check the preview before taking a shot.
+
+In Keyboard shortcuts, assign unused letters to the camera and replay actions.
+Existing assignments carry forward. New actions default to Off. Camera actions
+work in the main workspace and Camera Studio. Replay actions work in the main
+workspace and Replay panel. Move focus away from form fields before using
+shortcuts. Ctrl+Shift+B remains reserved for audience blackout.
 
 ## Split scenes and motion
 

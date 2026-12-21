@@ -1571,7 +1571,8 @@ document.onkeydown = (e) => {
       stepCue(e.key === 'ArrowRight' ? 1 : -1)
     }
   }
-  if ($('panel').open || e.target.matches('input,select,textarea')) return
+  if ($('panel').open) return panelShortcut(e)
+  if (e.target.matches('input,select,textarea,[contenteditable]')) return
   if (e.ctrlKey && e.key === 's') {
     e.preventDefault()
     exportShow()

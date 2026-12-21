@@ -1,3 +1,20 @@
+# RC35 validation record
+
+Installer SHA-256
+
+`ff727d0697a8a00133277900ba17b5bb45b2d6b7cb144d0d5b63c86a285b5a70`
+
+Test certificate
+
+`sha256 Fingerprint=CB:B1:80:8E:07:8D:A1:AD:DB:B1:73:2B:6B:B0:6F:A9:A0:A8:03:5D:A1:96:22:CD:CA:63:8E:97:C4:3A:3F:15`
+
+- This is a test-signed prerelease. SHA-256 Authenticode signatures were verified against the temporary self-signed certificate for the host, Direct3D renderer, installer and installed uninstaller. The certificate has no public trust chain or timestamp. Do not install it in a trust store. Trusted publisher signing is untested.
+- The C++ protocol test and Windows cross-build passed. Installer extraction matched the staged payload. Under Wine with simulated WebView2 registration, RC34 installed, upgraded to RC35 and matched both staged payloads. Removal passed.
+- Chromium verified migration from eight existing shortcuts, duplicate rejection, saved assignments, group navigation across pages, numeric preview with direct cut enabled, offline take rejection and both Cut and Auto.
+- Replay checks exercised missing-angle fallback and skipping, forward and backward steps, seeking to the captured timestamp, both frame boundaries, quarter-speed resume, keyboard focus protection and Return live. Highlight trimming and WebM export passed.
+- Camera tests verified rotation, PTZ controls and clean and processed ISO decoding with simulated devices. Switcher, multiview, workspace, director, runner, composition, graphics, readiness, input recovery, pipeline and broadcast checks passed.
+- This run used simulated sources and browser events. It did not verify a real WebView2 installation, GPU encoding, physical LED or stage screens, platform delivery or long-duration stability. Rehearse on the intended hardware and keep independent blackout available.
+
 # RC34 validation record
 
 Installer SHA-256

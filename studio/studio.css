@@ -1350,3 +1350,14 @@ dialog:has(#replayRead){width:min(880px,95vw)}
 #inputChecks section { padding: 12px 0; border-top: 1px solid var(--line) }
 #inputChecks meter { width: 100%; height: 16px; margin: 6px 0 }
 #inputChecks .row span { font-variant-numeric: tabular-nums }
+
+dialog:has(.keyGrid) {width:min(780px,94vw)}
+.keyGrid {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 26px}
+#content .keyGrid label {margin:0;padding:6px 0;border-bottom:1px solid var(--line);font-size:13px}
+#content .keyGrid select {width:80px}
+.cameraBank kbd {padding:2px 5px;background:var(--button);border-radius:4px;color:var(--dim)}
+#replayTransport {margin:12px 0;padding:12px 16px;background:var(--bg);border-radius:12px}
+#replayTransport output {font-variant-numeric:tabular-nums;color:var(--dim)}
+#content #replaySeek {width:100%;padding:0;margin:6px 0;accent-color:var(--blue)}
+#bankReady {max-width:25%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media(max-width:660px){.keyGrid{grid-template-columns:1fr}}

@@ -138,6 +138,51 @@ function beginReplay(frames, names, angle) {
   revision++
   if ($('replayRead')) directorPanel()
 }
+// Anchor to the captured timestamp, not an assumed frame rate. All angles
+// share this clock, including when a source drops out during a replay.
+function seekReplay(index) {
+  const p = replay.play
+  if (!p || !Number.isFinite(index)) return
+  p.index = Math.min(p.frames.length - 1, Math.max(0, Math.round(index)))
+  p.start = p.frames[p.index].time
+  p.paused = p.at = performance.now()
+  revision++
+  directorStatus()
+}
+function stepReplay(delta) {
+  if (replay.play) seekReplay(replay.play.index + delta)
+}
+function nextReplayAngle() {
+  const p = replay.play
+  if (!p) return
+  for (let n = 1; n <= p.names.length; n++) {
+    const i = (p.angle + n) % p.names.length
+    if (p.names[i] != null && p.frames[p.index].available[i]) {
+      selectReplayView(i)
+      directorStatus()
+      return
+    }
+  }
+}
+function replayTransport(p) {
+  return '<div id="replayTransport">' +
+    '<div class="row"><strong>On-air position</strong><span class="grow"></span><output id="replayPosition"></output></div>' +
+    '<input type="range" id="replaySeek" aria-label="On-air replay frame" min="0" max="' +
+    (p.frames.length - 1) + '" value="' + p.index + '" oninput="seekReplay(+this.value)">' +
+    row(btn('Previous frame', 'stepReplay(-1)'), btn('Next frame', 'stepReplay(1)'),
+      btn('Next angle', 'nextReplayAngle()')) +
+    '<small>Scrubbing or stepping pauses the picture on air. Audio stays live.</small></div>'
+}
+function refreshReplayPosition() {
+  const p = replay.play
+  if (!p || !$('replaySeek')) return
+  const elapsed = p.frames[p.index].time - p.frames[0].time
+  const duration = p.frames.at(-1).time - p.frames[0].time
+  $('replaySeek').value = p.index
+  $('replayPosition').textContent = 'Frame ' + (p.index + 1) + ' / ' + p.frames.length +
+    ' · ' + (elapsed / 1000).toFixed(2) + ' / ' + (duration / 1000).toFixed(2) + ' s'
+  $('replayPause').textContent = p.paused == null ? 'Pause' : 'Resume'
+}
 function toggleReplayPause() {
   const p = replay.play
   if (!p) return
@@ -146,7 +191,7 @@ function toggleReplayPause() {
     p.at += performance.now() - p.paused
     p.paused = null
   }
-  directorPanel()
+  directorStatus()
 }
 function changeReplaySpeed(speed) {
   const p = replay.play
