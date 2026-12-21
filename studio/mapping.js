@@ -350,7 +350,7 @@ function setSecond(mode) {
   if (!b.buffer) return
   if (mode === 'Hold' && b.mode !== 'Live')
     return toast('Select Live before Hold')
-  if (mode === 'Live') b.header[9] = 0
+  if (mode === 'Live' && !releaseBlackout(b.header, b)) return
   if (b.header[9]) mode = 'Blackout'
   b.mode = mode
   b.last = null

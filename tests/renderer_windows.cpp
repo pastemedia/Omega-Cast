@@ -41,6 +41,22 @@ int wmain(int argc,wchar_t**argv){
  };
  for(int n=0;n<400 && !h->completedId;++n)paint(Picture,50);
  if(!h->completedId)return 23;
+#ifdef OMEGA_TEST_DEVICE_LOSS
+ for(int i=0;i<60 && !h->emergency;++i)paint(Picture,50);
+ if(h->emergency!=5)return 24;
+ const auto prior=h->completedId;
+ for(int i=0;i<300 && h->emergency==5;++i)paint(Picture,50);
+ if(h->emergency!=6 && h->emergency!=7)return 25;
+ paint(Picture,300);
+ if(sample()!=0 || h->completedId!=prior)return 26;
+ h->emergency=0;
+ for(int i=0;i<6;++i){++h->heartbeat;Sleep(50);}
+ if(sample()!=0)return 27;
+ for(int i=0;i<50 && h->completedId==prior;++i)paint(Picture,100);
+ paint(Picture,500);
+ if(sample()!=RGB(255,0,0) || h->completedId==prior)return 28;
+ puts("Device reset rebuilt black and resumed with a new picture");
+#endif
  paint(Picture,1000);
  if(std::getenv("OMEGA_SOAK")){
    for(int i=0;i<12;++i){

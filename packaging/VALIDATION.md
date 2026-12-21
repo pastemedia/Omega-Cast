@@ -1,3 +1,22 @@
+# RC24 validation record
+
+Installer SHA-256
+
+`1e59ee819c56a4e6a8ed2d2e44f21283267e298c282e3fdb22082998f4efc1c2`
+
+Test certificate
+
+`sha256 Fingerprint=2B:19:C5:89:4F:62:5F:0B:89:80:37:76:43:09:BC:A8:98:84:71:CF:74:63:B2:55:C5:6F:33:62:C1:FE:EC:E2`
+
+- This is a test-signed prerelease. SHA-256 Authenticode signatures were verified against the temporary self-signed certificate for the host, Direct3D renderer, installer and installed uninstaller. The certificate has no public trust chain or timestamp. Do not install it in a trust store. Trusted publisher signing is untested.
+- The C++ protocol test, Windows cross-build and staged installer payload comparison passed. Under Wine with simulated WebView2 registration, RC23 installed and upgraded to RC24. The installed files matched the staged payload and removal passed. Native Windows setup and WebView2 installation still require testing.
+- The pacing test simulated ten seconds on a 60 Hz display. It accepted 240, 250, 300, 500 and 600 callbacks at the corresponding targets. A simulated 200 ms gap at 30 fps skipped five deadlines without a catch-up burst. Reduced preview work ended after sustained on-time frames. These are scheduler checks, not measured display rates.
+- Chromium tests covered reset interlocks, performance history, workspace, audio ducking and meters, mapping, switching, broadcast capture and studio smoke checks. The RTMP loopback decoded successfully. Packaged FFmpeg remuxed four RC23 audio fixtures that decoded as stereo Opus.
+- In the same Linux cloud environment a short static 1080p Chromium recording yielded 7.33 video packets/s on RC23 and 3.66 on RC24, with maximum gaps of 1.173 and 0.785 seconds respectively. RC24 video covered 9.83 seconds versus 14.02 seconds for audio. Both recordings decoded. These short samples show substantial timing problems. No sustained throughput improvement or audio sync is established.
+- A separate test renderer injected DXGI_ERROR_DEVICE_RESET during upload. The initial fixed 600 ms recovery check still saw black. The bounded test now waits for a fresh frame acknowledgement, then checks the pixel. It verified a black rebuilt output, no stale image after release and a fresh red picture. Actual hardware device loss remains untested.
+- The first one-minute Wine test completed 1,163 uploads through startup and continuous submission, then remained black at the 500 ms check after heartbeat recovery. An unchanged repeat completed 1,220 uploads through the same phase and passed the recovery, stall and resize checks. Recovery timing remains inconsistent. A virtual display cannot certify physical blackout latency.
+- Rehearse using Windows hardware and an independent blackout. Verify sustained output, device loss, audio alignment, platform ingest, GPU encoders and WebView2 installation before deployment.
+
 # RC23 validation record
 
 Installer SHA-256

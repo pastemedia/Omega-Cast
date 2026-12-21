@@ -15,6 +15,13 @@ class SpeechDuck extends AudioWorkletProcessor {
     }
   }
   process([media, key], [out]) {
+    // Preserve the release tail when bypassing an active sidechain.
+    if (!this.enabled && this.gain > 0.999999) {
+      this.gain = 1
+      for (let c = 0; c < out.length; c++)
+        if (media[c]) out[c].set(media[c])
+      return true
+    }
     for (let i = 0; i < out[0].length; i++) {
       if (
         this.enabled &&

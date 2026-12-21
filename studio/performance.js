@@ -11,6 +11,9 @@ function blackoutReason(h) {
       'Heartbeat lost',
       'Studio interrupted',
       'Renderer stalled',
+      'Rebuilding display device',
+      'GPU restored · release blackout',
+      'WARP restored · release blackout',
     ][h?.[9]] || ''
   )
 }
@@ -45,6 +48,8 @@ function recordPerformance(fps, now = Date.now()) {
     fps,
     target: P.fps,
     deferredThumbnails,
+    missedSlots: framePacer.missed,
+    reducedPreviews: framePacer.limited,
     cpu: machine?.cpu ?? null,
     gpu: machine?.gpu ?? null,
     queue: jobs.reduce((n, j) => n + (j.bytes || 0), 0),
@@ -101,7 +106,10 @@ function refreshPerformance() {
     (peak('queue') / 1048576).toFixed(2) +
     ' MiB peak queue · ' +
     s.deferredThumbnails +
-    ' thumbnail passes shortened this session'
+    ' shortened thumbnail passes · ' +
+    s.missedSlots +
+    ' missed frame slots · ' +
+    (s.reducedPreviews ? 'Reduced preview rate' : 'Full preview rate')
   $('displayHealth').innerHTML = displayHealth()
     .map(
       (d) =>

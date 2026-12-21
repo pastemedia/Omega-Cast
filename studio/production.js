@@ -106,8 +106,8 @@ function stageReady(memory, data) {
 function blankStage(blank) {
   const s = confidence
   if (!s.buffer) return
+  if (!blank && !releaseBlackout(s.header, s)) return
   s.blank = blank
-  if (!blank) s.header[9] = 0
   if (blank) s.header[3] = 1
   s.last = 0
   if ($('led')) outputs()

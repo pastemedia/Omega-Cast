@@ -110,6 +110,14 @@ struct Pipeline {
         context->PSSetSamplers(0,1,sampler.GetAddressOf());
         context->PSSetConstantBuffers(0,1,params.GetAddressOf());
     }
+    void releaseDevice(){
+        // DXGI permits only one flip swap chain per window. Release all views
+        // and flush deferred destruction before attempting to reuse the HWND.
+        auto oldContext=context;
+        if(oldContext)oldContext->ClearState();
+        *this=Pipeline{};
+        if(oldContext)oldContext->Flush();
+    }
     void upload(UINT w,UINT h,const void* data){
         if(!valid(w,h))throw E_INVALIDARG;
         if(w!=width||h!=height){
@@ -228,69 +236,114 @@ int wmain(int argc,wchar_t** argv){
         ULONGLONG drawn=0;
         Mode displayed=Black;
         UINT gain=0, gamma=0;
+        bool rebuilding=false;
+        ULONGLONG retryAt=0;
+        unsigned failures=0;
+        auto* alarm=reinterpret_cast<volatile LONG*>(&header->emergency);
         while(!header->stop && WaitForSingleObject(parent,0)==WAIT_TIMEOUT){
             MSG msg;
             while(PeekMessageW(&msg,nullptr,0,0,PM_REMOVE)){
                 if(msg.message==WM_QUIT)return 0;
                 TranslateMessage(&msg);DispatchMessageW(&msg);
             }
-            const auto current=safety.epoch();
-            if(current!=epoch){epoch=current;fresh=false;submitted=0;}
-            if(beat!=header->heartbeat){beat=header->heartbeat;last=GetTickCount64();}
-            const auto age=GetTickCount64()-last;
-            // A late heartbeat must never restore a stale picture automatically.
-            if(expired(age))
-                InterlockedCompareExchange(reinterpret_cast<volatile LONG*>(&header->emergency),2,0);
-            auto mode=output(header->mode,age,header->emergency!=0);
-            if(header->emergency || expired(age))fresh=false;
-            bool changed=false;
-            if(InterlockedCompareExchange(reinterpret_cast<volatile LONG*>(&header->pending),1,1)==1){
-                if(mode==Picture && !safety.queuedBeforeLatch(header->frameId)){
-                    submitted=header->frameId;
-                    engine.upload(header->width,header->height,header+1);
-                    ++header->presented;
-                    fresh=changed=true;
+            if(rebuilding){
+                // Keep the safety window and message pump alive even when
+                // hardware and WARP both fail. Never reopen the feed here.
+                if(GetTickCount64()<retryAt){Sleep(10);continue;}
+                try{
+                    engine.init(window,width,height);
+                    if(!engine.draw(Black,100,100))throw E_FAIL;
+                    safety.presented(safety.epoch(),Black);
+                    displayed=Black;
+                    drawn=GetTickCount64();
+                    previous=0;
+                    beat=header->heartbeat;
+                    last=drawn;
+                    rebuilding=false;
+                    InterlockedExchange(reinterpret_cast<volatile LONG*>(&header->pending),0);
+                    InterlockedCompareExchange(alarm,engine.software?7:6,5);
+                }catch(HRESULT){
+                    engine.releaseDevice();
+                    retryAt=GetTickCount64()+std::min(5000u,250u<<std::min(++failures,5u));
                 }
-                InterlockedExchange(reinterpret_cast<volatile LONG*>(&header->pending),0);
-            }
-            // Recheck after a potentially blocking driver upload.
-            if(header->emergency || expired(GetTickCount64()-last)){
-                fresh=false;
-                mode=Black;
-            }
-            if(!fresh && (mode==Picture || mode==Hold))mode=Black;
-            if(mode!=Picture)submitted=0;
-            const UINT nextGain=header->gain, nextGamma=header->gamma;
-            // Preserve the displayed swap chain image. Poll controls even when
-            // no frame or calibration change requires a new draw.
-            if(!changed && mode==displayed && gain==nextGain && gamma==nextGamma &&
-               GetTickCount64()-drawn<100){
-                Sleep(3);
                 continue;
             }
-            if(engine.draw(mode,nextGain,nextGamma)){
-                safety.presented(epoch,mode);
-                displayed=mode;
-                gain=nextGain;
-                gamma=nextGamma;
-                drawn=GetTickCount64();
-                LARGE_INTEGER stamp{};
-                QueryPerformanceCounter(&stamp);
-                const auto ticks=stamp.QuadPart, hz=frequency.QuadPart;
-                const DWORD now=static_cast<DWORD>((ticks/hz)*1000+(ticks%hz)*1000/hz);
-                auto* sequence=reinterpret_cast<volatile LONG*>(&header->timingSequence);
-                InterlockedIncrement(sequence);
-                header->intervalMs=previous ? now-previous : 0;
-                previous=now;
-                ++header->presents;
-                if(submitted){
-                    header->completedMs=now;
-                    header->completedId=submitted;
-                    submitted=0;
+            try {
+                const auto current=safety.epoch();
+                if(current!=epoch){epoch=current;fresh=false;submitted=0;}
+                if(beat!=header->heartbeat){beat=header->heartbeat;last=GetTickCount64();}
+                const auto age=GetTickCount64()-last;
+                // A late heartbeat must never restore a stale picture automatically.
+                if(expired(age))
+                    InterlockedCompareExchange(reinterpret_cast<volatile LONG*>(&header->emergency),2,0);
+                auto mode=output(header->mode,age,header->emergency!=0);
+                if(header->emergency || expired(age))fresh=false;
+                bool changed=false;
+                if(InterlockedCompareExchange(reinterpret_cast<volatile LONG*>(&header->pending),1,1)==1){
+                    if(mode==Picture && !safety.queuedBeforeLatch(header->frameId)){
+                        submitted=header->frameId;
+#ifdef OMEGA_TEST_DEVICE_LOSS
+                        static bool injected=false;
+                        if(!injected && header->completedId){
+                            injected=true;
+                            throw HRESULT(DXGI_ERROR_DEVICE_RESET);
+                        }
+#endif
+                        engine.upload(header->width,header->height,header+1);
+                        ++header->presented;
+                        fresh=changed=true;
+                    }
+                    InterlockedExchange(reinterpret_cast<volatile LONG*>(&header->pending),0);
                 }
-                InterlockedIncrement(sequence);
-            }else Sleep(16);
-            if(IsIconic(window))Sleep(16);
+                // Recheck after a potentially blocking driver upload.
+                if(header->emergency || expired(GetTickCount64()-last)){
+                    fresh=false;
+                    mode=Black;
+                }
+                if(!fresh && (mode==Picture || mode==Hold))mode=Black;
+                if(mode!=Picture)submitted=0;
+                const UINT nextGain=header->gain, nextGamma=header->gamma;
+                // Preserve the displayed swap chain image. Poll controls even when
+                // no frame or calibration change requires a new draw.
+                if(!changed && mode==displayed && gain==nextGain && gamma==nextGamma &&
+                   GetTickCount64()-drawn<100){
+                    Sleep(3);
+                    continue;
+                }
+                if(engine.draw(mode,nextGain,nextGamma)){
+                    safety.presented(epoch,mode);
+                    displayed=mode;
+                    gain=nextGain;
+                    gamma=nextGamma;
+                    drawn=GetTickCount64();
+                    LARGE_INTEGER stamp{};
+                    QueryPerformanceCounter(&stamp);
+                    const auto ticks=stamp.QuadPart, hz=frequency.QuadPart;
+                    const DWORD now=static_cast<DWORD>((ticks/hz)*1000+(ticks%hz)*1000/hz);
+                    auto* sequence=reinterpret_cast<volatile LONG*>(&header->timingSequence);
+                    InterlockedIncrement(sequence);
+                    header->intervalMs=previous ? now-previous : 0;
+                    previous=now;
+                    ++header->presents;
+                    if(submitted){
+                        header->completedMs=now;
+                        header->completedId=submitted;
+                        submitted=0;
+                    }
+                    InterlockedIncrement(sequence);
+                }else Sleep(16);
+                if(IsIconic(window))Sleep(16);
+            }catch(HRESULT hr){
+                if(hr!=DXGI_ERROR_DEVICE_REMOVED && hr!=DXGI_ERROR_DEVICE_RESET &&
+                   hr!=DXGI_ERROR_DEVICE_HUNG && hr!=DXGI_ERROR_DRIVER_INTERNAL_ERROR)throw;
+                InterlockedExchange(alarm,5);
+                fresh=false;
+                submitted=0;
+                rebuilding=true;
+                failures=0;
+                retryAt=GetTickCount64()+250;
+                engine.releaseDevice();
+            }
         }
     }catch(const std::system_error&){return 10;}catch(HRESULT hr){std::fprintf(stderr,"Direct3D error %08lx\n",static_cast<unsigned long>(hr));return 8;}
     UnmapViewOfFile(header);CloseHandle(file);CloseHandle(parent);

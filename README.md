@@ -1,10 +1,10 @@
-# Omega Cast 0.2.0 RC23 · Windows 11 x64
+# Omega Cast 0.2.0 RC24 · Windows 11 x64
 
 Omega Cast is a Windows studio for LED walls, camera switching, recording and simultaneous landscape and portrait live streams.
 
 **Test-signed prerelease. Windows cannot verify the publisher.**
 
-**[Download the RC23 Windows installer](https://github.com/pastemedia/Omega-Cast/releases/download/v0.2.0-rc.23/Omega-Cast-Setup-RC23-x64.exe)** · [Release notes and checksum](https://github.com/pastemedia/Omega-Cast/releases/tag/v0.2.0-rc.23) · [Comparison](packaging/COMPARISON.md) · [Validation](packaging/VALIDATION.md) · [Build guide](packaging/BUILD.md)
+**[Download the RC24 Windows installer](https://github.com/pastemedia/Omega-Cast/releases/download/v0.2.0-rc.24/Omega-Cast-Setup-RC24-x64.exe)** · [Release notes and checksum](https://github.com/pastemedia/Omega-Cast/releases/tag/v0.2.0-rc.24) · [Comparison](packaging/COMPARISON.md) · [Validation](packaging/VALIDATION.md) · [Build guide](packaging/BUILD.md)
 
 ![Omega Cast Studio](docs/studio.png)
 
@@ -12,9 +12,16 @@ This release candidate is for controlled rehearsals. Keep an independent hardwar
 
 ## Install
 
-1. Open Omega-Cast-Setup-RC23-x64.exe on a Windows 11 x64 computer with at least 3 GB free space. Close the old studio first. Setup is per user. It contains the .NET 10 runtime, Microsoft WebView2 x64 offline installer, FFmpeg 9.1, OmegaRenderer and the entire studio. Existing suitable WebView2 installations are reused. Windows provides Direct3D 11 and the graphics drivers. No separate package download is required.
-2. Launch Omega Cast from Start and open Preflight. For the first rehearsal use the sample project, no network, and an extended display without an audience. RC23 uses a self-signed Authenticode test certificate. Windows cannot confirm the publisher. Do not install the test certificate in any trust store. Observe your Windows security policies.
+1. Open Omega-Cast-Setup-RC24-x64.exe on a Windows 11 x64 computer with at least 3 GB free space. Close the old studio first. Setup is per user. It contains the .NET 10 runtime, Microsoft WebView2 x64 offline installer, FFmpeg 9.1, OmegaRenderer and the entire studio. Existing suitable WebView2 installations are reused. Windows provides Direct3D 11 and the graphics drivers. No separate package download is required.
+2. Launch Omega Cast from Start and open Preflight. For the first rehearsal use the sample project, no network, and an extended display without an audience. RC24 uses a self-signed Authenticode test certificate. Windows cannot confirm the publisher. Do not install the test certificate in any trust store. Observe your Windows security policies.
 3. Uninstall via Settings → Apps. The previous portable preview, if present, is a separate copy. Uninstall keeps project state in %LOCALAPPDATA%\OmegaCast, your recordings, Windows credentials and the shared Microsoft WebView2 runtime. Forget saved keys in Go Live or Windows Credential Manager before decommissioning a machine.
+
+## Frame pacing and display recovery
+
+- **Broadcast monitor → Performance** shows missed frame slots since launch. These count missed studio render deadlines, separately from encoder drops and display presents. A long pause skips expired deadlines. The studio never queues a burst to catch up.
+- During repeated misses the studio draws Preview at up to 10 fps and refreshes thumbnail groups at up to 2 fps. Program, active encoders, wall feeds, stage output and processed camera recordings retain their configured scheduling. A full second of on-time frames restores normal previews. Monitor actual delivered rates on the receiving end.
+- **Rebuilding display device** means Direct3D reported a lost, reset or hung device or an internal driver error. The renderer releases the failed device and retries on the same display with increasing intervals up to five seconds. Windows may provide software rendering (WARP). Keep a hardware blackout available.
+- Wait for **GPU restored** or **WARP restored**. Check the display and the studio feed. Select **Live** for the affected wall or unblank Stage to release the blackout. A fresh picture must arrive before the image returns. Verify frame rate again after a software fallback. A driver call that never returns, a disconnected monitor or a terminated process may require manual intervention.
 
 ## Broadcast mixes
 

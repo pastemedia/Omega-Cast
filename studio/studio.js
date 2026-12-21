@@ -739,7 +739,8 @@ function draw(canvas, s, program = false, fit) {
   const live =
     media[s?.bg] instanceof HTMLVideoElement ||
     media[s?.src] instanceof HTMLVideoElement ||
-    media[s?.pip] instanceof HTMLVideoElement
+    media[s?.pip] instanceof HTMLVideoElement ||
+    media[P.sources[s?.src]?.look?.backdrop] instanceof HTMLVideoElement
   const feed = graphicFeed(canvas)
   const signature = [
     revision,
@@ -768,7 +769,10 @@ function draw(canvas, s, program = false, fit) {
         (item) => item.source >= 0 || item.entered > performance.now() - 400,
       )) ||
     ((canvas.isWall || canvas === led) && program && !!transition) ||
-    (program && (transition || active.size))
+    // Recording needs continuous canvas paints. Avoid invalidating static
+    // wall surfaces solely because an encoder is running.
+    (active.size && (canvas === portrait || canvas === $('program'))) ||
+    (program && (transition || score.live || presentation.live || pluginLive))
   if (!force && !live && signature === canvas.cached) return
   canvas.cached = force || live ? null : signature
   const c = canvas.getContext('2d'),
@@ -865,9 +869,54 @@ function drawThumbnails(budgetMs) {
     }
   }
 }
+// Advance an absolute deadline instead of rounding each interval up to
+// the display refresh period. A pause consumes missed slots in one step.
+class FramePacer {
+  target = 0
+  missed = 0
+  limited = false
+  late = 0
+  healthy = 0
+  previewAt = -Infinity
+  tilesAt = -Infinity
+  due(now, fps) {
+    const period = 1000 / fps
+    if (this.target !== fps) {
+      this.target = fps
+      this.next = now
+      this.late = this.healthy = 0
+      this.limited = false
+    }
+    if (now + 0.5 < this.next) return false
+    const skipped = Math.floor((now + 0.5 - this.next) / period)
+    this.next += (skipped + 1) * period
+    this.missed += skipped
+    if (skipped) {
+      this.healthy = 0
+      this.late += Math.min(3, skipped)
+      if (this.late >= 3) this.limited = true
+    } else {
+      this.late = Math.max(0, this.late - 0.25)
+      if (++this.healthy >= fps) this.limited = false
+    }
+    return true
+  }
+  preview(now) {
+    if (this.limited && now - this.previewAt < 100) return false
+    this.previewAt = now
+    return true
+  }
+  tiles(now) {
+    if (now - this.tilesAt < (this.limited ? 500 : 4000 / this.target - 1))
+      return false
+    this.tilesAt = now
+    return true
+  }
+}
+const framePacer = new FramePacer()
 function frame(now) {
   requestAnimationFrame(frame)
-  if (now - last < 1000 / P.fps - 2) return
+  if (!framePacer.due(now, P.fps)) return
   let delta = now - last
   last = now
   frames++
@@ -877,20 +926,24 @@ function frame(now) {
   }
   fade = Math.min(1, Math.max(0, fade + ((fadeTarget ? 1 : -1) * delta) / 500))
   draw($('program'), P.scenes[P.program], true)
-  draw($('preview'), previewScene())
-  if ($('inspect')) draw($('inspect'), draft())
   ingestFrame()
   pluginFrame(now)
   drawStage()
   drawOutputs()
   cameraFrames()
-  if ($('graphicPreview')) previewGraphic(now)
-  if (frames % 4 === 1) {
+  if (framePacer.preview(now)) {
+    draw($('preview'), previewScene())
+    if ($('inspect')) draw($('inspect'), draft())
+    if ($('graphicPreview')) previewGraphic(now)
+  }
+  if (frames % 4 === 1) meters()
+  if (framePacer.tiles(now)) {
     if (!multiview)
       drawThumbnails(
-        Math.max(1, Math.min(5, 1000 / P.fps - (performance.now() - now))),
+        framePacer.limited
+          ? 0
+          : Math.max(1, Math.min(5, framePacer.next - performance.now())),
       )
-    meters()
     bankFrames()
     boardFrames()
     runnerFrames()

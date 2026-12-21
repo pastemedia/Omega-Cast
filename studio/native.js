@@ -14,6 +14,17 @@ const modes = {
   Standby: 0,
   Stage: 0,
 }
+// Codes 5–7 are published by the Direct3D device recovery loop.
+function releaseBlackout(header, port) {
+  if (header[9] === 5) {
+    toast('Display device is rebuilding. Wait for it to reconnect.')
+    return false
+  }
+  if (header[9] === 6 || header[9] === 7)
+    port.backend = header[9] === 7 ? 'WARP' : 'GPU'
+  header[9] = 0
+  return true
+}
 function releaseFrameBuffer() {
   if (outputBuffer) {
     native.releaseBuffer(outputBuffer.memory)

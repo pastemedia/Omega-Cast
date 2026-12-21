@@ -36,6 +36,40 @@ const { chromium } = require('playwright'),
     await p.waitForFunction('media.length===6&&media.every(m=>m.naturalWidth)')
     const click = (name) =>
       p.locator('#content').getByRole('button', { name, exact: true }).click()
+    const pacing = await run(() => {
+      const counts = [24, 25, 30, 50, 60].map((fps) => {
+        const clock = new FramePacer()
+        let count = 0
+        for (let i = 0; i < 600; i++)
+          if (clock.due((i * 1000) / 60, fps)) count++
+        return count
+      })
+      const clock = new FramePacer()
+      clock.due(0, 30)
+      clock.due(200, 30)
+      const limited =
+        clock.limited &&
+        clock.preview(200) &&
+        !clock.preview(235) &&
+        clock.tiles(200) &&
+        !clock.tiles(450)
+      const burst = clock.due(201, 30)
+      for (let i = 1; i <= 31; i++) clock.due(200 + (i * 1000) / 30, 30)
+      return {
+        counts,
+        limited,
+        burst,
+        missed: clock.missed,
+        recovered: !clock.limited,
+      }
+    })
+    assert.deepEqual(pacing, {
+      counts: [240, 250, 300, 500, 600],
+      limited: true,
+      burst: false,
+      missed: 5,
+      recovered: true,
+    })
     const budget = await run(() => {
       const original = draw,
         seen = new Set(),
@@ -74,6 +108,14 @@ const { chromium } = require('playwright'),
       updateHealth()
       const stalled = $('health').textContent
       setMode('Live')
+      h[9] = 5
+      submitFrame(true)
+      setMode('Live')
+      const guarded = h[9] === 5 && wallMode === 'Blackout'
+      h[9] = 7
+      setMode('Live')
+      const restored =
+        h[9] === 0 && stats.backend === 'WARP' && outputBuffer.last === null
       active.set('0', {
         policy: { usingBackup: true, key: 'secret' },
         reportTime: end - 7500,
@@ -94,8 +136,18 @@ const { chromium } = require('playwright'),
       outputBuffer = null
       stats = { backend: 'Disconnected', skipped: 0 }
       const stale = recordPerformance(P.fps, end + 5000)
-      return { report, latch, blocked, released, stale, stalled }
+      return {
+        guarded,
+        restored,
+        report,
+        latch,
+        blocked,
+        released,
+        stale,
+        stalled,
+      }
     })
+    assert(result.guarded && result.restored)
     assert.match(result.stalled, /Renderer stalled/)
     assert(result.blocked && result.released)
     assert.match(result.latch, /Heartbeat lost/)
@@ -112,7 +164,7 @@ const { chromium } = require('playwright'),
     await click('Performance')
     assert.equal(history.filter((s) => s.fps < s.target * 0.9).length, 19)
     assert.match(await p.innerText('#performancePeak'), /below 90% of target/)
-    await p.locator('#panel').screenshot({ path: '/tmp/performance22.png' })
+    await p.locator('#panel').screenshot({ path: '/tmp/performance24.png' })
     assert.deepEqual(errors, [])
     console.log('Performance history, latch, release and redaction passed')
   } finally {

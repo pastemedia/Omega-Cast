@@ -231,7 +231,7 @@ function setMode(mode) {
     hold.getContext('2d').drawImage(led, 0, 0)
   }
   if (outputBuffer) {
-    if (mode === 'Live') outputBuffer.header[9] = 0
+    if (mode === 'Live' && !releaseBlackout(outputBuffer.header, stats)) return
     if (outputBuffer.header[9]) mode = 'Blackout'
     outputBuffer.last = null
     outputBuffer.header[3] = modes[mode] ?? 1

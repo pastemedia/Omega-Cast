@@ -1,4 +1,4 @@
-# Omega Cast RC23 · Operator workflow comparison
+# Omega Cast RC24 · Operator workflow comparison
 
 This review compares documented features with RC1 source behaviour. It does not benchmark encoding speed or rank competitors by reliability.
 
@@ -194,3 +194,11 @@ These comparisons describe workflow coverage. They do not measure relative uptim
 | [ProPresenter](https://www.renewedvision.com/propresenter) venue and online feeds | Delay the Venue bus to align with an LED wall while leaving the broadcast undelayed. | One venue audio device. Stage and audience display routing does not create additional sound devices. |
 
 The studio meters report short windows and sample peaks. Full-program loudness compliance and physical speaker alignment require separate measurements.
+
+## RC24 frame pacing and recovery
+
+| Workflow reference | Omega Cast check | Limit |
+|---|---|---|
+| [OBS performance troubleshooting](https://obsproject.com/kb/encoding-performance-troubleshooting) | Compare missed studio deadlines, encoder drops and display presents separately. | A missed slot can include WebView scheduling delays. It does not isolate GPU cost. |
+| [vMix](https://www.vmix.com/) production monitoring | Confirm Program continues rendering while preview work is reduced, then check the return to normal preview speed. | Input decoding and the number of simultaneous encoders still affect capacity. |
+| [ProPresenter](https://www.renewedvision.com/propresenter) separate output workflows | Rehearse recovery independently for each venue display. Keep the affected feed black until an operator requests a fresh picture. | Rebuilding a reported device failure cannot remap a disconnected display or unblock a frozen Windows compositor. |
