@@ -1,3 +1,20 @@
+# RC37 validation record
+
+Installer SHA-256
+
+`80fce619e41f27e98cc9b645d7c5c5a0019f94eba37625c5497b61eb1505275b`
+
+Test certificate
+
+`sha256 Fingerprint=73:D0:3F:44:24:8C:C7:EF:D7:38:18:CE:18:F7:DB:4A:8D:E7:9F:C2:0B:0E:B5:7E:BC:3B:83:CC:5D:85:E8:AA`
+
+- This is a test-signed prerelease. SHA-256 Authenticode signatures were verified against the temporary self-signed certificate for the host, Direct3D renderer, installer and installed uninstaller. The certificate has no public trust chain or timestamp. Do not install it in a trust store. Trusted publisher signing is untested.
+- The C++ protocol test and Windows cross-build passed. Installer extraction matched the staged payload. Under Wine with simulated WebView2 registration, RC36 installed, upgraded to RC37 and matched both staged payloads. Removal passed.
+- Chromium ran the same 120 simulated 30 fps ticks against RC36 and RC37 with sample image caches invalidated each tick. For each disconnected wall and portrait preview, RC36 made 120 render calls in both modes. RC37 made 30 normally and 8 in Economy. With a simulated wall and active portrait job, both versions made 120 wall renders, 120 wall submissions and 120 portrait renders. These are function calls, not GPU measurements or receiver frame counts.
+- Tests covered elapsed-time rate calculation, timing percentiles, peak and over-budget counts, one-minute loss totals, redaction, counter resets and job replacement. Performance history, emergency release, camera ISO, workspace, multiview, pipeline, production, projection, mapping, broadcast, readiness, switcher, operator, graphics, playlist and input recovery checks passed.
+- The Performance panel screenshot illustrates synthetic timing samples and counters. It is not a hardware performance result.
+- This run used simulated sources and browser events. It did not verify a real WebView2 installation, GPU encoding, physical LED or stage screens, platform delivery or long-duration stability. Rehearse on the intended hardware and keep independent blackout available.
+
 # RC36 validation record
 
 Installer SHA-256

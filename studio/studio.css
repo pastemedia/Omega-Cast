@@ -1370,3 +1370,20 @@ dialog:has(.keyGrid) {width:min(780px,94vw)}
 .timedCue:has(input[type=checkbox]:not(:checked)) {opacity:.6}
 #runStop {color:var(--dim);font-size:11px}
 #runStop:empty {display:none}
+
+#panel:has(#performanceSummary) {width:min(790px,95vw)}
+#frameHealth {background:var(--bg);border-radius:12px;padding:14px;display:grid;gap:8px}
+#frameHealth p {margin:0}
+#phaseCosts > div {display:grid;grid-template-columns:82px 1fr 80px;align-items:center;font-size:13px;gap:10px}
+#phaseCosts progress {width:100%;accent-color:#63dcb0}
+#phaseCosts strong {text-align:right;font-variant-numeric:tabular-nums}
+#outputLoss:empty {display:none}
+#outputLoss {overflow:auto}
+#outputLoss table {width:100%;border-collapse:collapse;font-size:13px;text-align:right;font-variant-numeric:tabular-nums}
+#outputLoss th:first-child {text-align:left}
+#outputLoss td,#outputLoss th {padding:8px 4px;border-bottom:1px solid var(--line)}
+#content #performanceChart {aspect-ratio:900/156}
+#content:has(#performanceSummary) {gap:10px}
+#content:has(#performanceSummary) p {margin-block:3px}
+#frameHealth, #recentLoss {font-variant-numeric:tabular-nums}
+#frameHealth small, #outputLoss small {line-height:1.4}

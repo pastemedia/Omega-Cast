@@ -1,6 +1,55 @@
 'use strict'
 
 // Retain numerical samples only. Never export project, endpoint or device names.
+// Main-thread work only. GPU completion and encoder delivery are independent.
+class RenderWindow {
+  constructor() {
+    this.samples = new Float64Array(256)
+    this.reset()
+  }
+  reset() {
+    this.count = this.over = this.program = this.outputs = this.preview = this.peak = 0
+  }
+  add(start, programEnd, outputEnd, end, fps) {
+    const ms = end - start
+    this.samples[this.count++ % this.samples.length] = ms
+    this.program += programEnd - start
+    this.outputs += outputEnd - programEnd
+    this.preview += end - outputEnd
+    if (ms > 1000 / fps) this.over++
+    this.peak = Math.max(this.peak, ms)
+  }
+  read() {
+    const n = this.count
+    if (!n) return null
+    const sorted = this.samples.slice(0, Math.min(n, this.samples.length)).sort()
+    const round = v => Math.round(v * 100) / 100
+    const result = {
+      frames: n, overBudget: this.over,
+      p95Ms: round(sorted[Math.ceil(sorted.length * .95) - 1]),
+      peakMs: round(this.peak),
+      programMs: round(this.program / n),
+      outputsMs: round(this.outputs / n),
+      previewMs: round(this.preview / n),
+    }
+    this.reset()
+    return result
+  }
+}
+const renderWindow = new RenderWindow()
+let lastRateAt = performance.now(), lastMissed = 0
+function measuredRate(count, elapsedMs) {
+  return elapsedMs > 0 ? Math.round(count * 10000 / elapsedMs) / 10 : 0
+}
+function sampleRenderRate(now = performance.now()) {
+  const intervalMs = now - lastRateAt
+  lastRateAt = now
+  const rate = measuredRate(frames, intervalMs)
+  frames = 0
+  recordPerformance(rate, Date.now(), Math.round(intervalMs))
+  $('fps').textContent = rate + ' fps rendered'
+}
+
 const performanceHistory = []
 let systemSample = null
 function blackoutReason(h) {
@@ -48,7 +97,7 @@ function sampleEncoder(id, job, now) {
   }
   const prior = previousCounters.get(job)
   if (m) previousCounters.set(job, counters)
-  const delta = (k) => prior ? Math.max(0, counters[k] - prior[k]) : 0
+  const delta = (k) => m && prior ? Math.max(0, counters[k] - prior[k]) : 0
   return {
     slot: id === 'record' ? 0 : Number(id) + 1,
     native: !!job.pipeline,
@@ -59,6 +108,9 @@ function sampleEncoder(id, job, now) {
     ageMs: job.reportTime ? Math.max(0, now - job.reportTime) : null,
     queued: Number.isFinite(job.bytes) ? job.bytes : 0,
     ...counters,
+    reporting: !!m && !!prior,
+    newRepeats: delta('repeated'),
+    newReplaced: delta('replaced'),
     newSkips: delta('skipped'),
     newDrops: delta('dropped'),
   }
@@ -95,7 +147,7 @@ function previewStatus() {
 function showPreviewStatus() {
   if ($('previewStatus')) $('previewStatus').textContent = previewStatus()
 }
-function recordPerformance(fps, now = Date.now()) {
+function recordPerformance(fps, now = Date.now(), intervalMs = null) {
   const jobs = [...active.values()]
   const sending = jobs.filter((j) => j.policy && !j.retry && !j.stopping)
   const speeds = sending.map((j) => j.stats?.speed).filter(Number.isFinite)
@@ -114,6 +166,9 @@ function recordPerformance(fps, now = Date.now()) {
     target: P.fps,
     deferredThumbnails,
     missedSlots: framePacer.missed,
+    newMisses: Math.max(0, framePacer.missed - lastMissed),
+    intervalMs,
+    render: renderWindow.read(),
     reducedPreviews: framePacer.limited,
     cpu: machine?.cpu ?? null,
     gpu: machine?.gpu ?? null,
@@ -127,6 +182,7 @@ function recordPerformance(fps, now = Date.now()) {
     dropped: sending.reduce((n, j) => n + (j.stats?.dropped || 0), 0),
     latches: displayHealth().filter((d) => d.blackout).length,
   }
+  lastMissed = framePacer.missed
   performanceHistory.push(sample)
   while (
     performanceHistory.length > 300 ||
@@ -135,12 +191,64 @@ function recordPerformance(fps, now = Date.now()) {
     performanceHistory.shift()
   return sample
 }
+function showFrameHealth(s) {
+  const r = s.render
+  const budget = 1000 / s.target
+  $('frameCost').textContent = r
+    ? 'P95 ' + r.p95Ms.toFixed(1) + ' ms · Budget ' + budget.toFixed(1) +
+      ' ms · Peak ' + r.peakMs.toFixed(1) + ' ms'
+    : 'Waiting for frame timings'
+  $('frameLoss').textContent = s.newMisses + ' missed render slots' +
+    (r ? ' · ' + r.overBudget + ' of ' + r.frames + ' frames over budget' : '') +
+    (s.intervalMs ? ' in ' + (s.intervalMs / 1000).toFixed(2) + ' s' : '')
+  const phases = [['Program', r?.programMs], ['Outputs', r?.outputsMs], ['Previews', r?.previewMs]]
+  $('phaseCosts').innerHTML = r ? phases.map(([label, ms]) =>
+    '<div><span>' + label + '</span><progress max="' + budget + '" value="' +
+    ms + '"></progress><strong>' + ms.toFixed(1) + ' ms</strong></div>').join('') : ''
+  const recent = performanceHistory.filter(v => v.time > s.time - 60000)
+  const totals = recent.reduce((sum, v) => {
+    sum.missed += v.newMisses
+    for (const o of v.outputs) {
+      sum.drops += o.newDrops
+      sum.skips += o.newSkips
+    }
+    return sum
+  }, { missed: 0, drops: 0, skips: 0 })
+  $('recentLoss').textContent = 'Last minute · ' + totals.missed + ' render misses · ' +
+    totals.drops + ' encoder drops · ' + totals.skips + ' native skips'
+  const problem = s.outputs.some(o => o.retry || o.ageMs > 5500)
+  let note = ''
+  if (s.latches) note = 'A display is in blackout. Check display status before restoring it.'
+  else if (problem || s.stalled) note = 'Encoder progress interrupted. Check Broadcast monitor and the receiver.'
+  else if (s.outputs.some(o => o.newDrops || o.newSkips || o.queued > 8000000))
+    note = 'Output under pressure. Check encoder speed and the affected destination’s queue.'
+  else if (r && (s.newMisses || r.p95Ms > budget)) {
+    const busiest = phases.reduce((a,b) => a[1] >= b[1] ? a : b)[0]
+    note = r.p95Ms <= budget
+      ? 'Missed render slots with most frames inside budget. Check refresh rate and background activity.'
+      : busiest === 'Previews' ? 'Preview work is highest. Try Economy to reduce previews.'
+      : busiest === 'Outputs' ? 'Output work is highest. Review display resolution and simultaneous encodes.'
+      : 'Program work is highest. Check source resolution, keying and active effects.'
+  }
+  $('frameAdvice').textContent = note
+  $('frameAdvice').hidden = !note
+  $('outputLoss').innerHTML = s.outputs.length ? '<table><thead><tr><th>Output</th><th>Drops</th><th>Skips</th><th>Repeats</th><th>Replaced</th><th>Queue</th></tr></thead><tbody>' +
+    s.outputs.map(o => '<tr><th>' + (o.slot ? esc(targets[o.slot - 1].name) : 'Record') +
+      (o.retry ? ' · retry' : '') + '</th>' +
+      [o.newDrops, o.newSkips, o.newRepeats, o.newReplaced].map((v,i) =>
+        '<td' + (i < 2 && v ? ' class="notice"' : '') + '>' +
+        (o.reporting && (i === 0 || o.native) ? v : '—') + '</td>').join('') +
+      '<td>' + (o.queued / 1048576).toFixed(2) + ' MiB</td></tr>').join('') +
+    '</tbody></table><small>Changes since the last sample. Repeats can be intentional. A dash means unavailable or awaiting a baseline.</small>' : ''
+}
+
 function refreshPerformance() {
   if (!$('performanceSummary')) return
   showPreviewStatus()
   const data = performanceHistory,
     s = data.at(-1)
   if (!s) return
+  showFrameHealth(s)
   const pct = (v) => (v == null ? '—' : v + '%')
   const peak = (k) => Math.max(...data.map((x) => x[k]))
   $('performanceSummary').textContent =
@@ -161,7 +269,7 @@ function refreshPerformance() {
     s.stalled +
     ' stalled · ' +
     s.dropped +
-    ' dropped frames · ' +
+    ' stream drops total · ' +
     (s.slowest == null ? '—' : s.slowest.toFixed(2) + '×') +
     ' slowest stream · ' +
     s.outputs.reduce((n,o) => n + o.newSkips, 0) + ' new native skips · ' +
@@ -231,12 +339,15 @@ function performancePanel() {
   modal(
     'Performance · Last five minutes',
     '<div class="directorReadout" id="performanceSummary">Collecting samples…</div>' +
-      '<p><span style="color:#63e7b4">Render rate / target</span>　<span style="color:#ffbf68">System CPU</span>　<span style="color:#b39aff">Busiest GPU engine</span></p>' +
-      '<canvas id="performanceChart" width="900" height="156" style="width:100%;height:auto;border-radius:10px"></canvas><p id="performancePeak"></p><p id="performanceDetails"></p><div id="displayHealth"></div>' +
+      '<section id="frameHealth"><strong id="frameCost"></strong><p id="frameLoss"></p>' +
+      '<div id="phaseCosts"></div><small>Bars show average main-thread time. P95 covers 95% of measured frames. Timings exclude GPU completion and platform delivery.</small>' +
+      '<p id="frameAdvice" class="notice" hidden></p></section><strong id="recentLoss"></strong><div id="outputLoss"></div>' +
       '<label>Preview workload<select id="previewMode" onchange="choosePreviewMode(+this.value)">' +
       previewModes.map((name,i) => '<option value="' + i + '"' +
         (i === previewMode ? ' selected' : '') + '>' + name + '</option>').join('') +
       '</select></label><p id="previewStatus"></p>' +
+      '<p><span style="color:#63e7b4">Render rate / target</span>　<span style="color:#ffbf68">System CPU</span>　<span style="color:#b39aff">Busiest GPU engine</span></p>' +
+      '<canvas id="performanceChart" width="900" height="156" style="width:100%;height:auto;border-radius:10px"></canvas><p id="performancePeak"></p><p id="performanceDetails"></p><div id="displayHealth"></div>' +
       '<p>Adaptive reduces previews during sustained load. Economy limits previews to 10 fps and tiles to 2 fps. Program and display settings stay unchanged.</p>' +
       '<p>Rates measure software activity. Static screens intentionally repeat less often. Hardware readings require Windows counters. Gaps indicate missing samples.</p>' +
       row(

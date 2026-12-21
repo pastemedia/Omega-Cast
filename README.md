@@ -1,10 +1,10 @@
-# Omega Cast 0.2.0 RC36 · Windows 11 x64
+# Omega Cast 0.2.0 RC37 · Windows 11 x64
 
 Omega Cast is a Windows studio for LED walls, camera switching, recording and simultaneous landscape and portrait live streams.
 
 **Test-signed prerelease. Windows cannot verify the publisher.**
 
-**[Download the RC36 Windows installer](https://github.com/pastemedia/Omega-Cast/releases/download/v0.2.0-rc.36/Omega-Cast-Setup-RC36-x64.exe)** · [Release notes and checksum](https://github.com/pastemedia/Omega-Cast/releases/tag/v0.2.0-rc.36) · [Comparison](packaging/COMPARISON.md) · [Validation](packaging/VALIDATION.md) · [Build guide](packaging/BUILD.md)
+**[Download the RC37 Windows installer](https://github.com/pastemedia/Omega-Cast/releases/download/v0.2.0-rc.37/Omega-Cast-Setup-RC37-x64.exe)** · [Release notes and checksum](https://github.com/pastemedia/Omega-Cast/releases/tag/v0.2.0-rc.37) · [Comparison](packaging/COMPARISON.md) · [Validation](packaging/VALIDATION.md) · [Build guide](packaging/BUILD.md)
 
 ![Omega Cast Studio](docs/studio.png)
 
@@ -12,9 +12,33 @@ This release candidate is for controlled rehearsals. Keep an independent hardwar
 
 ## Install
 
-1. Open Omega-Cast-Setup-RC36-x64.exe on a Windows 11 x64 computer with at least 3 GB free space. Close the old studio first. Setup is per user. It contains the .NET 10 runtime, Microsoft WebView2 x64 offline installer, FFmpeg 9.1, OmegaRenderer and the entire studio. Existing suitable WebView2 installations are reused. Windows provides Direct3D 11 and the graphics drivers. No separate package download is required.
-2. Launch Omega Cast from Start and open Preflight. For the first rehearsal use the sample project, no network, and an extended display without an audience. RC36 uses a self-signed Authenticode test certificate. Windows cannot confirm the publisher. Do not install the test certificate in any trust store. Observe your Windows security policies.
+1. Open Omega-Cast-Setup-RC37-x64.exe on a Windows 11 x64 computer with at least 3 GB free space. Close the old studio first. Setup is per user. It contains the .NET 10 runtime, Microsoft WebView2 x64 offline installer, FFmpeg 9.1, OmegaRenderer and the entire studio. Existing suitable WebView2 installations are reused. Windows provides Direct3D 11 and the graphics drivers. No separate package download is required.
+2. Launch Omega Cast from Start and open Preflight. For the first rehearsal use the sample project, no network, and an extended display without an audience. RC37 uses a self-signed Authenticode test certificate. Windows cannot confirm the publisher. Do not install the test certificate in any trust store. Observe your Windows security policies.
 3. Uninstall via Settings → Apps. The previous portable preview, if present, is a separate copy. Uninstall keeps project state in %LOCALAPPDATA%\OmegaCast, your recordings, Windows credentials and the shared Microsoft WebView2 runtime. Forget saved keys in Go Live or Windows Credential Manager before decommissioning a machine.
+
+## Frame timing and output diagnostics
+
+[Performance panel with simulated workload and encoder counters](docs/performance37.png)
+
+Open Broadcast monitor → Performance. The header divides completed studio
+frames by the actual sampling interval. Compare P95 with the frame budget
+(33.3 ms at 30 fps). P95 is the time within which 95% of measured frames
+finished their main-thread work. The bars show average time per frame spent
+on Program, output preparation and operator previews. GPU completion and
+platform delivery are outside these measurements.
+
+- Render misses count unused studio frame slots. They can occur even when
+  render work is short, for example when the display refresh rate is too low.
+- Drops come from FFmpeg. Skips, repeats and replaced pictures come from the
+  native video pipeline. Repeated pictures can be intentional. Do not add
+  these counters together as a viewer loss estimate.
+- The output table shows changes since the previous sample. A new attempt
+  needs a baseline. The last-minute summary includes observed changes across
+  attempts. Export report retains up to five minutes of samples using output
+  slot numbers. Confirm delivery on the receiver.
+- In Multiview, disconnected Wall A and portrait previews now render on tile
+  refreshes. Active outputs retain their normal scheduling. Economy also
+  limits the operator camera draft without throttling processed ISO recording.
 
 ## Timed playlists and presentation controls
 

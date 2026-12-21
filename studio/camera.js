@@ -365,7 +365,6 @@ function rotateAngle(cycle) {
   toast('Rotation stopped · no other shot available')
 }
 function cameraFrames() {
-  if ($('cameraView') && $('panel').open) drawCameraDraft($('cameraView'))
   for (const job of active.values()) {
     if (!job.isoCanvas || job.stopping) continue
     const canvas = job.isoCanvas,

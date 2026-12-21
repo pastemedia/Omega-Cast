@@ -1,4 +1,4 @@
-# Omega Cast RC36 · Operator workflow comparison
+# Omega Cast RC37 · Operator workflow comparison
 
 This review compares documented features with RC1 source behaviour. It does not benchmark encoding speed or rank competitors by reliability.
 
@@ -318,3 +318,13 @@ This comparison describes operator tasks. Omega Cast keeps a short in-memory pic
 | ProPresenter stage operation | Advance Preview with the clicker, confirm the live slide is unchanged and resume the timer. |
 
 The wall clock controls a single run. File lengths are a starting point for cue timing. Rehearse transitions and media restart behavior before using the playlist on air.
+
+## RC37 diagnostic workflows
+
+| Reference workflow | Omega Cast rehearsal |
+| --- | --- |
+| OBS Studio statistics | Compare missed studio slots with drops reported by each encoder. Confirm actual delivery at the receiver. |
+| vMix performance monitoring | Compare the main-thread frame budget with P95 work time. Check queue size and native skips while recording and streaming. |
+| ProPresenter screen monitoring | Verify that connected walls and stage remain responsive while reducing operator previews. |
+
+These checks describe workflows. They are not cross-product speed measurements.

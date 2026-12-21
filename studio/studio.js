@@ -989,6 +989,7 @@ const framePacer = new FramePacer()
 function frame(now) {
   requestAnimationFrame(frame)
   if (!framePacer.due(now, P.fps)) return
+  const workStart = performance.now()
   let delta = now - last
   last = now
   frames++
@@ -998,19 +999,23 @@ function frame(now) {
   }
   fade = Math.min(1, Math.max(0, fade + ((fadeTarget ? 1 : -1) * delta) / 500))
   draw($('program'), P.scenes[P.program], true)
+  const programEnd = performance.now()
   ingestFrame()
   pluginFrame(now)
   drawStage()
-  drawOutputs()
+  const tilesDue = framePacer.tiles(now)
+  drawOutputs(tilesDue)
   if (nativeProgram || nativeStreams) publishPictures(now)
   cameraFrames()
+  const outputEnd = performance.now()
   if (framePacer.preview(now)) {
+    if ($('cameraView') && $('panel').open) drawCameraDraft($('cameraView'))
     draw($('preview'), previewScene())
     if ($('inspect')) draw($('inspect'), draft())
     if ($('graphicPreview')) previewGraphic(now)
   }
   if (frames % 4 === 1) meters()
-  if (framePacer.tiles(now)) {
+  if (tilesDue) {
     if (!multiview)
       drawThumbnails(
         framePacer.limited
@@ -1021,6 +1026,7 @@ function frame(now) {
     boardFrames()
     runnerFrames()
   }
+  renderWindow.add(workStart, programEnd, outputEnd, performance.now(), P.fps)
 }
 let relink = -1
 function pick(i = -1) {

@@ -162,13 +162,16 @@ function settings() {
       ),
   )
 }
-function drawOutputs() {
+function drawOutputs(tilesDue = true) {
+  // Detached multiview feeds have no consumer between tile refreshes.
+  // Active encoders, native displays and the output designer keep priority.
+  const boardDue = multiview && tilesDue
   renderWallB()
   renderMapPreview()
   if (
-    multiview ||
+    boardDue ||
     $('portrait') ||
-    targets.some((t, i) => t.vertical && active.has(String(i)))
+    targets.some((t, i) => active.has(String(i)) && (t.vertical || active.get(String(i)).canvas === portrait))
   ) {
     draw(
       portrait,
@@ -177,10 +180,10 @@ function drawOutputs() {
     )
     $('portrait')?.getContext('2d').drawImage(portrait, 0, 0, 180, 320)
   }
-  if (!multiview && !wallWindow && !$('led')) return
+  if (!boardDue && !wallWindow && !outputBuffer && !$('led')) return
   // A busy native wall owns the previous frame. Maintain heartbeat and
   // emergency handling without compositing a 4K picture nobody can read.
-  if (outputBuffer?.header[0] && wallMode === 'Live' && !multiview && !$('led'))
+  if (outputBuffer?.header[0] && wallMode === 'Live' && !boardDue && !$('led'))
     return submitFrame(true)
   if (led.width !== P.width || led.height !== P.height) {
     led.width = P.width
@@ -1124,10 +1127,8 @@ setInterval(() => {
       $('performanceSummary'))
   )
     post('systemLoad')
-  recordPerformance(frames)
+  sampleRenderRate()
   refreshPerformance()
-  $('fps').textContent = frames + ' fps rendered'
-  frames = 0
 }, 1000)
 initRenderer()
 post('info')

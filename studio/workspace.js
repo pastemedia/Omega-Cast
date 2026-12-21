@@ -291,7 +291,7 @@ window.addEventListener('error', () => faultCount++)
 window.addEventListener('unhandledrejection', () => faultCount++)
 function diagnosticReport() {
   return {
-    release: 'RC36',
+    release: 'RC37',
     displays: displayHealth(),
     performance: performanceHistory.slice(),
     time: new Date().toISOString(),
