@@ -196,6 +196,7 @@ async function load(p) {
   resetDirector()
   resetPresentation()
   resetPlugins()
+  resetGraphics()
   layers.forEach((_, i) => clearLayer(i))
   stageMessage = ''
   scenePage = 0
@@ -720,8 +721,10 @@ function draw(canvas, s, program = false, fit) {
     media[s?.bg] instanceof HTMLVideoElement ||
     media[s?.src] instanceof HTMLVideoElement ||
     media[s?.pip] instanceof HTMLVideoElement
+  const feed = graphicFeed(canvas)
   const signature = [
     revision,
+    feed,
     s?.src,
     media[s?.src]?.naturalWidth,
     media[s?.pip]?.naturalWidth,
@@ -733,6 +736,7 @@ function draw(canvas, s, program = false, fit) {
     canvas.height,
   ].join(':')
   const force =
+    movingGraphics(feed) ||
     (program && replay.armed) ||
     canvas.id === 'inspect' ||
     ((canvas.isWall ||
@@ -807,6 +811,7 @@ function draw(canvas, s, program = false, fit) {
       })
   }
   if (score.live && program) paintScore(c, w, h)
+  if (feed >= 0) paintFeed(c, feed, w, h)
   if (program && fade) {
     c.fillStyle = 'rgba(0,0,0,' + fade + ')'
     c.fillRect(0, 0, w, h)
@@ -830,6 +835,7 @@ function frame(now) {
   pluginFrame(now)
   drawStage()
   drawOutputs()
+  if ($('graphicPreview')) previewGraphic(now)
   if (frames % 4 === 1) {
     if (!multiview)
       P.sources.forEach((s, i) => {

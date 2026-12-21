@@ -46,10 +46,21 @@ int wmain(int argc,wchar_t**argv){
  auto red=sample();paint(Hold,500);auto held=sample();
  paint(Bars,500);auto bars=sample();paint(Black,500);auto black=sample();
  paint(Picture,500);h->emergency=1;paint(Picture,500);auto latch=sample();
- h->emergency=0;paint(Picture,500);Sleep(3400);auto stale=sample();
+ h->emergency=0;paint(Picture,500);
+ // Time the actual visible change and retain the original 3400 ms deadline.
+ const auto stopped=GetTickCount64();
+ Sleep(2700);
+ auto stale=sample();
+ const bool recovered=stale==red;
+ while(stale!=0 && GetTickCount64()-stopped<6000){
+   Sleep(20);
+   HDC dc=GetDC(nullptr);stale=GetPixel(dc,64,70);ReleaseDC(nullptr,dc);
+ }
+ const auto blackoutMs=GetTickCount64()-stopped;
+ printf("Stale-feed blackout observed at %llu ms after final heartbeat loop, pixel %06lx\n",blackoutMs,stale);
  h->stop=1;
  if(WaitForSingleObject(pi.hProcess,3000)!=WAIT_OBJECT_0)return 6;
  printf("Uploads %d presents %u last picture %u interval %u ms\n",int(h->presented),unsigned(h->presents),unsigned(h->completedId),unsigned(h->intervalMs));
  if(!h->completedId||!h->completedMs||!h->presents||(h->timingSequence&1))return 11;
- return red==RGB(255,0,0)&&held==red&&bars==RGB(255,255,255)&&black==0&&latch==0&&stale==0&&h->presented>0?0:7;
+ return red==RGB(255,0,0)&&held==red&&bars==RGB(255,255,255)&&black==0&&latch==0&&recovered&&stale==0&&blackoutMs<=3400&&h->presented>0?0:7;
 }

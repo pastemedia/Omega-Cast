@@ -1255,3 +1255,24 @@ dialog:has(#audioStrips) {width:min(1060px,96vw)}
 #content .deskControl input {padding:0;height:20px;width:100%;min-width:0;accent-color:var(--blue)}
 .audioTools .deskControl {margin-left:auto!important;flex:1;max-width:360px}
 #audioStrips section button {margin-top:10px}
+
+dialog:has(.gfxDesk){width:min(1150px,96vw)}
+.gfxDesk {display:grid;grid-template-columns:minmax(0,1.9fr) minmax(310px,1fr);gap:22px}
+#gfxStatus {display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:4px}
+#gfxStatus button {height:auto;display:grid;text-align:left;justify-content:stretch;gap:4px;padding:12px;min-width:0}
+#gfxStatus button[aria-pressed=true] {box-shadow:inset 0 0 0 2px var(--blue);background:var(--sel)}
+#gfxStatus small {font-size:11px;overflow:hidden;text-overflow:ellipsis}
+.gfxStage {background:#090a10;border-radius:12px;overflow:hidden;aspect-ratio:16/9;display:flex;align-items:center;justify-content:center}
+#content #graphicPreview {max-height:100%;max-width:100%;width:auto;height:auto;touch-action:none;cursor:move;border:0;margin:auto}
+#gfxTools {display:flex;flex-direction:column;gap:11px}
+.gfxActions,.gfxColors {display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.gfxActions button {flex:1}
+#content .gfxColors label {flex:1;display:grid;grid-template-columns:1fr;gap:5px}
+#content .gfxColors input {width:100%;padding:2px 5px;cursor:pointer}
+#content .gfxDesk p {margin:10px 0;font-size:12px}
+#content .gfxBank label > * {width:69%}
+.gfxBank {display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:8px;margin-top:18px;padding:14px;background:var(--bg);border-radius:12px}
+.gfxBank button:last-child {grid-column:span 2}
+.gfxBank label {min-width:0}
+.gfxBank :is(input,select) {min-width:0}
+@media(max-width:810px){.gfxDesk{grid-template-columns:1fr}#gfxStatus{grid-template-columns:1fr 1fr}}

@@ -75,6 +75,9 @@ struct Pipeline {
             check(create(D3D_DRIVER_TYPE_WARP));
             software=true;
         }
+        // Keep stale pictures from queuing ahead of a safety blackout.
+        ComPtr<IDXGIDevice1> latency;
+        if(SUCCEEDED(device.As(&latency))) latency->SetMaximumFrameLatency(1);
         ComPtr<IDXGIFactory> factory;
         check(swap->GetParent(IID_PPV_ARGS(&factory)));
         check(factory->MakeWindowAssociation(hwnd,DXGI_MWA_NO_ALT_ENTER));
@@ -120,6 +123,16 @@ struct Pipeline {
         context->UpdateSubresource(texture.Get(),0,nullptr,data,w*4,0);
     }
     bool draw(Mode mode,UINT gain,UINT gamma){
+        if(mode==Black){
+            // Discard queued flip frames on entry. Return to paced presents
+            // while black so an idle wall cannot spin at full CPU.
+            constexpr float black[]={0.f,0.f,0.f,1.f};
+            context->ClearRenderTargetView(target.Get(),black);
+            const HRESULT status=swap->Present(oldMode==Black ? 1 : 0,0);
+            oldMode=Black;
+            check(status);
+            return status==S_OK;
+        }
         if(mode!=oldMode || gain!=oldGain || gamma!=oldGamma){
             float values[]={float(mode),std::min(gain,150u)/100.f,std::clamp(gamma,50u,250u)/100.f,0};
             context->UpdateSubresource(params.Get(),0,nullptr,values,0,0);

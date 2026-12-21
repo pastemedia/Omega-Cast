@@ -249,7 +249,7 @@ function createMapper() {
   }
 }
 let projectWall
-function compositeWall(target, route, m) {
+function compositeWall(target, route, m, index = 0) {
   const scale =
     target.id === 'mapImage'
       ? Math.min(1, 960 / Math.max(P.width, P.height))
@@ -258,6 +258,7 @@ function compositeWall(target, route, m) {
     h = Math.max(1, Math.round(P.height * scale))
   const raw = (target.raw ??= surface(w, h))
   raw.isWall = true
+  raw.wallIndex = index
   if (raw.width !== w || raw.height !== h) {
     raw.width = w
     raw.height = h
@@ -277,13 +278,15 @@ function compositeWall(target, route, m) {
   target.cached = raw.cached
 }
 function drawWall(target, index) {
+  target.isWall = true
+  target.wallIndex = index
   const route = index ? P.wallB : P.wall
   if (!P.maps[index].enabled) {
     draw(target, P.scenes[route < 0 ? P.program : route], route < 0, P.fit)
     return
   }
   try {
-    compositeWall(target, route, P.maps[index])
+    compositeWall(target, route, P.maps[index], index)
   } catch {
     target.getContext('2d').fillStyle = 'black'
     target.getContext('2d').fillRect(0, 0, target.width, target.height)
@@ -650,7 +653,7 @@ function renderMapPreview() {
   mapping.updated = now
   mapping.dirty = false
   try {
-    compositeWall(canvas, route, m)
+    compositeWall(canvas, route, m, mapping.index)
   } catch {
     mapping.failed = true
     $('mapError').textContent = 'Mapping unavailable · check WebGL 2'

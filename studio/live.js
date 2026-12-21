@@ -12,7 +12,10 @@ function clearLayer(i) {
   layerStatus()
 }
 function layerStatus() {
-  $('layers').classList.toggle('danger', !!onAir.size || !!pluginLive)
+  $('layers').classList.toggle(
+    'danger',
+    !!onAir.size || !!pluginLive || graphicsLive(),
+  )
   layers.forEach((_, i) => {
     const button = $('clearLayer' + i)
     if (!button) return
@@ -30,7 +33,10 @@ function layerPanel(i = 0) {
   const item = P.layers?.[i] || {}
   modal(
     'Live overlays',
-    btn('Graphics plugins', 'pluginPanel()') +
+    row(
+      btn(icon('palette') + 'Graphics Studio', 'graphicsDesk()', 'blue'),
+      btn('Graphics plugins', 'pluginPanel()'),
+    ) +
       '<div class="layerTabs">' +
       layers
         .map(
@@ -77,7 +83,7 @@ function layerPanel(i = 0) {
       '<div class="row">' +
       btn('Save preset', 'sendLayer(' + i + ',false)') +
       btn('Take overlay', 'sendLayer(' + i + ',true)', 'blue') +
-      btn('Clear all', 'layers.forEach((_,i)=>clearLayer(i))') +
+      btn('Clear all', 'layers.forEach((_,i)=>clearLayer(i));clearGraphics()') +
       '</div>',
   )
   const demo = $('layerDemo')

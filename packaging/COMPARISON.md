@@ -1,4 +1,4 @@
-# Omega Cast RC16 · Operator workflow comparison
+# Omega Cast RC17 · Operator workflow comparison
 
 This review compares documented features with RC1 source behaviour. It does not benchmark encoding speed or rank competitors by reliability.
 
@@ -136,3 +136,11 @@ These comparisons describe workflow coverage. They do not measure relative uptim
 | [OBS Studio audio filters](https://obsproject.com/kb/audio-filters) and [multiple audio track recording](https://obsproject.com/kb/multiple-audio-track-recording-guide) | Three group strips with parametric EQ, noise gate, compression and delay. Record microphone, media, screen audio and the stereo mix together. | Fixed group assignments. Each stereo pair is a separate Opus file. Check encoder alignment before editing. |
 | [vMix audio mixer](https://www.vmix.com/help28/AudioMixer.html) | Independent sends, pan and sample limits for Live, Record, Venue and Monitor. Monitor solo leaves the other sends alone. | Session controls and four fixed buses. Check headroom on stems taken before the Record limiter. |
 | [ProPresenter](https://support.renewedvision.com/) venue and broadcast workflows | Separate venue playback device, headphone monitoring and adjustable group delays. | Rehearse device permissions, physical routing and observed lip sync. There is no automatic device latency calibration. |
+
+## RC17 live graphics
+
+| Reference workflow | Omega Cast workflow | Limits to check |
+|---|---|---|
+| [OBS Studio sources](https://obsproject.com/kb/sources-guide) and filters | Compose a title, moving text and a library watermark on top of the selected feed. The original scene stays unchanged. | Studio has three fixed layers per output. Verify stacking with existing scene titles, scores and plugins. |
+| [vMix titles](https://www.vmix.com/help28/) | Drag a lower third, choose its entrance, set an optional clear time and recall named designs without editing a live title. | Templates are specific to Omega Cast. There is no GT project import or freeform keyframe timeline. |
+| [ProPresenter](https://support.renewedvision.com/) audience and stage workflows | Choose Program, Portrait, Wall A or Wall B independently. Wall graphics enter the LED mapper before calibration. Stage notes stay separate. | Test real LED aspect ratios, fonts and hardware latency. Draft view shows the assigned scene before final output processing. |

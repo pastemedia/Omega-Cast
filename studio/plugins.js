@@ -10,7 +10,7 @@ function stopPlugin(slot) {
   if (slot === pluginLive) {
     pluginLive = null
     revision++
-    $('layers').classList.toggle('danger', !!onAir.size)
+    layerStatus()
   }
   pluginStatus()
 }

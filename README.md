@@ -1,10 +1,10 @@
-# Omega Cast 0.2.0 RC16 · Windows 11 x64
+# Omega Cast 0.2.0 RC17 · Windows 11 x64
 
 Omega Cast is a Windows studio for LED walls, camera switching, recording and simultaneous landscape and portrait live streams.
 
 **Test-signed prerelease. Windows cannot verify the publisher.**
 
-**[Download the RC16 Windows installer](https://github.com/pastemedia/Omega-Cast/releases/download/v0.2.0-rc.16/Omega-Cast-Setup-RC16-x64.exe)** · [Release notes and checksum](https://github.com/pastemedia/Omega-Cast/releases/tag/v0.2.0-rc.16) · [Comparison](packaging/COMPARISON.md) · [Validation](packaging/VALIDATION.md) · [Build guide](packaging/BUILD.md)
+**[Download the RC17 Windows installer](https://github.com/pastemedia/Omega-Cast/releases/download/v0.2.0-rc.17/Omega-Cast-Setup-RC17-x64.exe)** · [Release notes and checksum](https://github.com/pastemedia/Omega-Cast/releases/tag/v0.2.0-rc.17) · [Comparison](packaging/COMPARISON.md) · [Validation](packaging/VALIDATION.md) · [Build guide](packaging/BUILD.md)
 
 ![Omega Cast Studio](docs/studio.png)
 
@@ -12,9 +12,21 @@ This release candidate is for controlled rehearsals. Keep an independent hardwar
 
 ## Install
 
-1. Open Omega-Cast-Setup-RC16-x64.exe on a Windows 11 x64 computer with at least 3 GB free space. Close the old studio first. Setup is per user. It contains the .NET 10 runtime, Microsoft WebView2 x64 offline installer, FFmpeg 9.1, OmegaRenderer and the entire studio. Existing suitable WebView2 installations are reused. Windows provides Direct3D 11 and the graphics drivers. No separate package download is required.
-2. Launch Omega Cast from Start and open Preflight. For the first rehearsal use the sample project, no network, and an extended display without an audience. RC16 uses a self-signed Authenticode test certificate. Windows cannot confirm the publisher. Do not install the test certificate in any trust store. Observe your Windows security policies.
+1. Open Omega-Cast-Setup-RC17-x64.exe on a Windows 11 x64 computer with at least 3 GB free space. Close the old studio first. Setup is per user. It contains the .NET 10 runtime, Microsoft WebView2 x64 offline installer, FFmpeg 9.1, OmegaRenderer and the entire studio. Existing suitable WebView2 installations are reused. Windows provides Direct3D 11 and the graphics drivers. No separate package download is required.
+2. Launch Omega Cast from Start and open Preflight. For the first rehearsal use the sample project, no network, and an extended display without an audience. RC17 uses a self-signed Authenticode test certificate. Windows cannot confirm the publisher. Do not install the test certificate in any trust store. Observe your Windows security policies.
 3. Uninstall via Settings → Apps. The previous portable preview, if present, is a separate copy. Uninstall keeps project state in %LOCALAPPDATA%\OmegaCast, your recordings, Windows credentials and the shared Microsoft WebView2 runtime. Forget saved keys in Go Live or Windows Credential Manager before decommissioning a machine.
+
+## Graphics Studio
+
+Open **Overlays → Graphics Studio**. Choose Program, Portrait, Wall A or Wall B, then choose Lower third, Ticker or Logo. Each output has three independent live layers and separate drafts. Program includes recording and landscape streams. Wall graphics are applied before LED mapping in Live mode. The stage display has no Graphics Studio layers.
+
+- Drag in the draft view to position a graphic. The view shows the assigned scene with other Studio layers. It omits transitions, mapping, plugins and final output processing. Set font, weight, scale, gradient, accent, opacity and width. Ticker speed is measured as a percentage of screen width per second.
+- Choose Cut, Fade, Slide or Reveal. **Replay motion** runs only in the draft. **Take to** replaces the selected layer on the named feed. A positive duration clears it automatically. Zero keeps it live until cleared. Hold preserves the captured wall picture. Use the wall's Blackout control for an emergency.
+- For a watermark, import an image through Media library first. Choose Logo and select the image. Transparent PNGs work best. Taking a logo snapshots the current image at up to 2,048 pixels on its longest side. Relink the image and take it again to update it.
+- Save up to 32 named templates per show. Load a template into the selected output's draft to reuse it. Templates reference library images. Export a portable show to include cached originals. Live states and unsaved drafts reset on show load.
+- **Clear layer** removes the selected graphic. **Clear all Studio graphics** clears all four feeds. **Clear all** in Overlays clears both the original overlays and Studio graphics. Clear third-party plugins separately.
+
+![Graphics Studio](docs/graphics.png)
 
 ## Audio Studio
 
