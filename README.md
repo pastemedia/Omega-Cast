@@ -1,10 +1,10 @@
-# Omega Cast 0.2.0 RC24 · Windows 11 x64
+# Omega Cast 0.2.0 RC25 · Windows 11 x64
 
 Omega Cast is a Windows studio for LED walls, camera switching, recording and simultaneous landscape and portrait live streams.
 
 **Test-signed prerelease. Windows cannot verify the publisher.**
 
-**[Download the RC24 Windows installer](https://github.com/pastemedia/Omega-Cast/releases/download/v0.2.0-rc.24/Omega-Cast-Setup-RC24-x64.exe)** · [Release notes and checksum](https://github.com/pastemedia/Omega-Cast/releases/tag/v0.2.0-rc.24) · [Comparison](packaging/COMPARISON.md) · [Validation](packaging/VALIDATION.md) · [Build guide](packaging/BUILD.md)
+**[Download the RC25 Windows installer](https://github.com/pastemedia/Omega-Cast/releases/download/v0.2.0-rc.25/Omega-Cast-Setup-RC25-x64.exe)** · [Release notes and checksum](https://github.com/pastemedia/Omega-Cast/releases/tag/v0.2.0-rc.25) · [Comparison](packaging/COMPARISON.md) · [Validation](packaging/VALIDATION.md) · [Build guide](packaging/BUILD.md)
 
 ![Omega Cast Studio](docs/studio.png)
 
@@ -12,9 +12,17 @@ This release candidate is for controlled rehearsals. Keep an independent hardwar
 
 ## Install
 
-1. Open Omega-Cast-Setup-RC24-x64.exe on a Windows 11 x64 computer with at least 3 GB free space. Close the old studio first. Setup is per user. It contains the .NET 10 runtime, Microsoft WebView2 x64 offline installer, FFmpeg 9.1, OmegaRenderer and the entire studio. Existing suitable WebView2 installations are reused. Windows provides Direct3D 11 and the graphics drivers. No separate package download is required.
-2. Launch Omega Cast from Start and open Preflight. For the first rehearsal use the sample project, no network, and an extended display without an audience. RC24 uses a self-signed Authenticode test certificate. Windows cannot confirm the publisher. Do not install the test certificate in any trust store. Observe your Windows security policies.
+1. Open Omega-Cast-Setup-RC25-x64.exe on a Windows 11 x64 computer with at least 3 GB free space. Close the old studio first. Setup is per user. It contains the .NET 10 runtime, Microsoft WebView2 x64 offline installer, FFmpeg 9.1, OmegaRenderer and the entire studio. Existing suitable WebView2 installations are reused. Windows provides Direct3D 11 and the graphics drivers. No separate package download is required.
+2. Launch Omega Cast from Start and open Preflight. For the first rehearsal use the sample project, no network, and an extended display without an audience. RC25 uses a self-signed Authenticode test certificate. Windows cannot confirm the publisher. Do not install the test certificate in any trust store. Observe your Windows security policies.
 3. Uninstall via Settings → Apps. The previous portable preview, if present, is a separate copy. Uninstall keeps project state in %LOCALAPPDATA%\OmegaCast, your recordings, Windows credentials and the shared Microsoft WebView2 runtime. Forget saved keys in Go Live or Windows Credential Manager before decommissioning a machine.
+
+## Recording and sync
+
+- **Settings → Record Program directly to H.264 / Opus MKV** appears when WebView2 reports support. Apply before recording. This session-only option bypasses VP8 for Program and leaves the stream encoder, ISO recordings and audio stems unchanged. WebView2 selects the encoder. Hardware acceleration depends on the device. Check playback on your intended system.
+- Continuous direct recording keeps a Matroska capture and attempts a second, indexed MKV after stop. Allow space for both files. The default remains VP8 WebM with an MKV copy. Segmented recordings use the selected codec and write numbered MKVs only.
+- On Windows, Program transfers compressed chunks through a reusable 4 MiB shared buffer. Each write must finish before reuse. Large chunks and unavailable shared buffers use the existing message transport.
+- **Settings → Export audio-clock MP4** creates a separate `.sync.mp4` for the latest completed continuous Program recording in this session. It uses the audio timeline, resamples to 48 kHz and produces 30 fps video. It can repeat a picture across gaps or trim video after the audio ends. It cannot reconstruct missing sound or motion, or correct a microphone offset already present in the source. Keep the originals. Use a sync slate to verify the result.
+- Walls retry a static picture that has no presentation acknowledgement after 250 ms. Stage and Wall B publish their display mode before handing off pixels. Heartbeat loss and device failures still require manual release.
 
 ## Frame pacing and display recovery
 

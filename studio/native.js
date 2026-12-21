@@ -36,6 +36,18 @@ function releaseFrameBuffer() {
 function initRenderer() {
   native?.addEventListener('sharedbufferreceived', (event) => {
     const memory = event.getBuffer()
+    if (event.additionalData.role === 'recording') {
+      const job = active.get('record')
+      if (
+        !job ||
+        job.transfer ||
+        job.session !== event.additionalData.session ||
+        memory.byteLength !== 4 * 1024 * 1024
+      )
+        return native.releaseBuffer(memory)
+      job.transfer = memory
+      return
+    }
     if (event.additionalData.role === 'srt') return receiveBuffer(memory)
     if (event.additionalData.role === 'second')
       return secondReady(memory, event.additionalData)
@@ -67,6 +79,15 @@ function initRenderer() {
     )
   })
 }
+// Pending clears on upload, before scanout. Avoid losing a static picture
+// if it was discarded during blackout release, without flooding a slow GPU.
+function staticDelivered(port, signature, now = performance.now()) {
+  return (
+    signature &&
+    signature === port.last &&
+    (port.header[11] === port.header[10] || now - port.sentAt < 250)
+  )
+}
 function submitFrame(skipPixels = false) {
   if (!outputBuffer) return
   const { header, pixels } = outputBuffer
@@ -85,8 +106,7 @@ function submitFrame(skipPixels = false) {
     stats.skipped++
     return
   }
-  if (led.cached && led.cached === outputBuffer.last && wallMode === 'Live')
-    return
+  if (wallMode === 'Live' && staticDelivered(outputBuffer, led.cached)) return
   try {
     const { width, height } = led
     const data = led.getContext('2d').getImageData(0, 0, width, height)
@@ -94,6 +114,7 @@ function submitFrame(skipPixels = false) {
     header[1] = width
     header[2] = height
     outputBuffer.last = wallMode === 'Live' ? led.cached : null
+    outputBuffer.sentAt = performance.now()
     header[10] = outputFrameId
     header[0] = 1
   } catch {

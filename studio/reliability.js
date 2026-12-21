@@ -89,7 +89,11 @@ function reliabilityPanel() {
         'Program recording',
         'segmentMode',
         segmentMinutes.map((n) =>
-          n ? n + ' min MKV segments' : 'WebM + MKV after stop',
+          n
+            ? n + ' min MKV segments'
+            : directRecording
+              ? 'Direct H.264 MKV + indexed copy'
+              : 'WebM + MKV after stop',
         ),
         segmentChoice,
         active.has('record')
@@ -123,7 +127,11 @@ function healthSignal(j) {
   if (j.stopping) return 'Finalizing'
   if (j.bytes > 8000000) return 'Queue growing'
   if (!targets[j.id])
-    return j.segment ? 'MKV · ' + j.segment + ' min segments' : 'Local file'
+    return j.segment
+      ? 'MKV · ' + j.segment + ' min segments'
+      : directRecording
+        ? 'H.264 MKV'
+        : 'Local file'
   if (!navigator.onLine) return 'Network offline'
   if (!j.reportTime) return 'Starting encoder'
   if (Date.now() - j.reportTime > 5500) return 'Progress stalled'

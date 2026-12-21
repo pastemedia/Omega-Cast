@@ -374,16 +374,17 @@ function renderWallB() {
       canvas.cached = null
     }
     drawWall(canvas, 1)
-    if (b.mode !== 'Live' || (canvas.cached && canvas.cached === b.last)) return
+    if (b.mode !== 'Live' || staticDelivered(b, canvas.cached)) return
     b.pixels.set(
       canvas.getContext('2d').getImageData(0, 0, P.width, P.height).data,
     )
     h[1] = P.width
     h[2] = P.height
     b.last = canvas.cached
+    b.sentAt = performance.now()
     h[10] = outputFrameId
-    h[0] = 1
     h[3] = 0
+    h[0] = 1
   } catch {
     setSecond('Blackout')
     toast('Could not transfer Wall B frame')

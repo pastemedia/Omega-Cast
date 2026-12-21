@@ -1,9 +1,68 @@
 using System.Diagnostics;
+using System.Text.Json;
+using Microsoft.Web.WebView2.Core;
 using System.Globalization;
 
 sealed partial class Studio
 {
-    bool recovering;
+    bool recovering, exporting;
+    const int TransferCapacity = 4 * 1024 * 1024;
+
+    void OfferRecordingBuffer(Sink sink, JsonElement message)
+    {
+        if (!message.TryGetProperty("session", out var token) || !token.TryGetInt32(out sink.Session)) return;
+        try
+        {
+            var core = view.CoreWebView2;
+            sink.Transfer = core.Environment.CreateSharedBuffer(TransferCapacity);
+            core.PostSharedBufferToScript(sink.Transfer, CoreWebView2SharedBufferAccess.ReadWrite,
+                JsonSerializer.Serialize(new { role = "recording", session = sink.Session }));
+        }
+        catch
+        {
+            sink.Transfer?.Dispose();
+            sink.Transfer = null; // Older WebView2 runtimes continue using normal chunks.
+        }
+    }
+
+    async Task ExportWithAudioClock()
+    {
+        void Notice(string text) => Send(new { type = "notice", text });
+        var input = recent;
+        if (exporting || encoder == null || !File.Exists(input) || sinks.Keys.Any(IsRecording))
+        {
+            Notice("Finish recording and any audio-clock export first.");
+            return;
+        }
+        var output = Path.ChangeExtension(input, "sync.mp4");
+        if (File.Exists(output)) { Notice("An audio-clock MP4 already exists."); return; }
+        var partial = output + "." + Guid.NewGuid().ToString("N") + ".partial";
+        exporting = true;
+        try
+        {
+            var start = new ProcessStartInfo(encoder) { UseShellExecute = false, CreateNoWindow = true };
+            // Preserve both tracks on one timeline. Fill timestamp holes with
+            // silence and hold the last picture to the end of the audio track.
+            foreach (var arg in new[] { "-nostdin", "-loglevel", "error", "-n", "-i", input,
+                "-map", "0:v:0", "-map", "0:a:0", "-vf", "fps=30:start_time=0,tpad=stop_mode=clone:stop=-1",
+                "-af", "aresample=48000:async=1000:first_pts=0:min_hard_comp=0.05",
+                "-c:v", "libx264", "-preset", "veryfast", "-tune", "zerolatency", "-bf", "0", "-crf", "19", "-pix_fmt", "yuv420p",
+                "-c:a", "aac", "-shortest", "-movflags", "+faststart", "-f", "mp4", partial })
+                start.ArgumentList.Add(arg);
+            using var conversion = Process.Start(start)!;
+            Notice("Creating a 30 fps copy using the audio timeline. Keep Omega Cast open.");
+            await conversion.WaitForExitAsync();
+            if (conversion.ExitCode != 0 || new FileInfo(partial).Length < 1024) throw new IOException();
+            File.Move(partial, output);
+            Notice("Audio-clock MP4 saved beside the recording. Check playback before use.");
+        }
+        catch { Notice("Audio-clock export failed. The original recording is unchanged."); }
+        finally
+        {
+            exporting = false;
+            try { File.Delete(partial); } catch { }
+        }
+    }
 
     // Copy packets directly from the recorder. Each completed segment has its
     // own Matroska header, cues and trailer, independent of later segments.

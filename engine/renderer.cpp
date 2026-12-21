@@ -153,6 +153,7 @@ struct Pipeline {
             check(status);
             return status==S_OK;
         }
+        const bool leavingBlack=oldMode==Black;
         if(mode!=oldMode || gain!=oldGain || gamma!=oldGamma){
             float values[]={float(mode),std::min(gain,150u)/100.f,std::clamp(gamma,50u,250u)/100.f,0};
             context->UpdateSubresource(params.Get(),0,nullptr,values,0,0);
@@ -161,7 +162,7 @@ struct Pipeline {
         context->PSSetShaderResources(0,1,view.GetAddressOf());
         context->OMSetRenderTargets(1,target.GetAddressOf(),nullptr);
         context->Draw(3,0);
-        const HRESULT status=swap->Present(1,0);
+        const HRESULT status=swap->Present(leavingBlack ? 0 : 1,0);
         check(status);
         return status==S_OK;
     }
@@ -280,6 +281,9 @@ int wmain(int argc,wchar_t** argv){
                 if(header->emergency || expired(age))fresh=false;
                 bool changed=false;
                 if(InterlockedCompareExchange(reinterpret_cast<volatile LONG*>(&header->pending),1,1)==1){
+                    // Acquire the publication flag before sampling mode. A release
+                    // can occur between the earlier control poll and publication.
+                    mode=output(header->mode,age,header->emergency!=0);
                     if(mode==Picture && !safety.queuedBeforeLatch(header->frameId)){
                         submitted=header->frameId;
 #ifdef OMEGA_TEST_DEVICE_LOSS

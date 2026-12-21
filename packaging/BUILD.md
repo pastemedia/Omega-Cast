@@ -23,7 +23,7 @@ The build publishes the .NET host and native renderer, stages the FFmpeg executa
 
 ## Authenticode
 
-Install OpenSSL and osslsigncode 2.9. The default build creates a temporary self-signed test certificate valid for 90 days, uses SHA-256 Authenticode on the host, renderer, NSIS uninstaller and final installer, and verifies each against that certificate. The private key is discarded on exit. The public certificate is copied to deliverables/RC24-test.pem. Test signatures lack a trusted chain and timestamp. Never install this certificate as a trust anchor. Use the release checksum to check a downloaded installer.
+Install OpenSSL and osslsigncode 2.9. The default build creates a temporary self-signed test certificate valid for 90 days, uses SHA-256 Authenticode on the host, renderer, NSIS uninstaller and final installer, and verifies each against that certificate. The private key is discarded on exit. The public certificate is copied to deliverables/RC25-test.pem. Test signatures lack a trusted chain and timestamp. Never install this certificate as a trust anchor. Use the release checksum to check a downloaded installer.
 
 For a publisher build set SIGN_MODE=publisher, SIGN_PFX to a protected certificate bundle with chain, SIGN_PASSWORD_FILE to a protected password file, and SIGN_TSA to an HTTPS RFC 3161 timestamp service. Use a secured build environment with a CA store suitable for verifying the signer and timestamp. The script stops if signing or verification fails. Do not commit credentials or put secrets in shell arguments. Hardware or cloud signing providers that require their own signing tool need a provider-specific adapter in sign.sh. Verify on clean Windows with SignTool verify /pa /all /v on each first-party binary. Confirm the intended publisher and timestamp before publishing. This branch has only been exercised with a test certificate.
 
@@ -54,7 +54,7 @@ Run `node tests/reliability.cjs` with Playwright, Chromium, FFmpeg and ffprobe. 
 
 Run `node tests/projection.cjs` with Chromium and Playwright for color pixels, layout persistence, timing and mapping stress tests. On a dedicated Windows test desktop, compile tests/renderer_windows.cpp as a Unicode console executable linked with GDI32. Pass the full OmegaRenderer.exe path as its one argument. Set OMEGA_SOAK=1 to require continued progress over twelve five-second windows. This test covers the primary monitor and temporarily displays test colors and blackout. Keep it off production displays.
 
-## RC24 rehearsal
+## RC25 rehearsal
 
 Run `node tests/performance.cjs` for the sample window, sensitive field exclusion and heartbeat alarm. Run `bash tests/soak.sh` with FFmpeg and ffprobe on Linux for a 120-second synthetic local RTMP session. Set SOAK_SECONDS for 10–86400 seconds. Port 19376 must be free. The capture stays in a temporary directory. Allow roughly 650 MB per hour.
 
@@ -62,7 +62,7 @@ On a dedicated virtual desktop, the renderer test checks static redraws, the tim
 
 Run `node tests/replay.cjs` for camera group filtering, direct cuts, angle switching at a shared playback time, unavailable-angle fallback, trimming, buffer isolation, playback after trimming, blackout and session cleanup. Decode the downloaded clip with `ffmpeg -v error -xerror -i /tmp/rc21clip.webm -f null -`. Check physical camera latency against a shared time reference and confirm live audio and graphics remain appropriate during replay.
 
-The RC24 renderer test waits for an acknowledged startup picture before measuring. Run it only on an isolated test desktop. It temporarily suspends the main thread of the test renderer it launches, keeps the producer heartbeat active and checks the separate blackout window and reason 4. It then verifies recovery and a 641-pixel texture with padded row pitch. The 1,500 ms latch and 1,800 ms black limits apply to both heartbeat and render failures. Rehearse with physical displays before use.
+The RC25 renderer test waits for an acknowledged startup picture before measuring. Run it only on an isolated test desktop. It temporarily suspends the main thread of the test renderer it launches, keeps the producer heartbeat active and checks the separate blackout window and reason 4. It then verifies recovery and a 641-pixel texture with padded row pitch. The 1,500 ms latch and 1,800 ms black limits apply to both heartbeat and render failures. Rehearse with physical displays before use.
 
 Run `node tests/switcher.cjs` to check WebGL keying across same-size updates and a dimension change. Run `node tests/performance.cjs` to verify deferred thumbnail progress and the separate renderer alarm. Use `SOAK_SECONDS=180 bash tests/soak.sh` for three minutes of synthetic RTMP on loopback.
 
@@ -71,3 +71,7 @@ Run `node tests/audio-production.cjs` to check stereo loudness, independent gain
 Run `node tests/performance.cjs` for deterministic pacing, preview recovery and blackout controls. Run `node tests/cadence.cjs` on a quiet system for a recorded 1080p static scene. Compare packet counts, duration and maximum gaps. The capture test checks continuity and decoding, without certifying a frame rate.
 
 On an isolated Wine desktop run `bash tests/device-reset.sh` with MinGW and wine64 available. This compiles a separate test renderer that throws DXGI_ERROR_DEVICE_RESET once during upload. The packaged binary omits that test code. Repeat on physical Windows hardware with a second display before deployment.
+
+Run `node tests/recording.cjs` and repeat with `DIRECT_RECORD=1` in Chromium with H.264 support. The test simulates the WebView2 bridge, checks acknowledgements and decodes real captured chunks. Run `bash tests/audio-clock.sh` for the export fixture. Set WINDOWS_FFMPEG to the packaged executable for a Wine run. On Windows, repeat on real WebView2 with direct recording, segmentation and stream destinations active.
+
+To exercise the export against captured timing gaps, set RECORD_FIXTURE to an absolute temporary output filename for the Chromium recording test. Pass the same value to tests/audio-clock.sh. Use .mkv with DIRECT_RECORD=1 and .webm with the default codec. The script checks that the final audio and video durations differ by less than 50 ms. Use a test slate to measure actual synchronization.

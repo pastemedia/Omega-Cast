@@ -1,3 +1,21 @@
+# RC25 validation record
+
+Installer SHA-256
+
+`9aefd156bbe2fbe74f6ca502ba218107032ac9aed1536d6c7856f12d322b8fae`
+
+Test certificate
+
+`sha256 Fingerprint=D2:D5:C7:98:75:3F:1D:BB:7A:D6:F2:EF:EE:62:5A:88:98:F8:92:DA:24:94:D3:E9:A6:9C:47:42:D8:7F:A6:F3`
+
+- This is a test-signed prerelease. SHA-256 Authenticode signatures were verified against the temporary self-signed certificate for the host, Direct3D renderer, installer and installed uninstaller. The certificate has no public trust chain or timestamp. Do not install it in a trust store. Trusted publisher signing is untested.
+- The C++ protocol test, Windows cross-build and staged installer payload comparison passed. Under Wine with simulated WebView2 registration, RC24 installed and upgraded to RC25. The installed files matched the staged payload and removal passed. Native Windows setup and WebView2 installation still require testing.
+- Chromium captured Program with H.264/Opus and VP8/Opus through a simulated WebView2 bridge. Tests rejected mismatched buffer sizes and session identifiers, checked ownership until acknowledgement, decoded both recordings and verified the 250 ms static retry logic. A real Windows WebView2 transfer remains untested.
+- In separate short cloud runs the H.264 video packets spanned 9.494 s and the last audio timestamp was 9.590 s. VP8 video packets spanned 5.510 s and the last audio timestamp was 10.993 s. These sparse recordings averaged 4.63 and 3.63 video packets/s respectively, with gaps exceeding a second. This is not a sustained frame-rate result. The WebView2 backend may use software compression.
+- The audio-clock fixture used two seconds of video and four seconds of audio with a 300 ms dropout. FFmpeg produced a 30 fps MP4, with the audio and video durations within 50 ms. Packaged FFmpeg also segmented and exported both captures under Wine. An early export left excess video of up to 1.15 seconds. After disabling frame reordering and enabling zero-latency encoding, the video and audio durations measured 9.600 and 9.619 seconds for H.264 and 11.033 and 11.046 seconds for VP8. Repeating video frames and inserting silence cannot restore missing material or establish lip sync.
+- Browser checks covered performance monitoring, workspace, mapping, broadcast, retry handling and studio smoke tests. The first local RTMP encode of the sparse VP8 recording failed while muxing. An identical repeat decoded with 509 ordered audio packets and a receiver I/O warning at disconnect. The interruption test decoded the backup stream. Rehearse network recovery before use.
+- The packaged renderer passed a minute of picture submission followed by static, blackout, heartbeat recovery, stalled-thread recovery and resize checks. A separate run repeated the recovery checks. The prior RC24 missed recovery check still warrants physical Windows testing. Keep independent hardware blackout available.
+
 # RC24 validation record
 
 Installer SHA-256

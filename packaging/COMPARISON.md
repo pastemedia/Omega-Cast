@@ -1,4 +1,4 @@
-# Omega Cast RC24 · Operator workflow comparison
+# Omega Cast RC25 · Operator workflow comparison
 
 This review compares documented features with RC1 source behaviour. It does not benchmark encoding speed or rank competitors by reliability.
 
@@ -202,3 +202,11 @@ The studio meters report short windows and sample peaks. Full-program loudness c
 | [OBS performance troubleshooting](https://obsproject.com/kb/encoding-performance-troubleshooting) | Compare missed studio deadlines, encoder drops and display presents separately. | A missed slot can include WebView scheduling delays. It does not isolate GPU cost. |
 | [vMix](https://www.vmix.com/) production monitoring | Confirm Program continues rendering while preview work is reduced, then check the return to normal preview speed. | Input decoding and the number of simultaneous encoders still affect capacity. |
 | [ProPresenter](https://www.renewedvision.com/propresenter) separate output workflows | Rehearse recovery independently for each venue display. Keep the affected feed black until an operator requests a fresh picture. | Rebuilding a reported device failure cannot remap a disconnected display or unblock a frozen Windows compositor. |
+
+## RC25 recording and recovery
+
+| Workflow reference | Omega Cast rehearsal | Limits |
+|---|---|---|
+| [OBS recording](https://obsproject.com/kb/standard-recording-output-guide) | Choose a Program codec independently of streaming. Verify the capture and indexed MKV. | WebView2 chooses the H.264 backend. Direct recording still uses browser capture. |
+| [vMix](https://www.vmix.com/) recording workflows | Compare the audio-clock MP4 against the original with a slate near each end. | This export targets the audio duration and cannot restore dropped frames. |
+| [ProPresenter](https://www.renewedvision.com/propresenter) display workflows | Release each display from black onto a static cue. Confirm the picture arrives without changing slides. | Physical routing, driver and display latency require on-site verification. |

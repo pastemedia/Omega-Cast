@@ -179,6 +179,7 @@ sealed partial class Studio : Form
                     }
                     break;
                 case "recoverRecording": await RecoverRecording(); break;
+                case "syncMp4": await ExportWithAudioClock(); break;
                 case "mp4":
                     if (encoder == null || !File.Exists(recent)) { Send(new { type = "conversion", ok = false }); break; }
                     var destination = Path.ChangeExtension(recent, "mp4");
@@ -221,10 +222,13 @@ sealed partial class Studio : Form
                         if (id == "record" && msg.TryGetProperty("segment", out var duration) && duration.GetInt32() > 0)
                         {
                             StartSegments(sink, duration.GetInt32());
+                            OfferRecordingBuffer(sink, msg);
                             Send(new { type = "ready", id });
                             break;
                         }
-                        sink.FileName = Path.Combine(media, $"Cast-{id}-{DateTime.Now:yyyyMMdd-HHmmss-fff}.webm");
+                        var directRecording = id == "record" && msg.TryGetProperty("direct", out var direct) && direct.ValueKind == JsonValueKind.True;
+                        var extension = directRecording ? "mkv" : "webm";
+                        sink.FileName = Path.Combine(media, $"Cast-{id}-{DateTime.Now:yyyyMMdd-HHmmss-fff}.{extension}");
                         sink.Stream = new FileStream(sink.FileName, FileMode.CreateNew, FileAccess.Write, FileShare.Read, 65536, true);
                     }
                     else
@@ -247,6 +251,7 @@ sealed partial class Studio : Form
                         sinks.Add(id, sink); proc.EnableRaisingEvents = true;
                     }
                     sinks.TryAdd(id, sink);
+                    if (id == "record") OfferRecordingBuffer(sink, msg);
                     Send(new { type = "ready", id }); break;
                 case "chunk":
                     if (!sinks.TryGetValue(id, out var output)) return;
@@ -255,15 +260,31 @@ sealed partial class Studio : Form
                         diskCheck = Environment.TickCount64 + 5000;
                         if (FreeSpace() < 512L * 1024 * 1024) Send(new { type = "lowSpace" });
                     }
-                    var bytes = msg.GetProperty("data").GetBytesFromBase64();
+                    if (output.Writing) throw new InvalidOperationException();
+                    output.Writing = true;
+                    ReadOnlyMemory<byte> bytes;
+                    if (msg.TryGetProperty("length", out var length))
+                    {
+                        var count = length.GetInt32();
+                        if (output.Transfer == null || count <= 0 || count > TransferCapacity ||
+                            msg.GetProperty("session").GetInt32() != output.Session) throw new InvalidDataException();
+                        // Snapshot the shared bytes before awaiting disk I/O. Only the
+                        // matching acknowledgement lets the producer reuse this slot.
+                        var copy = output.Scratch ??= new byte[TransferCapacity];
+                        System.Runtime.InteropServices.Marshal.Copy(output.Transfer.Buffer, copy, 0, count);
+                        bytes = copy.AsMemory(0, count);
+                    }
+                    else bytes = msg.GetProperty("data").GetBytesFromBase64();
                     try { using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(15)); await output.Stream.WriteAsync(bytes, timeout.Token); }
                     catch { if (sinks.GetValueOrDefault(id) == output) Fail(id); return; }
+                    output.Writing = false;
                     if (sinks.GetValueOrDefault(id) == output) Send(new { type = "ack", id });
                     break;
                 case "stop":
                     if (sinks.Remove(id, out var done))
                     {
                         bool emptyRecording = done.FileName != null && done.Stream.Position == 0;
+                        done.Transfer?.Dispose();
                         done.Stream.Close();
                         if (emptyRecording)
                         {
@@ -283,7 +304,7 @@ sealed partial class Studio : Form
                         if (done.FileName != null && encoder != null)
                         {
                             var convert = new ProcessStartInfo(encoder) { UseShellExecute = false, CreateNoWindow = true };
-                            foreach (var a in new[] { "-nostdin", "-n", "-i", done.FileName, "-c", "copy", Path.ChangeExtension(done.FileName, "mkv") }) convert.ArgumentList.Add(a);
+                            foreach (var a in new[] { "-nostdin", "-n", "-i", done.FileName, "-c", "copy", Path.ChangeExtension(done.FileName, done.FileName.EndsWith(".mkv") ? "indexed.mkv" : "mkv") }) convert.ArgumentList.Add(a);
                             using var job = Process.Start(convert)!;
                             await job.WaitForExitAsync();
                             if (job.ExitCode != 0) Send(new { type = "remuxFailed" });
@@ -299,9 +320,13 @@ sealed partial class Studio : Form
     sealed class Sink
     {
         public Stream Stream = Stream.Null;
+        public CoreWebView2SharedBuffer? Transfer;
+        public int Session;
+        public byte[]? Scratch;
+        public bool Writing;
         public Process? Proc;
         public string? FileName;
         public string? Segments;
-        public void Abort() { try { Proc?.Kill(); } catch { } Stream.Dispose(); Proc?.Dispose(); }
+        public void Abort() { try { Proc?.Kill(); } catch { } Transfer?.Dispose(); Stream.Dispose(); Proc?.Dispose(); }
     }
 }

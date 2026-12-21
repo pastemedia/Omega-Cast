@@ -1,4 +1,6 @@
 'use strict'
+let recordingSession = 0,
+  directRecording = false
 const active = new Map(),
   targets = ['YouTube', 'Facebook', 'Instagram', 'Custom RTMP'].map(
     (name, i) => ({
@@ -114,6 +116,13 @@ function settings() {
         [24, 30, 60].indexOf(P.fps),
       ) +
       select('Stream encoder', 'codec', codecs, P.codec) +
+      (native && MediaRecorder.isTypeSupported(directMime)
+        ? check(
+            'Record Program directly to H.264 / Opus MKV · this session',
+            'directRecording',
+            directRecording,
+          )
+        : '') +
       (native && info.encoder
         ? btn('Test encoders', 'probeProfiles()') +
           '<p id="probeStatus">' +
@@ -124,14 +133,16 @@ function settings() {
       '<p>Number keys select sources. Enter cuts, Space transitions, Ctrl+S exports and Esc blacks out the LED wall when no dialog is open.</p>' +
       btn(
         'Apply settings',
-        "if(active.size)return toast('Stop active encoders first');Object.assign(P,{light:$('light').checked,simple:$('simple').checked,fps:[24,30,60][+$('rate').value],codec:+$('codec').value});home();render()",
+        "if(active.size)return toast('Stop active encoders first');directRecording=!!$('directRecording')?.checked;Object.assign(P,{light:$('light').checked,simple:$('simple').checked,fps:[24,30,60][+$('rate').value],codec:+$('codec').value});home();render()",
         'blue',
       ) +
       (native && info.encoder
         ? btn(
             'Convert last recording to MP4',
             "post('mp4');toast('Converting the latest recording from this session…')",
-          )
+          ) +
+          btn('Export audio-clock MP4', "post('syncMp4')") +
+          '<p>Audio-clock export makes a separate 30 fps copy of the last full recording. It fills picture gaps with repeated frames and ends at the audio track. Keep the original if video runs longer.</p>'
         : '') +
       (native
         ? '<p>' +
@@ -648,7 +659,7 @@ function start(
   let video
   try {
     if (!stemStream) drawOutputs()
-    const direct = t && codec === 'direct'
+    const direct = id === 'record' ? directRecording : t && codec === 'direct'
     const isoCanvas =
       iso != null && processed
         ? surface(media[iso].videoWidth, media[iso].videoHeight)
@@ -682,15 +693,17 @@ function start(
             ...(direct || segment
               ? { videoKeyFrameIntervalDuration: 2000 }
               : {}),
-            videoBitsPerSecond: direct
-              ? t.rate * 1000
-              : t
-                ? Math.max(t.rate * 1200, 5000000)
-                : 10000000,
+            videoBitsPerSecond:
+              direct && t
+                ? t.rate * 1000
+                : t
+                  ? Math.max(t.rate * 1200, 5000000)
+                  : 10000000,
           },
     )
     let job = {
       id,
+      session: id === 'record' ? ++recordingSession : undefined,
       iso,
       isoCanvas,
       policy,
@@ -757,7 +770,7 @@ function start(
               fps: P.fps,
               codec,
             }
-          : { segment },
+          : { segment, session: job.session, direct: !!direct },
       )
     else ready(id)
     routes()
@@ -792,9 +805,28 @@ function pump(job) {
     if (job.ended) post('stop', job.id)
     return
   }
-  const reader = new FileReader()
   job.pending = true
   job.progress = Date.now()
+  const blob = job.queue[0]
+  if (job.transfer && blob.size <= job.transfer.byteLength) {
+    blob
+      .arrayBuffer()
+      .then((bytes) => {
+        if (active.get(job.id) !== job) return
+        new Uint8Array(job.transfer).set(new Uint8Array(bytes))
+        post('chunk', job.id, {
+          session: job.session,
+          length: bytes.byteLength,
+        })
+      })
+      .catch(() => {
+        if (active.get(job.id) !== job) return
+        fail(job.id)
+        post('stop', job.id)
+      })
+    return
+  }
+  const reader = new FileReader()
   reader.onload = () => {
     if (active.get(job.id) === job)
       post('chunk', job.id, {
@@ -842,6 +874,7 @@ function fail(id) {
 function finish(id, error = false) {
   let job = active.get(id)
   active.delete(id)
+  if (job?.transfer) native.releaseBuffer(job.transfer)
   if (job?.rec?.state === 'recording') job.rec.stop()
   job?.video?.stop()
   if (stemIds.includes(id)) finishStem(error)
