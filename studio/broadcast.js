@@ -125,7 +125,7 @@ function inputClosed() {
   }
   toast('SRT input closed · check the listener and passphrase')
 }
-function startIso(i) {
+function startIso(i, processed = false) {
   if (
     !native ||
     !sourceReady(i) ||
@@ -135,7 +135,7 @@ function startIso(i) {
   const id = isoIds.find((key) => !active.has(key))
   if (!id || [...active.values()].some((j) => j.iso === i))
     return toast('Up to four distinct inputs')
-  start(id, 'cpu', i)
+  start(id, 'cpu', i, null, null, processed)
   monitorPanel()
 }
 function monitorPanel() {
@@ -153,7 +153,8 @@ function monitorPanel() {
               "stop('" + job.id + "');monitorPanel()",
               'danger',
             )
-          : btn('Record separately', 'startIso(' + i + ')')) +
+          : btn('Clean', 'startIso(' + i + ')') +
+            btn('Processed', 'startIso(' + i + ',true)')) +
         '</div>'
       )
     })
@@ -162,7 +163,7 @@ function monitorPanel() {
     'Broadcast monitor',
     btn('Readiness and recording', 'reliabilityPanel()') +
       '<p id="machine">System CPU — · Busiest GPU engine —</p><div id="outputStats"></div>' +
-      '<h3>Individual recordings</h3><p>Up to four clean video tracks. Each file includes the Record mix. Program recording is independent.</p>' +
+      '<h3>Individual recordings</h3><p>Up to four inputs with Record mix audio. Clean keeps the input video. Processed includes Camera Studio corrections and background at the initial input size. Scene titles and overlays are excluded.</p>' +
       (native
         ? inputs || '<p>Connect a camera or screen capture to start.</p>'
         : '<p>Requires the Windows app.</p>') +
@@ -186,7 +187,9 @@ function refreshMonitor() {
       t?.name ||
       (stemIds.includes(id) ? id : null) ||
       (j.iso != null
-        ? id.toUpperCase() + ' · ' + P.sources[j.iso]?.name
+        ? id.toUpperCase() +
+          (j.isoCanvas ? ' · Processed · ' : ' · Clean · ') +
+          P.sources[j.iso]?.name
         : 'Program recording')
     const status = t?.status || (j.stopping ? 'Saving' : 'Recording')
     const detail = m

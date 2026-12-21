@@ -165,8 +165,13 @@ function filterMedia() {
           : m instanceof HTMLImageElement
             ? 'Image'
             : String(s.kind || 'File')
-    const used = P.scenes.filter((scene) =>
-      [scene.src, scene.bg, scene.pip].includes(i),
+    const used = P.scenes.filter(
+      (scene) =>
+        [scene.src, scene.bg, scene.pip].includes(i) ||
+        [scene.src, scene.pip].some((index) => {
+          const look = cameraLook(P.sources[index]?.look)
+          return look?.key && look.backdrop === i
+        }),
     )
     const text = [s.name, kind, ...used.map((x) => x.name)]
       .join(' ')

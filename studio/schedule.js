@@ -81,6 +81,7 @@ function startSchedule() {
   if (durations.some((d) => !Number.isFinite(d) || d < 1 || d > 86400))
     return toast('Enter 1–86400 seconds for each cue.')
   const loop = $('repeat').checked
+  stopCycle()
   stopSchedule()
   P.scenes.forEach((s, i) => (s.duration = durations[i]))
   show = { phase: 'waiting', index, count: P.scenes.length, loop }

@@ -23,7 +23,20 @@ function sourceReady(i) {
 function missing(index) {
   const s = P.scenes[index]
   if (!s) return 'No scene'
-  const id = [s.src, s.bg, s.pip].find((i) => i >= 0 && !sourceReady(i))
+  const ids = [s.src, s.bg, s.pip]
+  for (const i of [s.src, s.pip]) {
+    const look = cameraLook(P.sources[i]?.look)
+    if (
+      look?.key &&
+      look.backdrop >= 0 &&
+      !(
+        media[look.backdrop] instanceof HTMLImageElement &&
+        sourceReady(look.backdrop)
+      )
+    )
+      return 'Camera background'
+  }
+  const id = ids.find((i) => i >= 0 && !sourceReady(i))
   return id === undefined ? '' : P.sources[id]?.name || 'Missing layer'
 }
 function canTake(index, withRoutes = false) {

@@ -624,6 +624,7 @@ function start(
   iso = null,
   policy = null,
   stemStream = null,
+  processed = false,
 ) {
   resume()
   const t = targets[id],
@@ -634,11 +635,24 @@ function start(
   try {
     if (!stemStream) drawOutputs()
     const direct = t && codec === 'direct'
+    const isoCanvas =
+      iso != null && processed
+        ? surface(media[iso].videoWidth, media[iso].videoHeight)
+        : null
+    if (isoCanvas)
+      paint(
+        isoCanvas.getContext('2d'),
+        { src: iso },
+        isoCanvas.width,
+        isoCanvas.height,
+      )
     video = stemStream
       ? null
-      : iso != null
-        ? media[iso].srcObject.getVideoTracks()[0].clone()
-        : canvas.captureStream(P.fps).getVideoTracks()[0]
+      : isoCanvas
+        ? isoCanvas.captureStream(P.fps).getVideoTracks()[0]
+        : iso != null
+          ? media[iso].srcObject.getVideoTracks()[0].clone()
+          : canvas.captureStream(P.fps).getVideoTracks()[0]
     const rec = new MediaRecorder(
       stemStream ||
         new MediaStream([
@@ -662,6 +676,7 @@ function start(
     let job = {
       id,
       iso,
+      isoCanvas,
       policy,
       segment,
       rec,

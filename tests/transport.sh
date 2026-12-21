@@ -4,7 +4,7 @@ set -euo pipefail
 dir=$(mktemp -d)
 ffprobe -v error -select_streams v:0 -show_entries stream=codec_name -of csv=p=0 /tmp/direct7.mkv |grep -x h264
 ffmpeg -v error -xerror -i /tmp/iso7.webm -f null -
-ffmpeg -v error -f webm -i pipe:0 -c:v copy -af aresample=48000:async=1000 -c:a aac -ar 48000 -b:a 160k -f flv "$dir/direct.flv" </tmp/direct7.mkv
+ffmpeg -v error -f webm -i pipe:0 -c:v copy -af aresample=48000:async=1000,asetpts=STARTPTS+N/SR/TB -c:a aac -ar 48000 -b:a 160k -f flv "$dir/direct.flv" </tmp/direct7.mkv
 ffmpeg -v error -xerror -i "$dir/direct.flv" -f null -
 # Hold the listener open long enough for stream discovery.
 opts='transtype=live&latency=120000&pkt_size=1316&pbkeylen=32&passphrase=temporaryTest'

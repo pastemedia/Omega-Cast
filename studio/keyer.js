@@ -31,16 +31,35 @@ function createKeyer() {
     `
  precision mediump float;
  uniform sampler2D image;
+ uniform vec4 grade; // exposure, contrast, saturation, temperature
+ uniform vec4 customKey; // sampled color and tolerance
+ uniform float matte;
  uniform vec4 controls; // blue, threshold, feather, spill suppression
  varying vec2 uv;
  void main(){
   vec4 color=texture2D(image,uv);
-  vec3 rgb=controls.x>0.5?color.rbg:color.rgb;
-  float other=max(rgb.r,rgb.b);
-  float diff=rgb.g-other;
-  float alpha=color.a*(1.0-smoothstep(controls.y,controls.y+controls.z,diff));
-  rgb.g=mix(rgb.g,min(rgb.g,other+0.045),controls.w);
-  color.rgb=controls.x>0.5?rgb.rbg:rgb;
+  float alpha=color.a;
+  if(controls.x>=0.0){
+    vec3 rgb=controls.x>0.5?color.rbg:color.rgb;
+    float other=max(rgb.r,rgb.b);
+    if(customKey.w>=0.0){
+      vec3 ref=customKey.rgb;
+      vec3 a=color.rgb/max(0.08,dot(color.rgb,vec3(1.0)));
+      vec3 b=ref/max(0.08,dot(ref,vec3(1.0)));
+      float keep=smoothstep(customKey.w,customKey.w+controls.z,distance(a,b));
+      alpha*=keep;
+      vec3 axis=normalize(ref-vec3(dot(ref,vec3(0.333333)))+vec3(0.00001));
+      color.rgb-=axis*max(0.0,dot(color.rgb,axis))*controls.w*(1.0-keep);
+    }else{
+      alpha*=1.0-smoothstep(controls.y,controls.y+controls.z,rgb.g-other);
+      rgb.g=mix(rgb.g,min(rgb.g,other+0.045),controls.w);
+      color.rgb=controls.x>0.5?rgb.rbg:rgb;
+    }
+  }
+  if(matte>0.5){gl_FragColor=vec4(vec3(alpha),1.0);return;}
+  vec3 adjusted=(color.rgb*grade.x-0.5)*grade.y+0.5;
+  adjusted+=vec3(grade.w,0.0,-grade.w);
+  color.rgb=clamp(mix(vec3(dot(adjusted,vec3(.2126,.7152,.0722))),adjusted,grade.z),0.0,1.0);
   gl_FragColor=vec4(color.rgb*alpha,alpha);
  }`,
   )
@@ -61,20 +80,49 @@ function createKeyer() {
   for (const axis of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T])
     gl.texParameteri(gl.TEXTURE_2D, axis, gl.CLAMP_TO_EDGE)
   const controls = gl.getUniformLocation(program, 'controls')
+  const grade = gl.getUniformLocation(program, 'grade')
+  const custom = gl.getUniformLocation(program, 'customKey')
+  const matte = gl.getUniformLocation(program, 'matte')
   let previous, signature
   return (source, w, h, scene = {}) => {
     if (gl.isContextLost()) return source
     const params = [
-      scene.blueKey ? 1 : 0,
+      scene.green === false ? -1 : scene.blueKey ? 1 : 0,
       (scene.keyThreshold ?? 55) / 1000,
       Math.max(1, scene.keyFeather ?? 265) / 1000,
       (scene.keySpill ?? 100) / 100,
     ]
     // The shader has a single output texture. Only consecutive consumers
     // of this exact source in the same render tick can reuse its pixels.
-    const key = [last, w, h, ...params].join(':')
+    const look = scene.look
+    const correction = look
+      ? [
+          2 ** (look.exposure / 100),
+          look.contrast / 100,
+          look.saturation / 100,
+          look.warmth / 500,
+        ]
+      : [1, 1, 1, 0]
+    const sample =
+      look?.key === 3
+        ? [1, 3, 5]
+            .map((n) => parseInt(look.color.slice(n, n + 2), 16) / 255)
+            .concat(look.threshold / 1000)
+        : [0, 0, 0, -1]
+    const key = [
+      last,
+      w,
+      h,
+      ...params,
+      ...correction,
+      ...sample,
+      scene.matte,
+    ].join(':')
     if (previous === source && signature === key) return canvas
     gl.uniform4fv(controls, params)
+    gl.uniform4fv(grade, correction)
+    gl.uniform4fv(custom, sample)
+    gl.uniform1f(matte, scene.matte ? 1 : 0)
     if (canvas.width !== w || canvas.height !== h) {
       canvas.width = w
       canvas.height = h

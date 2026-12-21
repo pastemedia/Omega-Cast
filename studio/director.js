@@ -499,7 +499,7 @@ function cameraPanel() {
         )
         .join('') +
       row(
-        ...[1, 2, 3].flatMap((n) => [
+        ...[1, 2, 3, 4, 5, 6].flatMap((n) => [
           btn('Set ' + n, 'cameraPreset(' + i + ',' + n + ',true)'),
           btn('Go ' + n, 'cameraPreset(' + i + ',' + n + ',false)'),
         ]),

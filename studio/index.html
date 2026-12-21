@@ -28,6 +28,7 @@
     <script defer src="projection.js"></script>
     <script defer src="library.js"></script>
     <script defer src="graphics.js"></script>
+    <script defer src="camera.js"></script>
     <script defer src="outputs.js"></script>
   </head>
   <body>
@@ -211,6 +212,7 @@
       </section>
     </main>
     <footer>
+      <button id="stopCycle" hidden class="danger" onclick="stopCycle()">Stop rotation</button>
       <button id="schedule" class="danger" hidden onclick="stopSchedule()">
         Stop show</button
       ><button onclick="monitorPanel()" title="Broadcast monitor"><b data-lucide="activity"></b><span id="health"></span></button><i></i><span id="format"></span><i></i

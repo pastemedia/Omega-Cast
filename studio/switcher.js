@@ -69,8 +69,12 @@ function cameraBank(page = 0) {
   )
   const tiles = list.slice(page * 6, page * 6 + 6)
   modal(
-    'Camera switcher',
+    'Camera Studio',
     row(
+      btn('Adjust preview', 'cameraDesk()', 'blue'),
+      btn('Rotation', 'rotationPanel()'),
+      btn('Record inputs', 'monitorPanel()'),
+      btn('PTZ', 'directorPanel(4)'),
       btn('Add source', 'addSource()'),
       btn('NDI Webcam', 'ndiPanel()'),
       btn('Headphones', 'headphonePanel()'),
@@ -96,6 +100,7 @@ function cameraBank(page = 0) {
       '</div>' +
       row(
         '<strong id="bankReady"></strong><span class="grow"></span>',
+        '<button id="bankStop" class="danger" hidden onclick="stopCycle()">Stop rotation</button>',
         btn('Cut', 'take("Cut")'.replaceAll('"', '&quot;'), 'danger'),
         btn('Auto · ' + esc($('effect').value), 'take()', 'blue'),
       ) +
@@ -104,6 +109,7 @@ function cameraBank(page = 0) {
   bankFrames()
 }
 function bankCue(i) {
+  stopCycle()
   if (transition || !P.scenes[i]) return
   P.preview = i
   render()
@@ -127,6 +133,12 @@ function bankFrames() {
     tile.querySelector('small').textContent = state
     draw(tile.querySelector('canvas'), P.scenes[i])
   }
+  $('bankStop').hidden = !cameraCycle
+  if (cameraCycle)
+    $('bankStop').textContent =
+      'Stop rotation · ' +
+      Math.max(0, Math.ceil((cameraCycle.next - Date.now()) / 1000)) +
+      's'
   $('bankReady').textContent =
     'Preview · ' + (P.scenes[P.preview]?.name || 'None')
 }

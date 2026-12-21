@@ -1,4 +1,4 @@
-# Omega Cast RC17 · Operator workflow comparison
+# Omega Cast RC18 · Operator workflow comparison
 
 This review compares documented features with RC1 source behaviour. It does not benchmark encoding speed or rank competitors by reliability.
 
@@ -144,3 +144,11 @@ These comparisons describe workflow coverage. They do not measure relative uptim
 | [OBS Studio sources](https://obsproject.com/kb/sources-guide) and filters | Compose a title, moving text and a library watermark on top of the selected feed. The original scene stays unchanged. | Studio has three fixed layers per output. Verify stacking with existing scene titles, scores and plugins. |
 | [vMix titles](https://www.vmix.com/help28/) | Drag a lower third, choose its entrance, set an optional clear time and recall named designs without editing a live title. | Templates are specific to Omega Cast. There is no GT project import or freeform keyframe timeline. |
 | [ProPresenter](https://support.renewedvision.com/) audience and stage workflows | Choose Program, Portrait, Wall A or Wall B independently. Wall graphics enter the LED mapper before calibration. Stage notes stay separate. | Test real LED aspect ratios, fonts and hardware latency. Draft view shows the assigned scene before final output processing. |
+
+## RC18 camera production
+
+| Reference workflow | Omega Cast workflow | Venue checks |
+|---|---|---|
+| [OBS Studio filters](https://obsproject.com/kb/filters) | Preview software exposure compensation, contrast, saturation and warmth. Sample a key color, check the matte and choose a still image as background. | Check lighting and edges. Keying requires a distinguishable background and WebGL. Device settings are separate from software corrections. |
+| [vMix](https://www.vmix.com/help28/) camera controls and individual recordings | Six PTZ positions per supported track, device controls when exposed, and up to four connected inputs recorded clean or processed with the Record mix. | Check driver support, actual movement, latency, sync, storage and GPU load. These presets use browser camera APIs. |
+| [ProPresenter](https://support.renewedvision.com/) live inputs and automated cues | Rotate selected shots using cuts or fades. Skip offline shots. A manual take cancels rotation. | Rehearse switching, blackout and independently assigned screens. Rotation follows scene order and does not change scene-specific routing. |

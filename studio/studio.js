@@ -193,6 +193,7 @@ async function load(p) {
     if (m?.src?.startsWith('blob:')) URL.revokeObjectURL(m.src)
   })
   stopSchedule()
+  stopCycle()
   resetDirector()
   resetPresentation()
   resetPlugins()
@@ -345,12 +346,14 @@ function choose(src) {
   cue(n)
 }
 function cue(i) {
+  stopCycle()
   if (transition || !P.scenes[i]) return
   P.preview = i
   render()
   if (P.simple && !multiview) take('Cut')
 }
-function take(effect = $('effect').value, cue = null) {
+function take(effect = $('effect').value, cue = null, automated = false) {
+  if (!automated) stopCycle()
   if (transition || !P.scenes.length) return
   if (!canTake(P.preview, !!cue)) {
     if (cue) stopSchedule()
@@ -399,6 +402,7 @@ function commitTake(job) {
   refreshRunner()
 }
 function black() {
+  stopCycle()
   returnLive()
   fadeTarget = 1 - fadeTarget
   $('black').classList.toggle('danger', !!fadeTarget)
@@ -669,7 +673,12 @@ function art(c, s, w, h) {
 }
 function paint(c, s, w, h, override) {
   if (!s) return
-  if (s.bg >= 0 && media[s.bg]) paint(c, { src: s.bg }, w, h)
+  const look = s.rawCamera
+    ? null
+    : (s.draftLook ?? cameraLook(P.sources[s.src]?.look))
+  const background = look?.key && look.backdrop >= 0 ? look.backdrop : s.bg
+  if (!s.matte && background >= 0 && media[background])
+    paint(c, { src: background, rawCamera: true }, w, h)
   let m = media[s.src],
     a = m?.videoWidth || m?.naturalWidth,
     b = m?.videoHeight || m?.naturalHeight
@@ -689,12 +698,18 @@ function paint(c, s, w, h, override) {
     c.globalAlpha *= (s.opacity ?? 100) / 100
     c.translate(w / 2 + ((s.x || 0) * w) / 100, h / 2 + ((s.y || 0) * h) / 100)
     c.rotate(((s.rotation || 0) * Math.PI) / 180)
-    if (s.green) {
+    if (!s.rawCamera && (s.green || look)) {
       if (applyKey === undefined) {
         applyKey = createKeyer()
         if (!applyKey) toast('Chroma key requires WebGL')
       }
-      if (applyKey) m = applyKey(m, a, b, s)
+      if (applyKey)
+        m = applyKey(
+          m,
+          a,
+          b,
+          look ? keySettings(s, look) : { ...s, look: null },
+        )
     }
     c.drawImage(m, -dw / 2, -dh / 2, dw, dh)
     c.restore()
@@ -729,6 +744,7 @@ function draw(canvas, s, program = false, fit) {
     media[s?.src]?.naturalWidth,
     media[s?.pip]?.naturalWidth,
     media[s?.bg]?.naturalWidth,
+    media[P.sources[s?.src]?.look?.backdrop]?.naturalWidth,
     s?.style >= 18 ? Math.floor(Date.now() / 1000) : 0,
     program ? fade : 0,
     fit,
@@ -835,6 +851,7 @@ function frame(now) {
   pluginFrame(now)
   drawStage()
   drawOutputs()
+  cameraFrames()
   if ($('graphicPreview')) previewGraphic(now)
   if (frames % 4 === 1) {
     if (!multiview)
@@ -1470,6 +1487,7 @@ function removeScene() {
   const index = P.preview
   if (!confirm('Remove this scene? The source stays in the media library.'))
     return
+  stopCycle()
   stopSchedule()
   P.scenes.splice(index, 1)
   function shift(n) {
