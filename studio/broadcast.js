@@ -233,6 +233,7 @@ function refreshMonitor() {
     esc($('fps').textContent) +
     ' · LED uploads skipped ' +
     stats.skipped +
+    ' · ' + previewStatus() +
     '</p>' +
     (lines.join('') || '<p>No active streams or recordings</p>') +
     '<p>FFmpeg reports local encoding progress. Verify reception at each destination.</p>'

@@ -878,7 +878,9 @@ function drawThumbnails(budgetMs) {
 class FramePacer {
   target = 0
   missed = 0
-  limited = false
+  renderLimited = false
+  pressure = ''
+  get limited() { return this.renderLimited || !!this.pressure }
   late = 0
   healthy = 0
   previewAt = -Infinity
@@ -889,7 +891,7 @@ class FramePacer {
       this.target = fps
       this.next = now
       this.late = this.healthy = 0
-      this.limited = false
+      this.renderLimited = false
     }
     if (now + 0.5 < this.next) return false
     const skipped = Math.floor((now + 0.5 - this.next) / period)
@@ -898,10 +900,10 @@ class FramePacer {
     if (skipped) {
       this.healthy = 0
       this.late += Math.min(3, skipped)
-      if (this.late >= 3) this.limited = true
+      if (this.late >= 3) this.renderLimited = true
     } else {
       this.late = Math.max(0, this.late - 0.25)
-      if (++this.healthy >= fps) this.limited = false
+      if (++this.healthy >= fps) this.renderLimited = false
     }
     return true
   }

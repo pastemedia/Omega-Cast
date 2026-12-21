@@ -1,4 +1,4 @@
-# Omega Cast RC28 · Operator workflow comparison
+# Omega Cast RC29 · Operator workflow comparison
 
 This review compares documented features with RC1 source behaviour. It does not benchmark encoding speed or rank competitors by reliability.
 
@@ -238,3 +238,13 @@ These are workflow checks. They do not establish comparative performance or comp
 | [ProPresenter output routing](https://www.renewedvision.com/propresenter) | During stream recovery, check that the audience slide and stage view remain on their assigned screens. Observe host load when encoding switches to the CPU. |
 
 The recovery decision is local to one destination. It cannot distinguish a driver fault from a network outage. Selecting a specific encoder keeps that choice across retries.
+
+## RC29 · Concurrent outputs
+
+| Workflow reference | Rehearsal |
+|---|---|
+| [OBS performance guidance](https://obsproject.com/kb/encoding-performance-troubleshooting) | Compare preview state with new drops and native skipped slots. Check whether reducing operator previews restores headroom before changing output quality. |
+| [vMix production](https://www.vmix.com/) | Encode a Program recording and a stream together. Decode both files, compare end timestamps and check the receiving feed for repeated motion. |
+| [ProPresenter displays](https://www.renewedvision.com/propresenter) | Switch between Economy and Adaptive during a rehearsal. Confirm that audience and stage keep their assignments and timing while operator previews change. |
+
+The Windows benchmark uses separate synthetic sources on a single machine. It does not measure WebView2 capture, display refresh or hardware encoder session limits.

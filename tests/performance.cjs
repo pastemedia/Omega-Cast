@@ -70,6 +70,43 @@ const { chromium } = require('playwright'),
       missed: 5,
       recovered: true,
     })
+    const adaptation = await run(() => {
+      choosePreviewMode(0)
+      const job = { pipeline:true, stats:{ speed:1, skipped:9, repeats:120, replaced:5, url:'secret' } }
+      active.set('record',job)
+      const t = Date.now()
+      const sample = (i) => recordPerformance(P.fps,t+i*1000)
+      systemSample = null
+      const first = sample(0)
+      for(let i=1;i<=3;i++){job.stats.skipped++;sample(i)}
+      const reduced = framePacer.pressure
+      const holding = sample(4).reducedPreviews
+      for(let i=5;i<=13;i++) sample(i)
+      const recovered = !framePacer.pressure
+      active.set('record',{pipeline:true,stats:{skipped:45,speed:1}})
+      const restarted = sample(14).outputs[0]
+      const output = [{newDrops:0,newSkips:0,queued:0,speed:1}]
+      for(let i=0;i<2;i++) adaptPreviews(output,{cpu:98})
+      const transient = framePacer.pressure
+      adaptPreviews(output,{cpu:98})
+      const cpu = framePacer.pressure
+      choosePreviewMode(2)
+      for(let i=0;i<4;i++) adaptPreviews(output,{gpu:100})
+      const manual = framePacer.pressure
+      active.clear()
+      choosePreviewMode(0)
+      performanceHistory.length = 0
+      return {first,reduced,holding,recovered,restarted,transient,cpu,manual}
+    })
+    assert.equal(adaptation.first.outputs[0].newSkips,0)
+    assert.equal(adaptation.first.outputs[0].repeated,120)
+    assert(!JSON.stringify(adaptation).includes('secret'))
+    assert.equal(adaptation.reduced,'Output frames missed')
+    assert(adaptation.holding && adaptation.recovered)
+    assert.equal(adaptation.restarted.newSkips,0)
+    assert.equal(adaptation.transient,'')
+    assert.equal(adaptation.cpu,'High CPU load')
+    assert.equal(adaptation.manual,'')
     const budget = await run(() => {
       const original = draw,
         seen = new Set(),
@@ -164,6 +201,10 @@ const { chromium } = require('playwright'),
     await click('Performance')
     assert.equal(history.filter((s) => s.fps < s.target * 0.9).length, 19)
     assert.match(await p.innerText('#performancePeak'), /below 90% of target/)
+    await p.selectOption('#previewMode','1')
+    assert.match(await p.innerText('#previewStatus'), /Economy selected/)
+    await p.selectOption('#previewMode','0')
+    assert.equal(await run('previewMode'),0)
     await p.locator('#panel').screenshot({ path: '/tmp/performance24.png' })
     assert.deepEqual(errors, [])
     console.log('Performance history, latch, release and redaction passed')

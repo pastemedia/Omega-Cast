@@ -42,6 +42,7 @@ try {
     var relay=Task.Run(Relay);
     await video.Connected.WaitAsync(TimeSpan.FromSeconds(12));
     var watch=Stopwatch.StartNew();
+    Console.WriteLine($"CaptureStart {DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()}");
     var audio=Task.Run(async()=>{
         using var input=File.OpenRead("audio.webm");
         byte[] chunk=new byte[(int)Math.Ceiling(input.Length/(seconds*4.0))];

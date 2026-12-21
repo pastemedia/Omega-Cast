@@ -1,3 +1,19 @@
+# RC29 validation record
+
+Installer SHA-256
+
+`ac307fe1634a18aa64a7382f7fee3bca296e300604e99062cd4e60b7f1d9425c`
+
+Test certificate
+
+`sha256 Fingerprint=EA:88:FB:EA:96:40:0D:86:21:C0:06:B1:D8:29:B1:0E:4F:BA:E4:54:9D:CE:2E:E4:44:C7:12:8A:B6:CA:CA:8B`
+
+- This is a test-signed prerelease. SHA-256 Authenticode signatures were verified against the temporary self-signed certificate for the host, Direct3D renderer, installer and installed uninstaller. The certificate has no public trust chain or timestamp. Do not install it in a trust store. Trusted publisher signing is untested.
+- The C++ protocol test and Windows cross-build passed. The installer matched the staging directory. Under Wine with simulated WebView2 registration, RC28 installed, upgraded to RC29 and matched the staged files. Removal passed.
+- Chromium tests exercised adaptive pressure and recovery, Economy and render-only selection, fresh counter baselines after restart, redaction, output isolation, the simulated WebView2 bridge, workspace and broadcast settings, and local RTMP interruption with backup decode.
+- [Windows concurrent test](https://github.com/pastemedia/Omega-Cast/actions/runs/50790191760) used two independent workers, the packaged FFmpeg 9.1 binary and synthetic inputs on one host. The Windows runner recorded Program and streamed to local RTMP simultaneously for three minutes at 1080p24. Both files decoded with 4,322 H.264 packets and 8,439 AAC packets each. The recording had 476 repeats and the stream had 484. Both workers reported zero skipped slots. Both start timestamps matched to the reported millisecond. Timestamps increased within each track. Final video and audio timestamps were 180.042 and 179.989 seconds for the recording and 180.063 and 180.010 seconds for RTMP. The listener logged an I/O error at disconnect. The captured stream passed the full decode check. These tests exercised software encoding with a loop of 30 JPEG pictures and synthetic audio. The adaptive preview logic was tested separately in Chromium.
+- These tests do not exercise simultaneous camera capture, physical displays, real GPU drivers, the complete WebView2 host or platform ingest. Verify the intended combination of outputs and audio sync at the venue.
+
 # RC28 validation record
 
 Installer SHA-256

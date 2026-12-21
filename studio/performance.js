@@ -37,13 +37,78 @@ function displayHealth() {
     }
   })
 }
+// Counter baselines belong to the job, so reconnecting cannot inherit old drops.
+const previousCounters = new WeakMap()
+function sampleEncoder(id, job, now) {
+  const m = job.stats
+  const count = (key) => Number.isSafeInteger(m?.[key]) && m[key] >= 0 ? m[key] : 0
+  const counters = {
+    dropped: count('dropped'), skipped: count('skipped'),
+    repeated: count('repeats'), replaced: count('replaced'),
+  }
+  const prior = previousCounters.get(job)
+  if (m) previousCounters.set(job, counters)
+  const delta = (k) => prior ? Math.max(0, counters[k] - prior[k]) : 0
+  return {
+    slot: id === 'record' ? 0 : Number(id) + 1,
+    native: !!job.pipeline,
+    retry: !!job.retry,
+    backup: !!job.policy?.usingBackup,
+    fallback: !!job.policy?.softwareFallback,
+    speed: Number.isFinite(m?.speed) ? m.speed : null,
+    ageMs: job.reportTime ? Math.max(0, now - job.reportTime) : null,
+    queued: Number.isFinite(job.bytes) ? job.bytes : 0,
+    ...counters,
+    newSkips: delta('skipped'),
+    newDrops: delta('dropped'),
+  }
+}
+const previewModes = ['Adaptive', 'Economy', 'Render timing only']
+let previewMode = 0, busySamples = 0, clearSamples = 0
+function choosePreviewMode(mode) {
+  if (!Number.isInteger(mode) || !previewModes[mode]) return
+  previewMode = mode
+  busySamples = clearSamples = 0
+  framePacer.pressure = mode === 1 ? 'Economy selected' : ''
+  showPreviewStatus()
+}
+function adaptPreviews(outputs, machine) {
+  if (previewMode !== 0) return
+  const running = outputs.filter((o) => !o.retry)
+  if (!running.length) return choosePreviewMode(0)
+  const reason = running.some((o) => o.newDrops || o.newSkips)
+    ? 'Output frames missed'
+    : running.some((o) => o.queued > 8000000) ? 'Output queue growing'
+    : running.some((o) => o.speed > 0 && o.speed < 0.9) ? 'Encoder below real time'
+    : machine?.cpu >= 90 ? 'High CPU load'
+    : machine?.gpu >= 95 ? 'High GPU load' : ''
+  busySamples = reason ? busySamples + 1 : 0
+  clearSamples = reason ? 0 : clearSamples + 1
+  if (busySamples >= 3) framePacer.pressure = reason
+  if (clearSamples >= 10) framePacer.pressure = ''
+}
+function previewStatus() {
+  return framePacer.limited
+    ? 'Reduced previews · ' + (framePacer.pressure || 'Late render frames')
+    : 'Full previews'
+}
+function showPreviewStatus() {
+  if ($('previewStatus')) $('previewStatus').textContent = previewStatus()
+}
 function recordPerformance(fps, now = Date.now()) {
   const jobs = [...active.values()]
   const sending = jobs.filter((j) => j.policy && !j.retry && !j.stopping)
   const speeds = sending.map((j) => j.stats?.speed).filter(Number.isFinite)
   const machine =
     systemSample && now - systemSample.time < 3500 ? systemSample : null
+  const outputs = [...active]
+    .filter(([id, j]) => /^(record|[0-3])$/.test(id) && !j.stopping)
+    .map(([id, j]) => sampleEncoder(id, j, now))
+  adaptPreviews(outputs, machine)
   const sample = {
+    outputs,
+    previewMode,
+    pressure: framePacer.pressure,
     time: now,
     fps,
     target: P.fps,
@@ -72,6 +137,7 @@ function recordPerformance(fps, now = Date.now()) {
 }
 function refreshPerformance() {
   if (!$('performanceSummary')) return
+  showPreviewStatus()
   const data = performanceHistory,
     s = data.at(-1)
   if (!s) return
@@ -97,7 +163,9 @@ function refreshPerformance() {
     s.dropped +
     ' dropped frames · ' +
     (s.slowest == null ? '—' : s.slowest.toFixed(2) + '×') +
-    ' slowest encoder'
+    ' slowest stream · ' +
+    s.outputs.reduce((n,o) => n + o.newSkips, 0) + ' new native skips · ' +
+    s.outputs.reduce((n,o) => n + o.newDrops, 0) + ' new drops'
   $('performancePeak').textContent =
     data.length +
     ' samples · ' +
@@ -165,6 +233,11 @@ function performancePanel() {
     '<div class="directorReadout" id="performanceSummary">Collecting samples…</div>' +
       '<p><span style="color:#63e7b4">Render rate / target</span>　<span style="color:#ffbf68">System CPU</span>　<span style="color:#b39aff">Busiest GPU engine</span></p>' +
       '<canvas id="performanceChart" width="900" height="156" style="width:100%;height:auto;border-radius:10px"></canvas><p id="performancePeak"></p><p id="performanceDetails"></p><div id="displayHealth"></div>' +
+      '<label>Preview workload<select id="previewMode" onchange="choosePreviewMode(+this.value)">' +
+      previewModes.map((name,i) => '<option value="' + i + '"' +
+        (i === previewMode ? ' selected' : '') + '>' + name + '</option>').join('') +
+      '</select></label><p id="previewStatus"></p>' +
+      '<p>Adaptive reduces previews during sustained load. Economy limits previews to 10 fps and tiles to 2 fps. Program and display settings stay unchanged.</p>' +
       '<p>Rates measure software activity. Static screens intentionally repeat less often. Hardware readings require Windows counters. Gaps indicate missing samples.</p>' +
       row(
         btn('Output timing', 'timingPanel()'),
