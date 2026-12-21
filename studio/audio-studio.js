@@ -9,6 +9,11 @@ let stemFailed = false,
 function buildStrips() {
   for (const channel of channels.slice(0, 3)) {
     const { gain, meter } = channel
+    channel.input = ctx.createGain()
+    channel.trimDb = 0
+    channel.inputMeter = ctx.createAnalyser()
+    channel.inputMeter.fftSize = 512
+    channel.input.connect(channel.inputMeter).connect(gain)
     gain.disconnect(meter)
     let tail = gain
     channel.bands = [120, 1200, 6500].map((hz) => {
@@ -247,6 +252,7 @@ function audioDesk() {
     '<div class="audioTools">' +
       btn('Routing', 'audioRoutes()') +
       btn('Broadcast mixes', 'productionAudio()', 'blue') +
+      btn('Input check', 'inputChecks()') +
       btn('Headphones', 'headphonePanel()') +
       btn('Voice settings', 'audioSettings()') +
       '<div class="grow"></div><span id="stemControls"></span></div>' +
@@ -373,4 +379,71 @@ function finishStem(error) {
   if (!stemsActive() && !stemFailed)
     toast('Four audio tracks saved to ' + info.folder)
   stemStatus()
+}
+
+// PFL is temporary and exclusive. Never toggle the monitor output implicitly.
+let monitorProgram, listeningInput = -1
+function clearPfl() {
+  if (listeningInput < 0) return
+  channels[listeningInput].pfl.gain.value = 0
+  monitorProgram.gain.value = 1
+  listeningInput = -1
+}
+$('panel').addEventListener('close', () => {
+  if (!$('panel').open) clearPfl()
+})
+function selectPfl(i) {
+  const previous = listeningInput
+  clearPfl()
+  if (previous !== i && monitorGain.gain.value > 0) {
+    monitorProgram.gain.value = 0
+    channels[i].pfl.gain.value = 10 ** (-18 / 20)
+    listeningInput = i
+  }
+  for (let n = 0; n < 3; n++) {
+    const button = $('pfl' + n)
+    button.classList.toggle('blue', n === listeningInput)
+    button.setAttribute('aria-pressed', String(n === listeningInput))
+    button.textContent = n === listeningInput ? 'End listen' : 'Listen'
+  }
+}
+function setInputTrim(i, db) {
+  const channel = channels[i]
+  channel.trimDb = Math.max(-12, Math.min(12, db))
+  channel.input.gain.setTargetAtTime(10 ** (channel.trimDb / 20), ctx.currentTime, .01)
+}
+function inputChecks() {
+  resume()
+  modal('Input check',
+    '<div class="audioTools">' + btn('Audio Studio', 'audioDesk()') +
+    btn('Headphones', 'headphonePanel()') +
+    btn('Clear peaks', 'resetInputPeaks()') + '</div>' +
+    '<p>Trim changes all mixes. Listen replaces only the headphone mix at −18 dB, even if the input is muted. Master mute still applies. Close to restore the mix.</p>' +
+    (!monitorGain.gain.value ? '<p class="notice">Connect headphones and enable monitoring in Headphones to listen.</p>' : '') +
+    '<div id="inputChecks">' + channels.slice(0,3).map((c,i) =>
+      '<section><div class="row"><strong>' + labels[i] + (c.muted ? ' · muted' : '') +
+      '</strong><span class="grow"></span><span id="inputHold' + i + '"></span>' +
+      '<button id="pfl' + i + '" aria-pressed="false" onclick="selectPfl(' + i + ')"' +
+      (monitorGain.gain.value ? '' : ' disabled') + '>Listen</button></div>' +
+      '<meter aria-label="' + labels[i] + ' pre-fader level" id="inputLevel' + i +
+      '" min="-60" max="6" low="-12" high="-1" optimum="-18" value="-60"></meter>' +
+      deskSlider('inputTrim' + i, 'Trim', c.trimDb, -12, 12, .5, 'setInputTrim(' + i + ',+this.value)', ' dB') +
+      '</section>').join('') + '</div><p>Sampled pre-fader peaks in dBFS. Check the source device if you hear distortion.</p>')
+  resetInputPeaks()
+}
+function resetInputPeaks() {
+  for (const c of channels.slice(0,3)) c.inputHold = -Infinity
+  readInputs()
+}
+function readInputs() {
+  for (let i = 0; i < 3; i++) {
+    const c = channels[i]
+    c.inputMeter.getFloatTimeDomainData(pcm)
+    const db = 20 * Math.log10(Math.max(...pcm, -Math.min(...pcm)))
+    $('inputLevel' + i).value = Math.max(-60, db)
+    c.inputHold = Math.max(c.inputHold, db)
+    const el = $('inputHold' + i)
+    el.textContent = c.inputHold < -60 ? 'Below −60 dBFS' : Math.max(-120, Math.round(c.inputHold * 10) / 10).toFixed(1) + ' dBFS peak'
+    el.classList.toggle('notice', c.inputHold >= -1)
+  }
 }

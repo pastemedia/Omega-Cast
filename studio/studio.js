@@ -51,12 +51,14 @@ const select = (label, id, items, value, extra = '') =>
 const check = (label, id, value) =>
   field(label, id, '', 'checkbox', value ? 'checked' : '')
 function modal(title, html) {
+  clearPfl()
   $('heading').textContent = title
   $('content').innerHTML = html
   icons()
   if (!$('panel').open) $('panel').showModal()
 }
 function home() {
+  clearPfl()
   $('panel').close()
   $('content').replaceChildren()
 }
@@ -1212,7 +1214,7 @@ async function capture(screen, i = -1, ptz = false, ndi = null) {
       let input = ctx.createMediaStreamSource(stream)
       m.node = ctx.createGain()
       m.node.gain.value = 0
-      input.connect(m.node).connect(channels[2].gain)
+      input.connect(m.node).connect(channels[2].input)
       syncAudio()
     }
     await m.play()
@@ -1270,7 +1272,7 @@ function audio() {
     .connect(highPass)
     .connect(voiceCompressor)
     .connect(delay)
-    .connect(channels[0].gain)
+    .connect(channels[0].input)
 }
 function resume() {
   audio()
@@ -1281,7 +1283,7 @@ function connectMedia(m) {
   audio()
   m.node = ctx.createGain()
   m.node.gain.value = 0
-  ctx.createMediaElementSource(m).connect(m.node).connect(channels[1].gain)
+  ctx.createMediaElementSource(m).connect(m.node).connect(channels[1].input)
 }
 function syncAudio() {
   media.forEach((m, i) => {
@@ -1474,6 +1476,7 @@ function mute(i) {
 }
 const pcm = new Float32Array(512)
 function meters() {
+  if ($('inputChecks')) readInputs()
   channels.forEach(({ meter }, i) => {
     meter.getFloatTimeDomainData(pcm)
     let peak = Math.max(...pcm, -Math.min(...pcm))

@@ -23,7 +23,7 @@ The build publishes the .NET host and native renderer, stages the FFmpeg executa
 
 ## Authenticode
 
-Install OpenSSL and osslsigncode 2.9. The default build creates a temporary self-signed test certificate valid for 90 days, uses SHA-256 Authenticode on the host, renderer, NSIS uninstaller and final installer, and verifies each against that certificate. The private key is discarded on exit. The public certificate is copied to deliverables/RC32-test.pem. Test signatures lack a trusted chain and timestamp. Never install this certificate as a trust anchor. Use the release checksum to check a downloaded installer.
+Install OpenSSL and osslsigncode 2.9. The default build creates a temporary self-signed test certificate valid for 90 days, uses SHA-256 Authenticode on the host, renderer, NSIS uninstaller and final installer, and verifies each against that certificate. The private key is discarded on exit. The public certificate is copied to deliverables/RC33-test.pem. Test signatures lack a trusted chain and timestamp. Never install this certificate as a trust anchor. Use the release checksum to check a downloaded installer.
 
 For a publisher build set SIGN_MODE=publisher, SIGN_PFX to a protected certificate bundle with chain, SIGN_PASSWORD_FILE to a protected password file, and SIGN_TSA to an HTTPS RFC 3161 timestamp service. Use a secured build environment with a CA store suitable for verifying the signer and timestamp. The script stops if signing or verification fails. Do not commit credentials or put secrets in shell arguments. Hardware or cloud signing providers that require their own signing tool need a provider-specific adapter in sign.sh. Verify on clean Windows with SignTool verify /pa /all /v on each first-party binary. Confirm the intended publisher and timestamp before publishing. This branch has only been exercised with a test certificate.
 
@@ -112,3 +112,10 @@ Run node tests/readiness.cjs and node tests/multiview.cjs with Playwright and Ch
 The first test simulates Windows notifications and uses local sample scenes.
 On Windows, check the reported recording drive space, disconnect and reconnect
 a screen, then select Refresh. Confirm that overlays appear only in the studio.
+
+## RC33 signal and retry checks
+
+Run node tests/input-recovery.cjs with Playwright and Chromium. It injects an
+oscillator into the microphone channel, samples the five buses and simulates
+network loss, manual retry, cancellation, expiry and reconnection. Run node
+tests/reliability.cjs separately for the local FFmpeg RTMP interruption test.

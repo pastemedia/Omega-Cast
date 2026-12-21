@@ -468,7 +468,9 @@ function broadcast() {
               ? ' · ' + profileName(active.get(String(i)).codec)
               : '') +
             '</small><div class="grow"></div>' +
-            btn('Configure', 'destinationDialog(' + i + ')') +
+            (active.get(String(i))?.networkDeadline
+              ? btn('Retry now', 'retryNow(' + i + ')')
+              : btn('Configure', 'destinationDialog(' + i + ')')) +
             (active.has(String(i))
               ? btn('Stop', 'stopLive(' + i + ')', 'danger')
               : btn('Start', 'go([' + i + '])', 'blue')) +

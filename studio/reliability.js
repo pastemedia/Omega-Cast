@@ -151,6 +151,8 @@ function reliabilityPanel() {
   )
 }
 function healthSignal(j) {
+  if (j.networkDeadline)
+    return 'Waiting for network · ' + Math.max(0, Math.ceil((j.networkDeadline - Date.now()) / 1000)) + 's left'
   if (j.retry)
     return (
       'Retry ' +
@@ -208,13 +210,41 @@ function retryStream(job) {
   job.video?.stop()
   targets[id].status = policy.usingBackup ? 'Retrying backup' : 'Retrying'
   routes()
-  pending.timer = setTimeout(() => {
-    if (active.get(id) !== pending) return
-    active.delete(id)
-    start(id, pending.codec, null, policy)
-  }, wait)
+  pending.timer = setTimeout(() => resumeRetry(pending), wait)
   return true
 }
+// Only defer a scheduled retry. Do not interrupt working LAN streams or
+// spend the remaining primary/backup attempts while Windows reports offline.
+function retryNow(index) {
+  const pending = active.get(String(index))
+  if (pending?.networkDeadline) resumeRetry(pending, true)
+  broadcast()
+}
+function resumeRetry(pending, manual = false) {
+  const { id, policy } = pending
+  if (active.get(id) !== pending) return
+  clearTimeout(pending.timer)
+  if (pending.networkDeadline && Date.now() >= pending.networkDeadline) {
+    finish(id, true)
+    toast('Network wait expired · restart the destination when connected')
+    return
+  }
+  if (!manual && !navigator.onLine) {
+    if (!pending.networkDeadline) {
+      pending.networkDeadline = Date.now() + 120000
+      targets[id].status = 'Waiting for network'
+      routes()
+    }
+    pending.timer = setTimeout(() => resumeRetry(pending), 1000)
+    return
+  }
+  active.delete(id)
+  start(id, pending.codec, null, policy)
+}
+window.addEventListener('online', () => {
+  for (const job of [...active.values()])
+    if (job.networkDeadline) resumeRetry(job)
+})
 function newPolicy(t) {
   return {
     audioBus: t.audioBus ?? 0,

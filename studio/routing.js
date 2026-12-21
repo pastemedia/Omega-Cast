@@ -11,7 +11,17 @@ function buildBuses() {
     const trim = ctx.createGain(),
       sync = ctx.createDelay(2)
     // Master mute must also silence audio already buffered for sync.
-    trim.connect(sync).connect(fader)
+    trim.connect(sync)
+    if (i === 3) {
+      // Both monitor paths pass through the master mute and limiter.
+      monitorProgram = ctx.createGain()
+      sync.connect(monitorProgram).connect(fader)
+      for (const c of channels.slice(0, 3)) {
+        c.pfl = ctx.createGain()
+        c.pfl.gain.value = 0
+        c.inputMeter.connect(c.pfl).connect(fader)
+      }
+    } else sync.connect(fader)
     const stems = inputs.map((input) => {
       const gain = ctx.createGain()
       input.connect(gain)

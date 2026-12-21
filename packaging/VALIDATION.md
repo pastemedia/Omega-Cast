@@ -1,3 +1,20 @@
+# RC33 validation record
+
+Installer SHA-256
+
+`cb06e891a57139f5a5a1da602781e9b75152790e8e8760e2c730e78e206974d8`
+
+Test certificate
+
+`sha256 Fingerprint=79:6C:DC:09:56:73:27:CF:FA:E2:8C:AD:D4:F7:9F:CD:0B:45:18:1D:0A:BE:FF:2E:48:41:26:4A:0E:BC:98:BF`
+
+- This is a test-signed prerelease. SHA-256 Authenticode signatures were verified against the temporary self-signed certificate for the host, Direct3D renderer, installer and installed uninstaller. The certificate has no public trust chain or timestamp. Do not install it in a trust store. Trusted publisher signing is untested.
+- The C++ protocol test and Windows cross-build passed. Installer extraction matched the staged payload. Under Wine with simulated WebView2 registration, RC32 installed, upgraded to RC33 and matched both staged payloads. Removal passed.
+- Chromium injected a tone into the microphone channel. The monitor tap received the muted source while Live A, Live B, Record and Venue remained silent. Input trim changed the measured peak. Master mute silenced the monitor, and closing or switching panels restored the normal path.
+- Simulated offline status deferred the scheduled retry. Tests covered Stop, expiry, manual retry and an online event resuming the scheduled attempt. Local FFmpeg tests exercised RTMP interruption, primary retry and a decoded backup.
+- Audio Studio tests decoded four recording tracks. Broadcast audio, switcher, multiview, readiness, workspace, pipeline, production and broadcast tests passed.
+- This run used simulated sources and browser events. It did not verify a real WebView2 installation, GPU encoding, physical LED or stage screens, platform delivery or long-duration stability. Rehearse on the intended hardware and keep independent blackout available.
+
 # RC32 validation record
 
 Installer SHA-256

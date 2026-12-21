@@ -1,4 +1,4 @@
-# Omega Cast RC32 · Operator workflow comparison
+# Omega Cast RC33 · Operator workflow comparison
 
 This review compares documented features with RC1 source behaviour. It does not benchmark encoding speed or rank competitors by reliability.
 
@@ -278,3 +278,13 @@ The slot lock is an operator control within the Studio session. It does not repl
 | [ProPresenter](https://www.renewedvision.com/propresenter) audience and stage screens | Check independent wall assignments, stage blackout and the next cue's routed layers. | Physical display identity, latency and recovery |
 
 These comparisons describe workflow goals. No side-by-side performance benchmark was conducted.
+
+## RC33 rehearsal comparisons
+
+| Reference workflow | Omega Cast check |
+| --- | --- |
+| OBS Studio audio monitoring | Mute a source, listen to it privately, then verify both stream buses and recording stay silent. |
+| vMix audio mixer | Adjust input trim, clear the peak hold and compare pre-fader and post-fader levels. |
+| ProPresenter venue output | Confirm that listening to a muted microphone leaves the venue mix unchanged during playback. |
+
+These checks cover three grouped inputs. They do not establish per-device routing parity or physical headphone isolation on the venue's equipment.
