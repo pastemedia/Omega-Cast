@@ -1,10 +1,10 @@
-# Omega Cast 0.2.0 RC18 · Windows 11 x64
+# Omega Cast 0.2.0 RC19 · Windows 11 x64
 
 Omega Cast is a Windows studio for LED walls, camera switching, recording and simultaneous landscape and portrait live streams.
 
 **Test-signed prerelease. Windows cannot verify the publisher.**
 
-**[Download the RC18 Windows installer](https://github.com/pastemedia/Omega-Cast/releases/download/v0.2.0-rc.18/Omega-Cast-Setup-RC18-x64.exe)** · [Release notes and checksum](https://github.com/pastemedia/Omega-Cast/releases/tag/v0.2.0-rc.18) · [Comparison](packaging/COMPARISON.md) · [Validation](packaging/VALIDATION.md) · [Build guide](packaging/BUILD.md)
+**[Download the RC19 Windows installer](https://github.com/pastemedia/Omega-Cast/releases/download/v0.2.0-rc.19/Omega-Cast-Setup-RC19-x64.exe)** · [Release notes and checksum](https://github.com/pastemedia/Omega-Cast/releases/tag/v0.2.0-rc.19) · [Comparison](packaging/COMPARISON.md) · [Validation](packaging/VALIDATION.md) · [Build guide](packaging/BUILD.md)
 
 ![Omega Cast Studio](docs/studio.png)
 
@@ -12,9 +12,22 @@ This release candidate is for controlled rehearsals. Keep an independent hardwar
 
 ## Install
 
-1. Open Omega-Cast-Setup-RC18-x64.exe on a Windows 11 x64 computer with at least 3 GB free space. Close the old studio first. Setup is per user. It contains the .NET 10 runtime, Microsoft WebView2 x64 offline installer, FFmpeg 9.1, OmegaRenderer and the entire studio. Existing suitable WebView2 installations are reused. Windows provides Direct3D 11 and the graphics drivers. No separate package download is required.
-2. Launch Omega Cast from Start and open Preflight. For the first rehearsal use the sample project, no network, and an extended display without an audience. RC18 uses a self-signed Authenticode test certificate. Windows cannot confirm the publisher. Do not install the test certificate in any trust store. Observe your Windows security policies.
+1. Open Omega-Cast-Setup-RC19-x64.exe on a Windows 11 x64 computer with at least 3 GB free space. Close the old studio first. Setup is per user. It contains the .NET 10 runtime, Microsoft WebView2 x64 offline installer, FFmpeg 9.1, OmegaRenderer and the entire studio. Existing suitable WebView2 installations are reused. Windows provides Direct3D 11 and the graphics drivers. No separate package download is required.
+2. Launch Omega Cast from Start and open Preflight. For the first rehearsal use the sample project, no network, and an extended display without an audience. RC19 uses a self-signed Authenticode test certificate. Windows cannot confirm the publisher. Do not install the test certificate in any trust store. Observe your Windows security policies.
 3. Uninstall via Settings → Apps. The previous portable preview, if present, is a separate copy. Uninstall keeps project state in %LOCALAPPDATA%\OmegaCast, your recordings, Windows credentials and the shared Microsoft WebView2 runtime. Forget saved keys in Go Live or Windows Credential Manager before decommissioning a machine.
+
+## Presentation Studio
+
+Open **Present** in the footer. Add lyrics with a blank line between stanzas, choose a reading or import a deck. Select a cue and open **Design**.
+
+- Preview the LED audience and broadcast side by side. Choose full screen, reading or lower third for each, then set alignment, font, size, text color, panel color and opacity. Size is a maximum. Long lines shrink to fit. The broadcast design also reflows for portrait. Only outputs following Program receive the cue.
+- Choose Cut, Fade, Wipe or Rise. Animated entrances take 450 ms. Save for one cue or all cues of that kind, including timing. Saving leaves the current on-air image unchanged until the next take.
+- **Play timed** takes the selected cue immediately. Set 1–3600 seconds per timed cue. Playback holds on a zero-second cue or the last cue. Stop leaves the cue on air. Manual navigation, editing, Program blackout or changing the playlist stops automation. Clear removes the cue. Check the stage display for the countdown and two upcoming cues.
+- **Scripture** can add 1–50 consecutive verses starting at the selected search result, in source file order.
+- **PDF text** makes editable cues from selectable text. A page without text cancels the import. Use media import for scanned pages and original artwork. Check reading order and pagination before going live.
+- **PowerPoint** takes up to 240 characters from the speaker notes body for private stage use. Both imports split long text across cues. Review notes before sharing a playlist or project.
+
+![Presentation Studio](docs/presentation.png)
 
 ## Camera Studio
 
@@ -111,9 +124,9 @@ Open **Present** in the footer. Select a cue to preview it. **Take to Program** 
 
 - **Lyrics and readings** · Choose Add text and paste the words. A blank line starts a new cue. Single line breaks stay together. Lyrics use the lower part of the picture. Scripture shows the reference above the text. Slide fills the screen.
 - **Scripture** · Load a UTF-8 TSV file containing a reference, a tab and the verse on each line. Search by reference or text and click a result to add it. Use material you have permission to display. The library is session-only. Selected verses are saved.
-- **PowerPoint** · Import a .pptx up to 64 MB. This extracts text from non-hidden slides in deck order, skipping slides without text. Inspect every cue. Use the PDF media workflow to preserve artwork and positioning. Embedded media, notes, animations and transitions are omitted.
+- **PowerPoint** · Import a .pptx up to 64 MB. This extracts text from non-hidden slides in deck order, skipping slides without text. Inspect every cue. Use the PDF media workflow to preserve artwork and positioning. Embedded media, animations and transitions are omitted.
 - **Playlist** · Move, edit or remove cues. Changes leave the live text alone until the next Take. The playlist saves with your project. Export it to JSON to reuse in other shows. Load playlist appends cues. Keep each cue within 600 characters and ten lines, up to 500 cues per project.
-- **Stage** · The dedicated stage output follows the current and next text, cue elapsed time, local time, stage message and private note. Notes are included in project and playlist exports. Check the assigned monitor before writing sensitive information.
+- **Stage** · The dedicated stage output follows the current and next two cues, cue elapsed time, local time, stage message and private note. Notes are included in project and playlist exports. Check the assigned monitor before writing sensitive information.
 - **Clicker** · Arm only while presenting. With studio focus, Page Down and Page Up advance or return one cue. Other dialogs and text entry suspend navigation. Rehearse your device before connecting audience displays.
 - **Lower thirds** · Live overlays and CSV titles now fade and slide in over 340 ms. Clear conflicting graphics before taking lyrics.
 

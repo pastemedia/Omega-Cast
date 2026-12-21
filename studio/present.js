@@ -2,6 +2,7 @@
 
 let presentation
 function resetPresentation() {
+  stopSlideClock()
   presentation = { index: 0, live: null, remote: false, verses: [] }
   $('presentTools').classList.remove('danger')
 }
@@ -13,6 +14,7 @@ function validService(list) {
     list.every(
       (s) =>
         slideKinds.includes(s?.kind) &&
+        validSlideDesign(s.design) &&
         typeof s.title === 'string' &&
         s.title.length <= 120 &&
         typeof s.note === 'string' &&
@@ -30,6 +32,7 @@ function service() {
 function changeService(list, index) {
   if (!validService(list))
     return toast('Use up to 500 cues with 600 characters and ten lines per cue')
+  stopSlideClock()
   P.service = list
   presentation.index = Math.max(0, Math.min(index, list.length - 1))
   save()
@@ -46,6 +49,8 @@ function presentPanel(index = presentation.index) {
       btn(icon('plus') + 'Add text', 'editSlide()'),
       btn('Scripture', 'versePanel()'),
       btn('PowerPoint', "$('pptFile').click()"),
+      btn('PDF text', "$('pdfText').click()"),
+      '<input hidden id="pdfText" type="file" accept=".pdf" onchange="readService(this.files[0],true)">',
       btn('Load playlist', "$('listFile').click()"),
       btn('Export', 'exportService()'),
       '<input hidden id="pptFile" type="file" accept=".pptx" onchange="readService(this.files[0],true)"><input hidden id="listFile" type="file" accept=".json" onchange="readService(this.files[0],false)">',
@@ -71,6 +76,7 @@ function presentPanel(index = presentation.index) {
       '</strong><canvas id="slidePreview" width="960" height="540"></canvas>' +
       (s
         ? row(
+            btn('Design', 'designSlide()'),
             btn('Edit', 'editSlide(true)'),
             btn('Move up', 'moveSlide(-1)'),
             btn('Move down', 'moveSlide(1)'),
@@ -84,6 +90,9 @@ function presentPanel(index = presentation.index) {
         btn('Next', 'stepSlide(1)'),
         btn('Clear', 'clearSlide()', 'danger'),
       ) +
+      '<button id="autoSlide" onclick="playTimed()">' +
+      (presentation.timer ? 'Stop timed' : 'Play timed') +
+      '</button>' +
       check(
         'Arm clicker · Page Up / Page Down',
         'clicker',
@@ -92,7 +101,7 @@ function presentPanel(index = presentation.index) {
         '<input',
         '<input onchange="presentation.remote=this.checked"',
       ) +
-      '</div></div><p>Take displays text over Program and its following outputs. PowerPoint imports visible slide text only. For original layouts, export to PDF and import as media.</p>',
+      '</div></div><p>Take displays text over Program and its following outputs. Play timed takes Preview immediately. A zero-second cue holds. PowerPoint and PDF import editable text. For original layouts, export to PDF and import as media.</p>',
   )
   const c = $('slidePreview').getContext('2d')
   paint(c, P.scenes[P.program], 960, 540)
@@ -108,6 +117,7 @@ function presentPanel(index = presentation.index) {
     ?.scrollIntoView({ block: 'nearest' })
 }
 function editSlide(edit = false) {
+  stopSlideClock()
   const s = edit ? service()[presentation.index] : null
   modal(
     edit ? 'Edit cue' : 'Add text',
@@ -157,6 +167,7 @@ function storeSlides(edit) {
   const list = service().slice(),
     i = edit ? presentation.index : list.length
   if (!parts[0].text) return toast('Enter cue text')
+  if (edit) for (const part of parts) part.design = list[i].design
   list.splice(i, edit ? 1 : 0, ...parts)
   changeService(list, i)
 }
@@ -181,6 +192,7 @@ function exportService() {
   )
 }
 function takeSlide(i) {
+  stopSlideClock()
   const source = service()[i]
   if (!source) return toast('No cue in that direction')
   presentation.index = i
@@ -190,6 +202,7 @@ function takeSlide(i) {
   if ($('slidePreview')) presentPanel(i)
 }
 function clearSlide() {
+  stopSlideClock()
   presentation.live = null
   presentation.remote = false
   $('presentTools').classList.remove('danger')
@@ -197,6 +210,7 @@ function clearSlide() {
   if ($('slidePreview')) presentPanel()
 }
 function stepSlide(delta) {
+  stopSlideClock()
   const live = presentation.live
   const i = service().indexOf(live?.source)
   if (live && i < 0) return toast('Live cue changed. Take a cue to resume.')
@@ -230,6 +244,13 @@ function versePanel() {
         'search',
         'oninput="verseResults()"',
       ) +
+      field(
+        'Consecutive verses to add',
+        'verseCount',
+        1,
+        'number',
+        'min="1" max="50"',
+      ) +
       '<div class="serviceList" id="verseResults"></div>' +
       btn('Back', 'presentPanel()'),
   )
@@ -261,6 +282,23 @@ async function readVerses(file) {
     toast('Use a tab-separated reference and verse on every line')
   }
 }
+function addReading(i) {
+  const n = $('verseCount').valueAsNumber
+  if (
+    !Number.isInteger(n) ||
+    n < 1 ||
+    n > 50 ||
+    i + n > presentation.verses.length
+  )
+    return toast('Choose 1–50 available verses')
+  changeService(
+    [
+      ...service(),
+      ...presentation.verses.slice(i, i + n).map((v) => ({ ...v })),
+    ],
+    service().length,
+  )
+}
 function verseResults() {
   const query = $('verseSearch').value.trim().toLowerCase()
   let html = '',
@@ -269,9 +307,7 @@ function verseResults() {
     if (!(v.title + ' ' + v.text).toLowerCase().includes(query)) continue
     html += btn(
       '<small>+ ' + esc(v.title) + '</small>' + esc(v.text),
-      'changeService([...service(),{...presentation.verses[' +
-        i +
-        ']}],service().length)',
+      'addReading(' + i + ')',
     )
     if (++count === 60) break
   }
@@ -279,13 +315,13 @@ function verseResults() {
 }
 
 // Reflow each block independently for landscape, portrait and confidence screens.
-function fitBlock(c, text, x, y, w, h, size, color) {
+function fitBlock(c, text, x, y, w, h, size, color, theme) {
   c.save()
-  c.textAlign = 'center'
+  c.textAlign = slideAlignments[theme?.align ?? 0]
   c.textBaseline = 'middle'
   c.fillStyle = color
   const cache = (presentation.layouts ??= new Map())
-  const key = JSON.stringify([text, w, h, size])
+  const key = JSON.stringify([text, w, h, size, theme?.font])
   const cached = cache.get(key)
   let lines
   if (cached) {
@@ -294,7 +330,8 @@ function fitBlock(c, text, x, y, w, h, size, color) {
     c.font = cached.font
   } else {
     for (;;) {
-      c.font = '600 ' + size + 'px "Segoe UI",sans-serif'
+      c.font =
+        '600 ' + size + 'px "' + slideFonts[theme?.font ?? 0] + '",sans-serif'
       lines = []
       for (const paragraph of text.split('\n')) {
         let line = ''
@@ -326,21 +363,23 @@ function fitBlock(c, text, x, y, w, h, size, color) {
   lines.forEach((line, i) =>
     c.fillText(
       line,
-      x + w / 2,
+      x + w * [0.5, 0, 1][theme?.align ?? 0],
       y + h / 2 + (i - (lines.length - 1) / 2) * step,
       w,
     ),
   )
   c.restore()
 }
-function paintSlide(c, w, h, s) {
+function paintSlide(c, w, h, s, target = 'broadcast') {
   c.save()
-  const lyric = s.kind === 'Lyrics',
-    full = s.kind === 'Slide',
-    ref = s.kind === 'Scripture'
-  const top = full ? 0 : lyric ? 0.56 : 0.37
-  c.fillStyle = full ? '#101a31' : 'rgba(6,12,26,.86)'
+  const t = s.design?.[target] ?? defaultTheme(s),
+    lyric = s.kind === 'Lyrics'
+  const top = [0, 0.37, 0.56][t.placement]
+  c.save()
+  c.globalAlpha *= t.opacity / 100
+  c.fillStyle = t.background
   c.fillRect(0, h * top, w, h * (1 - top))
+  c.restore()
   const u = Math.min(w / 16, h / 9)
   if (!lyric && s.title)
     fitBlock(
@@ -351,7 +390,8 @@ function paintSlide(c, w, h, s) {
       w * 0.88,
       h * 0.1,
       0.54 * u,
-      '#90caff',
+      s.design ? t.ink : '#90caff',
+      t,
     )
   const start = top + (!lyric && s.title ? 0.16 : 0.04)
   fitBlock(
@@ -361,8 +401,9 @@ function paintSlide(c, w, h, s) {
     h * start,
     w * 0.87,
     h * (0.95 - start),
-    u * (ref ? 0.65 : 0.84),
-    'white',
+    (u * t.size) / 100,
+    t.ink,
+    t,
   )
   c.restore()
 }
@@ -375,7 +416,9 @@ function speakerView(c, message) {
   const elapsed = Math.floor((performance.now() - live.started) / 1000)
   fitBlock(
     c,
-    'NOW   ·   ' + (live.title || live.kind),
+    (presentation.timer
+      ? 'AUTO ' + Math.max(0, live.design.seconds - elapsed) + 's · '
+      : 'NOW   ·   ') + (live.title || live.kind),
     40,
     15,
     840,
@@ -408,7 +451,28 @@ function speakerView(c, message) {
     28,
     '#8bbaff',
   )
-  fitBlock(c, next?.text || '—', 50, 390, 1180, 155, 48, '#c2d6f6')
+  const later = i < 0 ? null : service()[i + 2]
+  fitBlock(
+    c,
+    next?.text || '—',
+    50,
+    390,
+    1180,
+    later ? 100 : 155,
+    48,
+    '#c2d6f6',
+  )
+  if (later)
+    fitBlock(
+      c,
+      'THEN   ·   ' + (later.title || later.kind) + '   ·   ' + later.text,
+      50,
+      495,
+      1180,
+      50,
+      26,
+      '#94a7c8',
+    )
   fitBlock(c, live.note, 50, 550, 1180, 75, 32, '#ffcf77')
   fitBlock(c, message || '', 50, 635, 1180, 65, 38, '#ff918d')
 }
@@ -480,7 +544,30 @@ async function pptSlides(file) {
       paragraphs.length > 1 && paragraphs[0].length <= 120
         ? paragraphs.shift()
         : ''
-    slides.push({ title, text: paragraphs.join('\n'), kind: 'Slide', note: '' })
+    let note = ''
+    const relPath = 'ppt/slides/_rels/' + path.split('/').pop() + '.rels'
+    if (zip.file(relPath)) {
+      const target = elements(await xml(relPath), 'Relationship')
+        .find(
+          (r) =>
+            r.getAttribute('TargetMode') !== 'External' &&
+            r.getAttribute('Type')?.endsWith('/notesSlide'),
+        )
+        ?.getAttribute('Target')
+      if (/^(?:\.\.\/|\/ppt\/)notesSlides\/notesSlide\d+\.xml$/.test(target)) {
+        const notes = await xml('ppt/notesSlides/' + target.split('/').pop())
+        note = elements(notes, 'sp')
+          .filter(
+            (sp) => elements(sp, 'ph')[0]?.getAttribute('type') === 'body',
+          )
+          .flatMap((sp) => elements(sp, 't').map((t) => t.textContent))
+          .join(' ')
+          .trim()
+          .slice(0, 240)
+      }
+    }
+    slides.push(...deckCues(paragraphs, title, note))
+    if (slides.length > 500) throw Error()
   }
   return slides
 }
@@ -489,17 +576,22 @@ async function readService(file, ppt) {
   if (!file) return
   try {
     if (file.size > (ppt ? 64000000 : 3000000)) throw Error()
-    const rows = ppt ? await pptSlides(file) : JSON.parse(await file.text())
+    const rows = ppt
+      ? await (/\.pdf$/i.test(file.name)
+          ? pdfTextSlides(file)
+          : pptSlides(file))
+      : JSON.parse(await file.text())
     if (!validService(rows) || !rows.length) throw Error()
     if (state !== presentation || !$('slidePreview')) return
     changeService(
       [
         ...service(),
-        ...rows.map(({ title, text, note, kind }) => ({
+        ...rows.map(({ title, text, note, kind, design }) => ({
           title,
           text,
           note,
           kind,
+          design,
         })),
       ],
       service().length,

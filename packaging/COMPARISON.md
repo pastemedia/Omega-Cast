@@ -1,4 +1,4 @@
-# Omega Cast RC18 · Operator workflow comparison
+# Omega Cast RC19 · Operator workflow comparison
 
 This review compares documented features with RC1 source behaviour. It does not benchmark encoding speed or rank competitors by reliability.
 
@@ -152,3 +152,11 @@ These comparisons describe workflow coverage. They do not measure relative uptim
 | [OBS Studio filters](https://obsproject.com/kb/filters) | Preview software exposure compensation, contrast, saturation and warmth. Sample a key color, check the matte and choose a still image as background. | Check lighting and edges. Keying requires a distinguishable background and WebGL. Device settings are separate from software corrections. |
 | [vMix](https://www.vmix.com/help28/) camera controls and individual recordings | Six PTZ positions per supported track, device controls when exposed, and up to four connected inputs recorded clean or processed with the Record mix. | Check driver support, actual movement, latency, sync, storage and GPU load. These presets use browser camera APIs. |
 | [ProPresenter](https://support.renewedvision.com/) live inputs and automated cues | Rotate selected shots using cuts or fades. Skip offline shots. A manual take cancels rotation. | Rehearse switching, blackout and independently assigned screens. Rotation follows scene order and does not change scene-specific routing. |
+
+## RC19 presentation workflows
+
+| Reference workflow | Omega Cast RC19 | Remaining limits |
+| --- | --- | --- |
+| [OBS Studio](https://obsproject.com/kb/sources-guide) text and scene composition | Use a timed text overlay with independent full-screen LED and lower-third broadcast styling. | Three placements and three fonts. No freeform multi-object slide canvas. |
+| [vMix](https://www.vmix.com/help/) presentation inputs | Import editable PowerPoint and PDF text, split long pages and trigger animated entrances. | No native Office playback or embedded animations. Use rendered PDF media or window capture for fidelity. |
+| [ProPresenter](https://support.renewedvision.com/) audience, broadcast and stage views | Apply separate themes to a cue or its entire type. Preview two upcoming cues on stage, add consecutive verses and run timed sequences with manual holds. | A fixed stage layout, user-supplied verse library and one shared audience theme for Program-following walls. |

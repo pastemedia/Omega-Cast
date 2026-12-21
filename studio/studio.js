@@ -402,6 +402,7 @@ function commitTake(job) {
   refreshRunner()
 }
 function black() {
+  stopSlideClock()
   stopCycle()
   returnLive()
   fadeTarget = 1 - fadeTarget
@@ -752,6 +753,7 @@ function draw(canvas, s, program = false, fit) {
     canvas.height,
   ].join(':')
   const force =
+    (program && slideProgress() < 1) ||
     movingGraphics(feed) ||
     (program && replay.armed) ||
     canvas.id === 'inspect' ||
@@ -809,7 +811,13 @@ function draw(canvas, s, program = false, fit) {
     c.restore()
   }
   if (program) replayFrame(canvas, c, w, h)
-  if (program && presentation.live) paintSlide(c, w, h, presentation.live)
+  if (program && presentation.live)
+    renderLiveSlide(
+      c,
+      w,
+      h,
+      canvas.isWall || canvas === led ? 'audience' : 'broadcast',
+    )
   if (onAir.size || pluginLive) {
     const route =
       canvas.isWall || canvas === led
