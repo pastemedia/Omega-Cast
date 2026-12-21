@@ -1,4 +1,4 @@
-# Omega Cast RC43 · Operator workflow comparison
+# Omega Cast RC44 · Operator workflow comparison
 
 This review compares documented features with RC1 source behaviour. It does not benchmark encoding speed or rank competitors by reliability.
 
@@ -367,3 +367,13 @@ The HD library uses discrete segments. A play crossing a boundary can span two f
 | ProPresenter preview and live separation | Preview the entire file silently | Check the selected range silently before taking it live |
 
 Engineering review of operator features only. No direct performance comparison was made. An operator still has to cue one view before playout. The HD library cannot switch cameras mid-replay, stitch plays across files or export a trimmed edit. Hardware encoding depends on VP8 support in the installed WebView2 runtime and driver.
+
+## RC44 encoder and replay review
+
+| Reference workflow | RC43 | RC44 |
+|---|---|---|
+| OBS hardware encoder selection | Browser VP8 preference | Checks hardware VP8 and VP9, retains browser VP8 fallback and offers an explicit native C++ CPU path |
+| vMix Instant Replay switching | Select a camera before playback | Change the visible view during playback while retaining the cued view's clock, trim and audio |
+| ProPresenter output isolation | Silent preview | Silent alternate views, with automatic fallback to the original picture when the selected view is unavailable or out of sync |
+
+Engineering assessment of operator workflows. No head-to-head frame rate measurement was made. The synthetic native encoder test excludes browser rendering, live camera input, shared memory transfer, audio, storage and playout. It cannot establish sustained 1080p30 performance in Studio.

@@ -50,7 +50,7 @@ const { chromium } = require('playwright'),
     await p.waitForFunction('hd.capture?.pictures>=6 || hd.error')
     assert.equal(await run('hd.error'),'')
     console.log(await run('hd.capture.encoderLabel'))
-    await run('window.warm=hd.capture.rec.videos.slice()')
+    await run('window.warm=hd.capture.rec.videos.slice();hd.seconds=20')
     await p.waitForFunction('hd.clips.length>=3 || hd.error')
     console.log(await run('hd.clips.map(c=>[c.title,c.times.length,c.coverage])'))
     assert.equal(await run('hd.error'),'')
@@ -79,7 +79,7 @@ const { chromium } = require('playwright'),
     await run("setDiskTrim('first',2)")
     await run("setDiskTrim('last',"+last+")")
     await p.waitForFunction('!hd.player.video.seeking')
-    await p.locator('#panel').screenshot({path:'/tmp/disk43.png'})
+    await p.locator('#panel').screenshot({path:'/tmp/disk44.png'})
     await p.reload()
     await p.click('#liveTools')
     await click('Full HD library')
@@ -88,8 +88,23 @@ const { chromium } = require('playwright'),
     await p.waitForFunction('hd.player?.video.readyState>=2 && !hd.player.video.seeking')
     assert.deepEqual(await run('[hd.player.clip.first,hd.player.clip.last]'),[2,last])
     assert(Math.abs(await run('hd.player.video.currentTime')-q.times[2]/1000)<.01)
+    await p.waitForFunction('hd.player.angles.length===3 && angleReady(hd.player,hd.player.angles[1].video)')
+    await run('diskRate(.5)')
     await click('Take replay')
     await p.waitForFunction('hd.player?.air')
+    await p.waitForFunction(`(()=>{
+      const p=hd.player
+      if (!p || !angleReady(p,p.angles[1].video)) return false
+      const master=p.video,source=p.source,position=master.currentTime
+      switchDiskAngle(1)
+      if (!p.air || activeAngle(p)!==p.angles[1].video || !p.angles[1].video.muted ||
+        master!==p.video || source!==p.source || master.currentTime<position || master.currentTime-position>.065) throw Error('Switch interrupted playback '+[p.air,p.angle,master.currentTime-position,p.angles[1].video.muted])
+      p.angles[1].video.pause()
+      if (activeAngle(p)!==master) throw Error('Paused angle still visible')
+      switchDiskAngle(0)
+      return p.video===master && p.air
+    })()`)
+    console.log('Mid-play switch, steady master audio and stalled-angle fallback passed')
     await p.waitForFunction('!hd.player')
     assert(await run('mixes.every(m=>m.liveGate.gain.value===1)'))
     assert.deepEqual(errors,[])

@@ -1,0 +1,79 @@
+using System.Runtime.InteropServices;
+using Microsoft.Web.WebView2.Core;
+
+sealed partial class Studio
+{
+    const int ReplayBytes = 1920 * 1080 * 4;
+    [DefaultDllImportSearchPaths(DllImportSearchPath.ApplicationDirectory | DllImportSearchPath.System32)]
+    [DllImport("OmegaReplay.dll", ExactSpelling = true)]
+    static extern IntPtr ReplayCreate();
+    [DefaultDllImportSearchPaths(DllImportSearchPath.ApplicationDirectory | DllImportSearchPath.System32)]
+    [DllImport("OmegaReplay.dll", ExactSpelling = true)]
+    static extern void ReplayClose(IntPtr handle);
+    [DefaultDllImportSearchPaths(DllImportSearchPath.ApplicationDirectory | DllImportSearchPath.System32)]
+    [DllImport("OmegaReplay.dll", ExactSpelling = true)]
+    static extern int ReplayPicture(IntPtr handle, IntPtr pixels, int capacity, int key);
+
+    // One in-flight frame per angle. Keep the mapping and codec alive until
+    // the last worker returns, including during WebView process recovery.
+    sealed class ReplaySlot(CoreWebView2SharedBuffer buffer, IntPtr codec) : IDisposable
+    {
+        public readonly CoreWebView2SharedBuffer Buffer = buffer;
+        public readonly IntPtr Codec = codec;
+        public bool Busy, Closing;
+        public void Dispose() { ReplayClose(Codec); Buffer.Dispose(); }
+    }
+    readonly Dictionary<string, ReplaySlot> replaySlots = new();
+    void StopReplaySlot(string id)
+    {
+        if (!replaySlots.Remove(id,out var slot)) return;
+        slot.Closing = true;
+        if (!slot.Busy) slot.Dispose();
+    }
+    void StopReplaySlots()
+    {
+        foreach (var id in replaySlots.Keys.ToArray()) StopReplaySlot(id);
+    }
+    void OpenReplaySlot(string id)
+    {
+        try
+        {
+            if (!Guid.TryParseExact(id,"D",out _) || replaySlots.ContainsKey(id) || replaySlots.Count >= 3)
+                throw new InvalidOperationException();
+            var core = view.CoreWebView2;
+            var buffer = core.Environment.CreateSharedBuffer(ReplayBytes);
+            try
+            {
+                var codec = ReplayCreate();
+                if (codec == IntPtr.Zero) throw new InvalidOperationException();
+                replaySlots.Add(id,new ReplaySlot(buffer,codec));
+            }
+            catch {buffer.Dispose();throw;}
+            core.PostSharedBufferToScript(buffer,CoreWebView2SharedBufferAccess.ReadWrite,
+                System.Text.Json.JsonSerializer.Serialize(new { role="replay",id }));
+        }
+        catch
+        {
+            StopReplaySlot(id);
+            Send(new {type="replayPacket",id,bytes=0});
+        }
+    }
+    async Task EncodeReplayFrame(string id, bool key)
+    {
+        if (!replaySlots.TryGetValue(id,out var slot) || slot.Busy) return;
+        slot.Busy=true;
+        int bytes=0;
+        try
+        {
+            var memory=slot.Buffer.Buffer;
+            bytes=await Task.Run(()=>ReplayPicture(slot.Codec,memory,ReplayBytes,key?1:0));
+        }
+        catch { bytes=0; }
+        finally
+        {
+            slot.Busy=false;
+            if (slot.Closing) slot.Dispose();
+        }
+        if (!slot.Closing) Send(new {type="replayPacket",id,bytes});
+    }
+}

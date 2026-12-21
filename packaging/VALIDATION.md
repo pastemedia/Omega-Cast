@@ -1,3 +1,38 @@
+# RC44 validation record
+
+Installer SHA-256
+
+`d73300fd6f900d57cde9dd8bac890aff802287d67e6ef90ee4cd9992ef7086d9`
+
+Test certificate
+
+`sha256 Fingerprint=2E:7B:88:30:76:23:79:3E:FF:3D:5D:DB:C6:99:D9:28:E8:7E:D7:D9:6F:6B:77:A5:D9:03:45:01:74:94:90:68`
+
+- The test-signed installer passed extraction and payload comparison. Six Authenticode signatures verified against the temporary test certificate. Wine with simulated WebView2 registration installed RC43, upgraded it to RC44 and removed RC44. The native protocol and wire tests ran during the Windows cross-build.
+- The workspace, sports, replay, director, interface, hardware, audio, audio production and performance regression suites passed.
+- The Windows C++ encoder was tested under Wine with a synthetic moving bar. FFmpeg decoded all frames. The speed below excludes camera input, composition, WebView2 transfers, audio, disk replay and concurrent angles. It is an encoder microbenchmark only.
+
+300 moving synthetic 1080p frames in 4.620 s, 64.9 fps
+stream,vp8,1920,1080,300
+
+- The simulated shared-buffer test checked hardware VP9 preference, native selection, frame ownership, drain, missing keyframe rejection and cleanup. The Windows DLL and bridge were tested separately. Actual native capture in WebView2 remains unverified.
+- A first switching test found the replay stayed in its starting state on air. Clearing that state lets the trim end check run and allows mid-play view changes. The regression switches during playout, checks the same audio source and clock, pauses the alternate view and checks fallback.
+- Chromium kept all three video encoder instances across a cut. The test checked adjacent segment offsets, saved a frame range on an alternate view, reloaded, verified the in point and watched a take return live. FFmpeg decoded six exported files and checked dimensions, opening keyframes, distinct sample pictures, audio and frame timing within each set.
+
+3 unique angles, identical PCM and timestamps, 9 frames, 2.4 fps
+3 unique angles, identical PCM and timestamps, 14 frames, 3.1 fps
+
+Three separate Program-only recordings checked with a synthetic flash and tone. Positive offset means that audio followed the flash.
+
+1920x1080 VP8, stereo 48 kHz Opus. Flash 1.013s, tone 1.048s, audio offset +34.9 ms
+Last packet separation 36.0 ms, 9.9 fps
+1920x1080 VP8, stereo 48 kHz Opus. Flash 1.032s, tone 1.048s, audio offset +15.6 ms
+Last packet separation 40.0 ms, 10.7 fps
+1920x1080 VP8, stereo 48 kHz Opus. Flash 1.099s, tone 1.104s, audio offset +4.6 ms
+Last packet separation 49.0 ms, 10.0 fps
+
+These short tests used sample scenes, Chromium on a virtual Linux host and automatic encoder selection. They cannot verify Windows GPU acceleration, moving camera synchronization, frame-exact playout, uninterrupted long recordings or performance on real broadcast hardware. Use the installer for controlled rehearsals only.
+
 # RC43 validation record
 
 Installer SHA-256

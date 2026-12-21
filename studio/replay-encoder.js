@@ -2,7 +2,7 @@
 
 // Short, self-contained WebM files. Both streams use the Web Audio sample
 // clock. A segment normally fits in one signed 16-bit millisecond cluster.
-function replayWebM(packets, duration, opus) {
+function replayWebM(packets, duration, opus, codec='V_VP8') {
   const bytes=(value,length)=>Uint8Array.from({length},(_,i)=>
     Math.floor(value/256**(length-i-1))&255)
   const float=value=>{
@@ -21,7 +21,7 @@ function replayWebM(packets, duration, opus) {
   const info=element(0x1549a966,num(0x2ad7b1,1000000),element(0x4489,float(duration)),
     element(0x4d80,'Omega Cast'),element(0x5741,'Omega Cast'))
   const tracks=element(0x1654ae6b,
-    element(0xae,num(0xd7,1),num(0x73c5,1),num(0x83,1),element(0x86,'V_VP8'),
+    element(0xae,num(0xd7,1),num(0x73c5,1),num(0x83,1),element(0x86,codec),
       element(0xe0,num(0xb0,1920),num(0xba,1080))),
     element(0xae,num(0xd7,2),num(0x73c5,2),num(0x83,2),element(0x86,'A_OPUS'),
       element(0x63a2,opus),num(0x56bb,80000000),
@@ -44,17 +44,24 @@ function replayWebM(packets, duration, opus) {
 // Keep codecs warm. Each cut requests a keyframe for the next file.
 // Late packets are assigned by timestamp, never by callback arrival order.
 async function replayVideoConfig() {
+  if (hd.nativeMode && nativeReplayAvailable) return {native:true}
   const config={codec:'vp8',width:1920,height:1080,framerate:30,
     bitrate:6500000,latencyMode:'realtime'}
-  for (const hardwareAcceleration of ['prefer-hardware','no-preference']) {
-    const candidate={...config,hardwareAcceleration}
-    if ((await VideoEncoder.isConfigSupported(candidate)).supported) return candidate
+  for (const [codec,hardwareAcceleration] of [
+    ['vp8','prefer-hardware'],['vp09.00.40.08','prefer-hardware'],['vp8','no-preference']
+  ]) {
+    const candidate={...config,codec,hardwareAcceleration}
+    try {
+      if ((await VideoEncoder.isConfigSupported(candidate)).supported) return candidate
+    } catch { /* runtime lacks this codec */ }
   }
   throw Error('No 1080p VP8 encoder available')
 }
 
 class ReplayEncoder {
   constructor(config,count,failure) {
+    this.native=!!config.native
+    this.codec=config.codec?.startsWith('vp09')?'V_VP9':'V_VP8'
     this.origin=ctx.currentTime
     this.segments=[]
     this.videos=[]
@@ -65,11 +72,13 @@ class ReplayEncoder {
     try {
       this.audio.configure({codec:'opus',sampleRate:48000,numberOfChannels:2,bitrate:160000})
       for (let i=0;i<count;i++) {
-        const video=new VideoEncoder({output:chunk=>this.add(i,chunk),error:failure})
+        const Codec=this.native?NativeReplayVideo:VideoEncoder
+        const video=new Codec({output:chunk=>this.add(i,chunk),error:failure})
         this.videos.push(video)
-        video.configure(config)
+        if (!this.native) video.configure(config)
       }
       this.start(0)
+      this.ready=Promise.all(this.videos.map(v=>v.ready))
     } catch(e) {this.close();throw e}
   }
   start(begin) {
@@ -91,10 +100,11 @@ class ReplayEncoder {
   }
   time() {return Math.round((ctx.currentTime-this.origin)*1000)}
   picture(canvases,ms) {
-    if (ms<=this.last || this.videos.some(v=>v.encodeQueueSize>=4)) return false
+    if (ms<=this.last || this.videos.some(v=>v.encodeQueueSize>=(this.native?1:4))) return false
     const begin=this.last<0 ? this.current.begin : ms-Math.min(65,Math.floor((ms-this.last)/2))
     const keyFrame=this.last<0 || ms-this.key>=2000
     this.videos.forEach((video,i)=>{
+      if (this.native) return video.submit(canvases[i],begin*1000,keyFrame)
       const frame=new VideoFrame(canvases[i],{timestamp:begin*1000,alpha:'discard'})
       try {video.encode(frame,{keyFrame})} finally {frame.close()}
     })
@@ -135,7 +145,7 @@ class ReplayEncoder {
         throw Error('Missing audio or excessive segment size')
       return part.views.map(frames=>{
         if (!frames[0]?.key) throw Error('Missing opening keyframe')
-        return {file:replayWebM([...frames,...part.audio],end-part.begin,this.opus),
+        return {file:replayWebM([...frames,...part.audio],end-part.begin,this.opus,this.codec),
           times:frames.map(f=>f.ms)}
       })
     } finally {

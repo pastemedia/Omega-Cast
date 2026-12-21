@@ -97,10 +97,11 @@ function renderDiskPanel() {
   const capture=cap ? row(btn('Save & cue','finishDisk(true,false,false,true)','blue'),
     btn('Save segment','finishDisk(true)'),btn('Stop capture','stopDisk()','danger')) :
     row(select('Segment','diskLength',['5 s','10 s','20 s'],[5,10,20].indexOf(hd.seconds),
-      'onchange="hd.seconds=[5,10,20][this.value]"'),btn(hd.multi?'All angles':'Program only','hd.multi=!hd.multi;refreshDisk()'),btn('Arm Full HD','armDisk()','blue'))
+      'onchange="hd.seconds=[5,10,20][this.value]"'),nativeReplayAvailable?btn(hd.nativeMode?'Native C++':'Auto codec','hd.nativeMode=!hd.nativeMode;refreshDisk()'):'',
+      btn(hd.multi?'All angles':'Program only','hd.multi=!hd.multi;refreshDisk()'),btn('Arm Full HD','armDisk()','blue'))
   const controls=p ? '<div class="diskPreview"><canvas width="480" height="270" id="diskVideo"></canvas><div><strong>'+esc(p.clip.title)+
     '</strong><p id="diskPosition"></p>'+
-    trimControls(p)+
+    angleControls(p)+trimControls(p)+
     select('Rate','diskSpeed',['½×','¾×','1×'],[.5,.75,1].indexOf(hd.speed),
       'onchange="diskRate([.5,.75,1][this.value])"')+
     (p.air ? row(btn('Return live','endDisk()','danger')) :
@@ -175,7 +176,7 @@ function diskStatus() {
     (hd.pending?' · Saving':'')
   $('diskError').textContent=hd.error || (cap?.gaps ? 'Slow capture · '+cap.gaps+' render or encoder gaps. Check sync before taking live.' : '')
   if (player && $('diskVideo') && player.video.readyState>=2)
-    $('diskVideo').getContext('2d').drawImage(player.video,0,0,480,270)
+    $('diskVideo').getContext('2d').drawImage(activeAngle(player),0,0,480,270)
   if (player && $('diskPosition')) $('diskPosition').textContent=(player.air?'ON AIR':'Silent preview')+
       ' · '+player.video.currentTime.toFixed(1)+' s · '+(hd.sound?'Recorded audio':'Live audio')
 }
@@ -200,7 +201,7 @@ async function exportDisk(id) {
 
 async function armDisk() {
   if (hd.capture || hd.pending) return
-  if (!window.VideoEncoder || !window.AudioEncoder)
+  if ((!window.VideoEncoder && !(hd.nativeMode && nativeReplayAvailable)) || !window.AudioEncoder)
     return toast('Full HD replay requires WebCodecs')
   resume()
   const cap=hd.capture={canvas:surface(1920,1080),show:P.name,start:performance.now()}
@@ -215,11 +216,15 @@ async function armDisk() {
     cap.views=[{canvas:cap.canvas,name:'Program'},...scenes.map(scene=>({
       scene,name:scene.name,canvas:surface(1920,1080)
     }))]
-    cap.encoderLabel=config.hardwareAcceleration==='prefer-hardware'?'GPU preferred':'Auto'
+    cap.encoderLabel=config.native?'C++ VP8':config.hardwareAcceleration==='prefer-hardware'?
+      'GPU preferred · '+(config.codec==='vp8'?'VP8':'VP9'):'Auto · VP8'
     cap.rec=new ReplayEncoder(config,cap.views.length,error=>{
       if (hd.capture===cap) stopDisk(true)
       diskFailure(error)
     })
+    await cap.rec.ready
+    if (hd.capture!==cap) return
+    cap.rec.origin=ctx.currentTime
     cap.tap=new AudioWorkletNode(ctx,'embedded-tap',{
       numberOfOutputs:0,channelCount:2,channelCountMode:'explicit',processorOptions:{archive:true},
     })
@@ -237,7 +242,7 @@ async function armDisk() {
     startSegment(cap)
     diskStatus()
     refreshDisk()
-  } catch(e) { stopDisk(true);diskFailure(e) }
+  } catch(e) { if (hd.capture===cap) { stopDisk(true);diskFailure(e) } }
 }
 function startSegment(cap) {
   cap.clip={id:crypto.randomUUID(),created:Date.now(),show:cap.show,keep:false,
@@ -307,6 +312,7 @@ function finishDisk(keep=false,stop=false,discard=false,cue=false,boundary=null)
   }
   clip.keep=keep
   clip.ms=elapsed
+  clip.encoder=cap.encoderLabel
   clip.offset=cap.rec.current.begin
   clip.gaps=cap.gaps
   if (cue) clip.cueGeneration=++hd.generation
@@ -340,7 +346,7 @@ function stopDisk(discard=false) {
 function diskRate(speed) {
   if (![.5,.75,1].includes(speed)) return
   hd.speed=speed
-  if (hd.player) hd.player.video.playbackRate=speed
+  if (hd.player) {hd.player.video.playbackRate=speed;syncAngles(hd.player)}
 }
 async function cueDisk(id) {
   const issue=hd.clips.find(q=>q.id===id)?.coverage?.issue
@@ -356,6 +362,9 @@ async function cueDisk(id) {
     if (!clip || generation!==hd.generation || replay.play) return
     const video=document.createElement('video')
     const p=hd.player={video,clip,url:URL.createObjectURL(file)}
+    p.angles=[{video,clip}]
+    p.angle=0
+    preloadAngles(p)
     video.preload='auto'
     p.source=ctx.createMediaElementSource(video)
     p.gain=ctx.createGain()
@@ -369,6 +378,7 @@ async function cueDisk(id) {
       if (clip.first) video.currentTime=trimStart(p)
       diskStatus()
     }
+    video.onplay=video.onpause=video.onseeked=()=>{if(hd.player===p) syncAngles(p)}
     video.ontimeupdate=()=>{if(hd.player===p) checkTrim(p)}
     video.src=p.url
     video.playbackRate=hd.speed
@@ -395,6 +405,7 @@ async function takeDisk() {
     if (fade || fadeTarget || transition || replay.play) return endDisk()
     stopCycle()
     stopSchedule()
+    p.starting=false
     p.air=true
     p.progress=performance.now()
     diskMix()
@@ -409,6 +420,13 @@ function endDisk(refresh=true) {
   const p=hd.player
   hd.player=null
   if (!p) return
+  for (const {video,url} of p.angles.slice(1)) {
+    video.pause()
+    video.removeAttribute('src')
+    video.load()
+    URL.revokeObjectURL(url)
+  }
+  p.video.onplay=p.video.onpause=p.video.onseeked=null
   p.video.ontimeupdate=p.video.onended=p.video.onerror=p.video.onloadeddata=null
   p.video.pause()
   p.source?.disconnect()
@@ -459,7 +477,7 @@ function diskFrame(canvas,c,w,h) {
   c.save()
   c.fillStyle='black'
   c.fillRect(0,0,w,h)
-  if (p.video.readyState>=2) c.drawImage(p.video,(w-width)/2,(h-height)/2,width,height)
+  if (p.video.readyState>=2) c.drawImage(activeAngle(p),(w-width)/2,(h-height)/2,width,height)
   c.fillStyle='#df2044'
   c.fillRect(.76*w,.055*h,.18*w,.044*w)
   c.fillStyle='white'
@@ -471,6 +489,7 @@ function diskFrame(canvas,c,w,h) {
 }
 setInterval(()=>{
   const p=hd.player
+  if (p) syncAngles(p)
   if (p?.air) {
     if (p.last!==p.video.currentTime) {p.last=p.video.currentTime;p.progress=performance.now()}
     else if (performance.now()-p.progress>1800) {
@@ -487,3 +506,66 @@ native?.addEventListener('message',({data})=>{
     diskStatus()
   }
 })
+
+// All views follow the original clip's playhead. Only the original video is
+// connected to the audio graph. A switch changes the canvas source alone.
+async function preloadAngles(p) {
+  if (!p.clip.group) return
+  const views=hd.clips.filter(c=>c.group===p.clip.group && c.id!==p.clip.id &&
+    !c.coverage?.issue && c.ms===p.clip.ms).slice(0,2)
+  for (const clip of views) {
+    try {
+      const file=await diskFile(clip.id)
+      if (p!==hd.player) return
+      const video=document.createElement('video')
+      video.muted=true
+      video.preload='auto'
+      const url=URL.createObjectURL(file)
+      p.angles.push({video,clip,url})
+      video.src=url
+      video.onloadeddata=()=>{if (hd.player===p) syncAngles(p)}
+    } catch { /* The rolling library may have rotated since cue. */ }
+  }
+  if (views.length && hd.player===p) refreshDisk()
+}
+function angleControls(p) {
+  if (p.angles.length<2) return ''
+  return '<div class="row replayViews">'+p.angles.map(({clip},i)=>
+    btn(esc(clip.title.split(' · ')[0].slice(0,22)),'switchDiskAngle('+i+')',p.angle===i?'blue':'')
+  ).join('')+'</div>'
+}
+function angleReady(p,v) {
+  return !!v && !v.error && !v.seeking && v.readyState>=2 &&
+    (p.video.paused || !v.paused) && Math.abs(v.currentTime-p.video.currentTime)<=.065
+}
+function activeAngle(p) {
+  const v=p.angles[p.angle].video
+  return p.angle && angleReady(p,v)?v:p.video
+}
+function switchDiskAngle(index) {
+  const p=hd.player
+  if (!p || p.starting || !p.angles[index]) return
+  if (index && !angleReady(p,p.angles[index].video)) return toast('Angle is still synchronizing')
+  p.angle=index
+  refreshDisk()
+}
+function syncAngles(p) {
+  const main=p.video
+  for (let i=1;i<p.angles.length;i++) {
+    const view=p.angles[i], v=view.video
+    if (v.error || v.readyState<1 || view.failed) continue
+    const delta=main.currentTime-v.currentTime
+    if (main.paused && !v.paused) v.pause()
+    if (!v.seeking && Math.abs(delta)>(main.paused ? .002 : .085)) v.currentTime=main.currentTime
+    const rate=main.playbackRate+(main.paused || Math.abs(delta)<.012 ? 0 : Math.sign(delta)*.05)
+    if (v.playbackRate!==rate) v.playbackRate=rate
+    if (!main.paused && v.paused && !v.ended) v.play().catch(e=>{
+      if (e.name!=='AbortError') view.failed=true
+    })
+  }
+  if (p.angle && p.air && activeAngle(p)===main) {
+    p.angle=0
+    refreshDisk()
+    toast('Angle lost sync · original view restored')
+  }
+}

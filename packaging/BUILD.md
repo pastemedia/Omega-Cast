@@ -4,10 +4,12 @@ This source snapshot builds a test-signed x64 Windows release candidate. The sup
 
 - .NET SDK 10.0.405 with Windows targeting enabled. Uses Microsoft.Web.WebView2 1.0.4402.50 and .NET 10.0.16 Windows runtime packs.
 - GCC and MinGW-w64 14.2 with Windows headers 12.0, NSIS 3.11 with amd64-unicode support, Python 3, unzip, sha256sum, 7-Zip.
-- Place the two unmodified downloads below in a private build directory. The build script verifies their SHA-256 values. Microsoft and Gyan update rolling download links. For a new version verify the upstream package, review release notes and licenses, update the pin and retest before shipping.
+- Install GNU make, tar and NASM 2.16 or later. For a suffixed MinGW C compiler, export CC_WIN=x86_64-w64-mingw32-gcc-posix alongside CXX. The build compiles an encoder-only static library and bundles its license and patent notice.
+- Place the three unmodified downloads below in a private build directory. The build script verifies their SHA-256 values. Microsoft and Gyan update rolling download links. For a new version verify the upstream package, review release notes and licenses, update the pin and retest before shipping.
 
 | File | Upstream |
 |---|---|
+| libvpx.tar.gz | [libvpx 1.17.0 source](https://deb.debian.org/debian/pool/main/libv/libvpx/libvpx_1.17.0.orig.tar.gz) |
 | ffmpeg.zip | https://www.gyan.dev/ffmpeg/builds/ffmpeg-release-essentials.zip (9.1 essentials, FFmpeg revision 74e4393595) |
 | MicrosoftEdgeWebView2RuntimeInstallerX64.exe | https://go.microsoft.com/fwlink/?linkid=2124701 (offline x64), build snapshot https://msedge.sf.dl.delivery.mp.microsoft.com/filestreamingservice/files/d12b912b-206f-4527-a4ae-0133f69b69e6/MicrosoftEdgeWebView2RuntimeInstallerX64.exe |
 
@@ -23,7 +25,7 @@ The build publishes the .NET host, native renderer and hardware worker, stages t
 
 ## Authenticode
 
-Install OpenSSL and osslsigncode 2.9. The default build creates a temporary self-signed test certificate valid for 90 days, uses SHA-256 Authenticode on the host, renderer, hardware worker, NSIS uninstaller and final installer, and verifies each against that certificate. The private key is discarded on exit. The public certificate is copied to deliverables/RC43-test.pem. Test signatures lack a trusted chain and timestamp. Never install this certificate as a trust anchor. Use the release checksum to check a downloaded installer.
+Install OpenSSL and osslsigncode 2.9. The default build creates a temporary self-signed test certificate valid for 90 days, uses SHA-256 Authenticode on the host, renderer, hardware worker, NSIS uninstaller and final installer, and verifies each against that certificate. The private key is discarded on exit. The public certificate is copied to deliverables/RC44-test.pem. Test signatures lack a trusted chain and timestamp. Never install this certificate as a trust anchor. Use the release checksum to check a downloaded installer.
 
 For a publisher build set SIGN_MODE=publisher, SIGN_PFX to a protected certificate bundle with chain, SIGN_PASSWORD_FILE to a protected password file, and SIGN_TSA to an HTTPS RFC 3161 timestamp service. Use a secured build environment with a CA store suitable for verifying the signer and timestamp. The script stops if signing or verification fails. Do not commit credentials or put secrets in shell arguments. Hardware or cloud signing providers that require their own signing tool need a provider-specific adapter in sign.sh. Verify on clean Windows with SignTool verify /pa /all /v on each first-party binary. Confirm the intended publisher and timestamp before publishing. This branch has only been exercised with a test certificate.
 
@@ -177,3 +179,9 @@ Full HD capture requires WebCodecs VP8 and Opus encoding and AudioWorklet. Studi
 Run `node tests/disk-replay.cjs`, then `python3 tests/replay-sync.py` with FFmpeg and ffprobe on PATH. The browser records a green flash and a tone into the same WebM. The decode test checks both streams, compares onset timestamps and fails at an absolute offset of 150 ms or more. This is a coarse regression guard. Check a sync slate and the actual receiver on the intended Windows workstation. Test low storage and profile persistence, master mute, recorded versus live commentary, continued live capture, closing during a save, and an interrupted playback. Check for missing action at recording boundaries before relying on a segmented recorder.
 
 Run `node tests/angles-hd.cjs` followed by `python3 tests/angles-hd.py` on the Linux test host. The first test uses three sample scenes, checks encoder identity across a cut and exercises trim persistence and return to live. The second decodes six WebM files and checks keyframes, dimensions, distinct pictures, decoded audio and frame timestamps. Repeat with moving cameras on the Windows system while monitoring GPU video encode activity. The WebCodecs preference alone cannot verify hardware use.
+
+## RC44 replay
+
+Run `node tests/replay-native.cjs` for the simulated slot test and repeat the RC43 capture tests for live angle switching. Build `tests/native-replay.cpp` as a static x64 console executable with MinGW g++ -std=c++17 -O2 -static. Place it beside OmegaReplay.dll in an isolated writable folder. Run it there and decode moving.ivf with FFmpeg. This measures synthetic input generation, CPU conversion, encoding and file writes. It excludes UI rendering and WebView2 copies.
+
+On the Windows bench select Native C++ and verify that each enabled camera can be recorded, stopped and restarted. Monitor real capture fps, overload, close during encode, muted alternate views, clock drift, and return to live. Repeat with Auto codec and verify the actual video encode engine in Task Manager. A browser support result is only a preference.

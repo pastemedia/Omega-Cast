@@ -60,6 +60,7 @@ sealed partial class Studio : Form
                         (CoreWebView2ProcessFailedKind.RenderProcessExited or CoreWebView2ProcessFailedKind.BrowserProcessExited)) return;
                     recoveringStudio = true;
                     diskReplayBusy = false;
+                    StopReplaySlots();
                     // Keep native black windows covering the outputs until the operator is ready.
                     foreach (var port in new[] { audience, second, stage })
                         if (port.Frames != null)
@@ -104,6 +105,7 @@ sealed partial class Studio : Form
             if ((sinks.Count > 0 || hardware.Count > 0 || DisplayActive) && MessageBox.Show("Stop active outputs and exit? Stop recording first to finalize files.", "Omega Cast", MessageBoxButtons.YesNo) != DialogResult.Yes) { e.Cancel = true; return; }
             SystemEvents.DisplaySettingsChanged -= DisplaysChanged;
             foreach (var sink in sinks.Values) sink.Abort();
+            StopReplaySlots();
             shuttingDown = true; if (!sampling) load?.Dispose(); StopReceiver(); StopHardware(); StopDisplays();
         };
     }
@@ -142,6 +144,7 @@ sealed partial class Studio : Form
         type = "info",
         encoder = encoder != null,
         engine = File.Exists(Path.Combine(AppContext.BaseDirectory, "OmegaRenderer.exe")),
+        replayNative = File.Exists(Path.Combine(AppContext.BaseDirectory, "OmegaReplay.dll")),
         folder = media,
         free = FreeSpace(),
         screens = Screen.AllScreens.Where(s => s.DeviceName != Screen.FromControl(this).DeviceName).Select(s => new { id = s.DeviceName, w = s.Bounds.Width, h = s.Bounds.Height })
@@ -162,6 +165,9 @@ sealed partial class Studio : Form
                     if (System.Text.RegularExpressions.Regex.IsMatch(id, @"\A[a-f0-9]{32}\z"))
                         Process.Start(new ProcessStartInfo("https://vdo.ninja/?view=" + id + "&cleanoutput") { UseShellExecute = true });
                     break;
+                case "replayOpen": OpenReplaySlot(id); break;
+                case "replayEncode": await EncodeReplayFrame(id,msg.GetProperty("key").GetBoolean()); break;
+                case "replayClose": StopReplaySlot(id); break;
                 case "diskReplayBusy": diskReplayBusy = id == "busy"; break;
                 case "info": Info(); break;
                 case "hardwareScan": await ScanHardware(); break;
