@@ -8,6 +8,7 @@ function toggleMultiview() {
   render()
 }
 function sourceReady(i) {
+  if (hardwareMissing(i)) return false
   if (
     inputSrt &&
     inputSrt.i === i &&

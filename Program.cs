@@ -65,7 +65,7 @@ sealed partial class Studio : Form
                             catch (Exception) { /* The native watchdog also runs if WebView2 is gone. */ }
                     foreach (var item in sinks.Values) item.Abort();
                     sinks.Clear();
-                    StopReceiver();
+                    StopReceiver(); StopHardware();
                     var reload = args.ProcessFailedKind == CoreWebView2ProcessFailedKind.RenderProcessExited;
                     BeginInvoke(() =>
                     {
@@ -91,10 +91,10 @@ sealed partial class Studio : Form
         };
         FormClosing += (_, e) =>
         {
-            if ((sinks.Count > 0 || DisplayActive) && MessageBox.Show("Stop active outputs and exit? Stop recording first to finalize files.", "Omega Cast", MessageBoxButtons.YesNo) != DialogResult.Yes) { e.Cancel = true; return; }
+            if ((sinks.Count > 0 || hardware.Count > 0 || DisplayActive) && MessageBox.Show("Stop active outputs and exit? Stop recording first to finalize files.", "Omega Cast", MessageBoxButtons.YesNo) != DialogResult.Yes) { e.Cancel = true; return; }
             SystemEvents.DisplaySettingsChanged -= DisplaysChanged;
             foreach (var sink in sinks.Values) sink.Abort();
-            shuttingDown = true; if (!sampling) load?.Dispose(); StopReceiver(); StopDisplays();
+            shuttingDown = true; if (!sampling) load?.Dispose(); StopReceiver(); StopHardware(); StopDisplays();
         };
     }
     void Configure(CoreWebView2 core)
@@ -153,6 +153,9 @@ sealed partial class Studio : Form
                         Process.Start(new ProcessStartInfo("https://vdo.ninja/?view=" + id + "&cleanoutput") { UseShellExecute = true });
                     break;
                 case "info": Info(); break;
+                case "hardwareScan": await ScanHardware(); break;
+                case "hardwareOpen": await OpenHardware(id, msg); break;
+                case "hardwareStop": CloseHardware(id); break;
                 case "systemLoad": await SampleSystem(); break;
                 case "receiveSrt": await ReceiveSrt(msg); break;
                 case "stopSrt": StopReceiver(); break;

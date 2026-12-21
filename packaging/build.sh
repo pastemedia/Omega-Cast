@@ -16,7 +16,7 @@ case "$SIGN_MODE" in
     export SIGN_DIR=$(mktemp -d)
     trap 'unlink "$SIGN_DIR/key.pem" 2>/dev/null || true' EXIT
     openssl req -new -x509 -newkey rsa:3072 -nodes -sha256 -days 90 \
-      -subj '/CN=Omega Cast RC38 TEST ONLY - Unverified Publisher' \
+      -subj '/CN=Omega Cast RC39 TEST ONLY - Unverified Publisher' \
       -addext basicConstraints=critical,CA:FALSE -addext keyUsage=critical,digitalSignature \
       -addext extendedKeyUsage=codeSigning -keyout "$SIGN_DIR/key.pem" -out "$SIGN_DIR/test.pem"
     ;;
@@ -29,6 +29,9 @@ payload=$work/payload
 mkdir -p deliverables "$payload"
 g++ -std=c++17 tests/engine.cpp -o "$work/protocol"
 "$work/protocol"
+g++ -std=c++17 tests/wire.cpp -o "$work/wire"
+"$work/wire"
+"$CXX" -std=c++17 -O2 -Wall -Wextra -static -s -municode engine/hardware.cpp -lole32 -loleaut32 -luuid -o "$payload/OmegaHardware.exe"
 "$CXX" -std=c++17 -O2 -Wall -Wextra -static -s -municode engine/renderer.cpp -ld3d11 -ldxgi -ld3dcompiler -lgdi32 -o "$payload/OmegaRenderer.exe"
 dotnet publish OmegaCast.csproj -c Release --self-contained true -r win-x64 -o "$work/host" "$@"
 cp "$work/host/OmegaCast.exe" README.md "$payload/"
@@ -36,10 +39,11 @@ cp -r licenses "$work/host/studio" "$payload/"
 unzip -p "$DEPS/ffmpeg.zip" '*/bin/ffmpeg.exe' > "$payload/ffmpeg.exe"
 bash packaging/sign.sh "$payload/OmegaCast.exe"
 bash packaging/sign.sh "$payload/OmegaRenderer.exe"
+bash packaging/sign.sh "$payload/OmegaHardware.exe"
 python3 packaging/manifest.py "$payload" > "$work/remove.nsh"
-makensis -V2 "-DSIGNER=$PWD/packaging/sign.sh" "-DOUTFILE=$PWD/deliverables/Omega-Cast-Setup-RC38-x64.exe" "-DMANIFEST=$work/remove.nsh" "-DPAYLOAD=$payload" "-DRUNTIME=$DEPS/MicrosoftEdgeWebView2RuntimeInstallerX64.exe" packaging/installer.nsi
-bash packaging/sign.sh deliverables/Omega-Cast-Setup-RC38-x64.exe
+makensis -V2 "-DSIGNER=$PWD/packaging/sign.sh" "-DOUTFILE=$PWD/deliverables/Omega-Cast-Setup-RC39-x64.exe" "-DMANIFEST=$work/remove.nsh" "-DPAYLOAD=$payload" "-DRUNTIME=$DEPS/MicrosoftEdgeWebView2RuntimeInstallerX64.exe" packaging/installer.nsi
+bash packaging/sign.sh deliverables/Omega-Cast-Setup-RC39-x64.exe
 if [[ "$SIGN_MODE" == test ]]; then
-  cp "$SIGN_DIR/test.pem" deliverables/RC38-test.pem
+  cp "$SIGN_DIR/test.pem" deliverables/RC39-test.pem
 fi
-sha256sum deliverables/Omega-Cast-Setup-RC38-x64.exe > deliverables/SHA256SUMS-RC38.txt
+sha256sum deliverables/Omega-Cast-Setup-RC39-x64.exe > deliverables/SHA256SUMS-RC39.txt

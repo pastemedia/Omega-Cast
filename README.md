@@ -1,10 +1,10 @@
-# Omega Cast 0.2.0 RC38 · Windows 11 x64
+# Omega Cast 0.2.0 RC39 · Windows 11 x64
 
 Omega Cast is a Windows studio for LED walls, camera switching, recording and simultaneous landscape and portrait live streams.
 
 **Test-signed prerelease. Windows cannot verify the publisher.**
 
-**[Download the RC38 Windows installer](https://github.com/pastemedia/Omega-Cast/releases/download/v0.2.0-rc.38/Omega-Cast-Setup-RC38-x64.exe)** · [Release notes and checksum](https://github.com/pastemedia/Omega-Cast/releases/tag/v0.2.0-rc.38) · [Comparison](packaging/COMPARISON.md) · [Validation](packaging/VALIDATION.md) · [Build guide](packaging/BUILD.md)
+**[Download the RC39 Windows installer](https://github.com/pastemedia/Omega-Cast/releases/download/v0.2.0-rc.39/Omega-Cast-Setup-RC39-x64.exe)** · [Release notes and checksum](https://github.com/pastemedia/Omega-Cast/releases/tag/v0.2.0-rc.39) · [Comparison](packaging/COMPARISON.md) · [Validation](packaging/VALIDATION.md) · [Build guide](packaging/BUILD.md)
 
 ![Omega Cast Studio](docs/studio.png)
 
@@ -12,9 +12,18 @@ This release candidate is for controlled rehearsals. Keep an independent hardwar
 
 ## Install
 
-1. Open Omega-Cast-Setup-RC38-x64.exe on a Windows 11 x64 computer with at least 3 GB free space. Close the old studio first. Setup is per user. It contains the .NET 10 runtime, Microsoft WebView2 x64 offline installer, FFmpeg 9.1, OmegaRenderer and the entire studio. Existing suitable WebView2 installations are reused. Windows provides Direct3D 11 and the graphics drivers. No separate package download is required.
-2. Launch Omega Cast from Start and open Preflight. For the first rehearsal use the sample project, no network, and an extended display without an audience. RC38 uses a self-signed Authenticode test certificate. Windows cannot confirm the publisher. Do not install the test certificate in any trust store. Observe your Windows security policies.
+1. Open Omega-Cast-Setup-RC39-x64.exe on a Windows 11 x64 computer with at least 3 GB free space. Close the old studio first. Setup is per user. It contains the .NET 10 runtime, Microsoft WebView2 x64 offline installer, FFmpeg 9.1, OmegaRenderer and the entire studio. Existing suitable WebView2 installations are reused. Windows provides Direct3D 11 and the graphics drivers. No separate package download is required.
+2. Launch Omega Cast from Start and open Preflight. For the first rehearsal use the sample project, no network, and an extended display without an audience. RC39 uses a self-signed Authenticode test certificate. Windows cannot confirm the publisher. Do not install the test certificate in any trust store. Observe your Windows security policies.
 3. Uninstall via Settings → Apps. The previous portable preview, if present, is a separate copy. Uninstall keeps project state in %LOCALAPPDATA%\OmegaCast, your recordings, Windows credentials and the shared Microsoft WebView2 runtime. Forget saved keys in Go Live or Windows Credential Manager before decommissioning a machine.
+
+## Native NDI and DeckLink SDI video
+
+Open **Add source** or **Outputs → Native NDI & SDI** and click **Scan devices**. Hardware routes start only on request. The footer opens active routes. Stop all routes before changing projects.
+
+- Install the [NDI Runtime](https://ndi.video/tools/) x64 on the workstation and restart Studio. Select a discovered sender and connect it to Preview. Inputs are scaled to 1920×1080. Confirm Send Program to publish **Omega Cast Program** to NDI receivers on a trusted network.
+- For Blackmagic DeckLink, install [Desktop Video](https://www.blackmagicdesign.com/support/), configure the profile and SDI connectors in Desktop Video Setup and select the correct subdevice. Match the physical signal to 1080p25, 29.97, 30, 50, 59.94 or 60. The worker requests 8-bit YUV 4:2:2 and checks driver support. Use separate ports when full duplex is unavailable.
+- Each transport has one input and one Program output. The receiver or card sets the actual throughput. Check for skipped or repeated frames, especially when Studio and output rates differ. Missing input goes black. Each output has an independent Blackout control and goes black after one second without new Program frames while its worker is running. LED wall blackout does not mute these routes. Verify signal at the destination and keep hardware blackout available.
+- **Video only.** Use separate audio routing. No embedded audio, genlock, interlace, key/fill or UHD. The installer includes the worker. Optional NDI runtime and card drivers are supplied separately by their vendors. These paths need Windows and equipment testing before live use.
 
 ## Find a shot and check framing
 
@@ -327,7 +336,7 @@ Open **Go Live → Readiness and recording** or **Preflight → Broadcast readin
 ## Camera switching and monitoring
 
 - **Live tools → Cameras** opens six pictures per page with live sources first. Red marks Program and green marks Preview. Select an angle to preview it, then Cut or Auto. This two-step workflow also applies in Simple mode. A manual take stops the show runner. Offline inputs block a take.
-- **NDI Webcam** is an optional Windows capture bridge. Install [NDI Tools](https://ndi.video/tools/) separately and choose the sender in NDI Webcam. In Add source → NDI Webcam, choose a labelled NDI video endpoint. Audio defaults to Silent. Select its matching NDI audio endpoint if available. It follows Program through Screen. Allow camera and mic labels briefly opens both default devices. Reconnect after loading a project. Network discovery and decoding run in NDI Tools. Native NDI send and receive are outside this build.
+- **NDI Webcam** is an optional Windows capture bridge. Install [NDI Tools](https://ndi.video/tools/) separately and choose the sender in NDI Webcam. In Add source → NDI Webcam, choose a labelled NDI video endpoint. Audio defaults to Silent. Select its matching NDI audio endpoint if available. It follows Program through Screen. Allow camera and mic labels briefly opens both default devices. Reconnect after loading a project. Network discovery and decoding run in NDI Tools.
 - **Scene editor** lets you choose a photo or video background, enable Chroma key and choose green or blue. Tune threshold, softness and spill suppression in Preview. WebGL is required. The background contributes picture only.
 - **Transitions** include Iris, Barn doors and Slide left. Choose the effect and duration in the studio before opening Cameras or save the effect per Show Runner cue.
 - **Headphones** opens a post-fader monitor mix with level, pan and solo per stem. Check routing and master mute if a stem is silent. Monitor adjustments take effect immediately, persist until reset or restart and leave Live, Record and Venue unchanged.

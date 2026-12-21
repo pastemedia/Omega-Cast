@@ -183,6 +183,7 @@ async function load(p) {
   if (
     active.size ||
     inputSrt ||
+    hardwareRoutes.size ||
     wallWindow ||
     connecting ||
     wallB.pending ||
@@ -190,7 +191,7 @@ async function load(p) {
     confidence.pending ||
     confidence.buffer
   )
-    return toast('Stop recording, streams and LED output first')
+    return toast('Stop recording, streams, hardware and LED output first')
   media.forEach((m) => {
     m?.pause?.()
     m?.srcObject?.getTracks().forEach((t) => t.stop())
@@ -1002,6 +1003,7 @@ function frame(now) {
   draw($('program'), P.scenes[P.program], true)
   const programEnd = performance.now()
   ingestFrame()
+  hardwareFrame(now)
   pluginFrame(now)
   drawStage()
   const tilesDue = framePacer.tiles(now)
@@ -1190,6 +1192,7 @@ async function addSource() {
       btn(icon('folder') + 'Media files', 'pick()') +
       btn(icon('video') + 'Camera', 'capture(false)') +
       btn('NDI Webcam', 'ndiPanel()') +
+      (native ? btn('Native NDI & SDI', 'hardwarePanel()') : '') +
       btn('Camera switcher', 'cameraBank()') +
       btn('PTZ camera', 'capture(false,-1,true)') +
       btn(icon('monitor') + 'Share screen', 'capture(true)') +
@@ -1234,7 +1237,7 @@ async function capture(screen, i = -1, ptz = false, ndi = null) {
     resume()
     if (
       i >= 0 &&
-      (inputSrt?.i === i || [...active.values()].some((j) => j.iso === i))
+      (P.sources[i]?.hardware || inputSrt?.i === i || [...active.values()].some((j) => j.iso === i))
     )
       return toast('Stop that input first')
     let device = ndi?.video || $('videoinput')?.value

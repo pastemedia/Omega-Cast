@@ -1,3 +1,21 @@
+# RC39 validation record
+
+Installer SHA-256
+
+`990f31e43ccb74508d3830fcd3f131c8b42d804bee03807db2ca8ce62983f8b4`
+
+Test certificate
+
+`sha256 Fingerprint=D0:4E:E5:12:58:A5:8B:C2:D2:F9:93:4C:CA:AA:4F:2A:EC:30:6E:20:2F:1D:F5:FB:C0:68:D6:34:93:9D:08:05`
+
+- This is a test-signed prerelease. SHA-256 Authenticode signatures were verified against the temporary self-signed certificate for the host, Direct3D renderer, hardware worker, installer and installed uninstaller. The certificate has no public trust chain or timestamp. Do not install it in a trust store. Trusted publisher signing is untested.
+- The C++ protocol test and Windows cross-build passed. Installer extraction matched the staged payload. Under Wine with simulated WebView2 registration, RC38 installed, upgraded to RC39 and matched both staged payloads. Removal passed.
+- Portable tests covered Rec.709 YUV conversion, channel order and input stride. Under Wine the Windows worker reported missing drivers, and a simulated SDI callback test checked padded frames, pending-frame drops, blackout and the stale-frame timeout. Chromium exercised simulated discovery, simultaneous Program outputs, ingest, loss of signal, invalid buffers and release.
+- No vendor runtime, physical DeckLink card, SDI analyzer or networked NDI receiver was available. Interoperability, throughput, hardware pacing and driver recovery still require equipment testing. Native hardware routes are video only.
+- Chromium checked the Studio layout at 1024×768, 1280×720, 1366×768, 1440×960 and 1920×1080. With sample images loaded, toggling framing guides left the Preview and Program canvas pixels identical. Search, type filtering, empty results, shortcut handling, filter reset and selection of a filtered shot passed.
+- Regression suites passed for workspace, smoke, multiview, readiness, operator controls, camera, switcher, graphics, performance, render load, composition, show runner, playlists, pipeline and broadcast.
+- This run used simulated sources and browser events. It did not verify a real WebView2 installation, GPU encoding, physical LED or stage screens, platform delivery or long-duration stability. Rehearse on the intended hardware and keep independent blackout available.
+
 # RC38 validation record
 
 Installer SHA-256

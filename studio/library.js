@@ -225,7 +225,7 @@ function filterMedia() {
           : s.live
             ? btn(
                 'Reconnect',
-                s.ndi
+                s.hardware ? 'hardwarePanel()' : s.ndi
                   ? 'ndiPanel(' + i + ')'
                   : 'capture(' + !!s.screen + ',' + i + ')',
               )

@@ -17,6 +17,7 @@
     <script defer src="production-audio.js"></script>
     <script defer src="pipeline.js"></script>
     <script defer src="native.js"></script>
+    <script defer src="hardware.js"></script>
     <script defer src="control.js"></script>
     <script defer src="production.js"></script>
     <script defer src="plugins.js"></script>
@@ -232,6 +233,7 @@
       </section>
     </main>
     <footer>
+      <button id="hardwareTally" hidden onclick="hardwarePanel()" title="Native video routes"></button>
       <button id="stopCycle" hidden class="danger" onclick="stopCycle()">Stop rotation</button>
       <button id="schedule" class="danger" hidden onclick="stopSchedule()">
         Stop show</button

@@ -1,4 +1,4 @@
-# Omega Cast RC38 · Operator workflow comparison
+# Omega Cast RC39 · Operator workflow comparison
 
 This review compares documented features with RC1 source behaviour. It does not benchmark encoding speed or rank competitors by reliability.
 
@@ -55,7 +55,7 @@ The [graphics SDK](../sdk/README.md) includes a buildable sample and resource li
 | [ProPresenter](https://www.renewedvision.com/propresenter) | A received SRT picture becomes a source in the existing cue and independently routed audience workflow. | One 960 × 540 video-only contribution at 25 fps. The confidence display still uses its own dedicated layout. |
 | [Wirecast](https://www.telestream.net/wirecast/overview.htm) | The broadcast monitor groups individual recording controls with stream progress, CPU and GPU counters. | No integrated remote guest room or native PTZ control. |
 
-SRT uses caller mode for one input and the custom output. There is no native NDI input or output, dedicated DeckLink SDK integration or SDI output. A device accessible through Windows camera capture can be tried as a regular input. This release makes no device compatibility claims.
+SRT uses caller mode for one input and the custom output. RC39 adds native NDI video discovery, reception and Program transmission, plus Blackmagic DeckLink SDI capture and playback. See the hardware limits below.
 
 ## RC8 LED mapping
 
@@ -332,3 +332,7 @@ These checks describe workflows. They are not cross-product speed measurements.
 ## RC38 studio controls
 
 For a switching workflow like OBS Studio Mode or vMix Preview and Output, green and red labels now distinguish the two buses on both monitors and source tiles. Use the local 5% and 10% guides to check a lower third before taking it live. For a ProPresenter-style cue list, search the source shelf by name or type while preserving scene order and source numbers. The filter applies to Studio sources only. It does not search slide text or change Multiview assignments.
+
+## RC39 hardware limits
+
+For workflows that use OBS with NDI plugins, vMix or ProPresenter, Omega Cast can now receive one NDI video feed and one DeckLink SDI input alongside concurrent NDI and SDI Program outputs. The optional NDI Webcam bridge remains available. Native routes carry video only. They lack embedded audio, external key/fill, timecode synchronization, scheduled playout and reference lock. Real device and network qualification is pending.

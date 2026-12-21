@@ -19,11 +19,11 @@ bash packaging/build.sh
 bash packaging/verify.sh /tmp/tmp.example
 ```
 
-The build publishes the .NET host and native renderer, stages the FFmpeg executable with the studio, creates an explicit uninstall manifest and bundles the Microsoft runtime separately. The verifier extracts setup, compares every payload file and compares the runtime installer directly. NSIS supports interactive or silent installation with /S. Keep signing material outside the source tree. For public deployment use a trusted organization certificate to sign staged binaries and the uninstaller, sign the final setup and regenerate the checksums. Do not alter third-party signed binaries.
+The build publishes the .NET host, native renderer and hardware worker, stages the FFmpeg executable with the studio, creates an explicit uninstall manifest and bundles the Microsoft runtime separately. The verifier extracts setup, compares every payload file and compares the runtime installer directly. NSIS supports interactive or silent installation with /S. Keep signing material outside the source tree. For public deployment use a trusted organization certificate to sign staged binaries and the uninstaller, sign the final setup and regenerate the checksums. Do not alter third-party signed binaries.
 
 ## Authenticode
 
-Install OpenSSL and osslsigncode 2.9. The default build creates a temporary self-signed test certificate valid for 90 days, uses SHA-256 Authenticode on the host, renderer, NSIS uninstaller and final installer, and verifies each against that certificate. The private key is discarded on exit. The public certificate is copied to deliverables/RC38-test.pem. Test signatures lack a trusted chain and timestamp. Never install this certificate as a trust anchor. Use the release checksum to check a downloaded installer.
+Install OpenSSL and osslsigncode 2.9. The default build creates a temporary self-signed test certificate valid for 90 days, uses SHA-256 Authenticode on the host, renderer, hardware worker, NSIS uninstaller and final installer, and verifies each against that certificate. The private key is discarded on exit. The public certificate is copied to deliverables/RC39-test.pem. Test signatures lack a trusted chain and timestamp. Never install this certificate as a trust anchor. Use the release checksum to check a downloaded installer.
 
 For a publisher build set SIGN_MODE=publisher, SIGN_PFX to a protected certificate bundle with chain, SIGN_PASSWORD_FILE to a protected password file, and SIGN_TSA to an HTTPS RFC 3161 timestamp service. Use a secured build environment with a CA store suitable for verifying the signer and timestamp. The script stops if signing or verification fails. Do not commit credentials or put secrets in shell arguments. Hardware or cloud signing providers that require their own signing tool need a provider-specific adapter in sign.sh. Verify on clean Windows with SignTool verify /pa /all /v on each first-party binary. Confirm the intended publisher and timestamp before publishing. This branch has only been exercised with a test certificate.
 
@@ -153,3 +153,9 @@ hardware encoding, connected displays and private receiver playback.
 ## RC38 interface checks
 
 Run `node tests/interface.cjs` with Playwright and Chromium installed. Set CHROME to override /usr/bin/chromium. The test checks five viewport sizes, search and type filters, cue selection and canvas pixel isolation using the sample project.
+
+## RC39 video I/O
+
+The cross-build compiles engine/hardware.cpp and links Windows COM libraries. No vendor redistributables are staged. Run `node tests/hardware.cjs` with Chromium to exercise the simulated host and run `OmegaHardware.exe scan` in a Windows terminal to inspect device discovery. The build runs tests/wire.cpp for SDI pixel conversion and NDI stride handling.
+
+For acceptance on Windows, install the x64 NDI Runtime and Blackmagic Desktop Video. On a private LAN, send moving bars with frame IDs into each input and check a different receiver or SDI analyzer on each output. Test every intended rate, card profile and connector. Verify chroma, black/white levels, aspect, pacing, disconnect, reconnect, blackout, cold start and shutdown. Exercise simultaneous streams and recording. Do not approve a live installation from the simulated tests alone.

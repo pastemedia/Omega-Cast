@@ -139,3 +139,10 @@ body[data-mode='2'] {--rowH:29px;--shelfH:clamp(75px,10vh,125px)}
   #cards .card div {padding-top:4px}
   .bottom .track button {height:26px}
 }
+
+.hardwareGrid {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.hardwareGrid section {display:grid;align-content:start;gap:9px;padding:16px;background:var(--bg);border:1px solid var(--line);border-radius:12px;overflow-wrap:anywhere}
+.hardwareGrid section>* {min-width:0;margin:0}
+.hardwareGrid select {width:100%;min-width:0}
+.hardwareGrid strong {color:var(--tint)}
+dialog:has(#hardwareDesk) {width:min(790px,94vw)}

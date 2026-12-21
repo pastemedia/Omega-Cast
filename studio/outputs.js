@@ -261,6 +261,7 @@ function outputs() {
   const items = ['Follow program', ...P.scenes.map((x) => x.name)]
   modal(
     'Output designer',
+    (native ? btn('Native NDI & SDI', 'hardwarePanel()') : '') +
     btn(icon('activity') + 'Output timing', 'timingPanel()') +
       btn(
         icon('grid-3x3') + 'LED mapper · Walls A and B',
