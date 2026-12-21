@@ -1,10 +1,10 @@
-# Omega Cast 0.2.0 RC22 · Windows 11 x64
+# Omega Cast 0.2.0 RC23 · Windows 11 x64
 
 Omega Cast is a Windows studio for LED walls, camera switching, recording and simultaneous landscape and portrait live streams.
 
 **Test-signed prerelease. Windows cannot verify the publisher.**
 
-**[Download the RC22 Windows installer](https://github.com/pastemedia/Omega-Cast/releases/download/v0.2.0-rc.22/Omega-Cast-Setup-RC22-x64.exe)** · [Release notes and checksum](https://github.com/pastemedia/Omega-Cast/releases/tag/v0.2.0-rc.22) · [Comparison](packaging/COMPARISON.md) · [Validation](packaging/VALIDATION.md) · [Build guide](packaging/BUILD.md)
+**[Download the RC23 Windows installer](https://github.com/pastemedia/Omega-Cast/releases/download/v0.2.0-rc.23/Omega-Cast-Setup-RC23-x64.exe)** · [Release notes and checksum](https://github.com/pastemedia/Omega-Cast/releases/tag/v0.2.0-rc.23) · [Comparison](packaging/COMPARISON.md) · [Validation](packaging/VALIDATION.md) · [Build guide](packaging/BUILD.md)
 
 ![Omega Cast Studio](docs/studio.png)
 
@@ -12,9 +12,21 @@ This release candidate is for controlled rehearsals. Keep an independent hardwar
 
 ## Install
 
-1. Open Omega-Cast-Setup-RC22-x64.exe on a Windows 11 x64 computer with at least 3 GB free space. Close the old studio first. Setup is per user. It contains the .NET 10 runtime, Microsoft WebView2 x64 offline installer, FFmpeg 9.1, OmegaRenderer and the entire studio. Existing suitable WebView2 installations are reused. Windows provides Direct3D 11 and the graphics drivers. No separate package download is required.
-2. Launch Omega Cast from Start and open Preflight. For the first rehearsal use the sample project, no network, and an extended display without an audience. RC22 uses a self-signed Authenticode test certificate. Windows cannot confirm the publisher. Do not install the test certificate in any trust store. Observe your Windows security policies.
+1. Open Omega-Cast-Setup-RC23-x64.exe on a Windows 11 x64 computer with at least 3 GB free space. Close the old studio first. Setup is per user. It contains the .NET 10 runtime, Microsoft WebView2 x64 offline installer, FFmpeg 9.1, OmegaRenderer and the entire studio. Existing suitable WebView2 installations are reused. Windows provides Direct3D 11 and the graphics drivers. No separate package download is required.
+2. Launch Omega Cast from Start and open Preflight. For the first rehearsal use the sample project, no network, and an extended display without an audience. RC23 uses a self-signed Authenticode test certificate. Windows cannot confirm the publisher. Do not install the test certificate in any trust store. Observe your Windows security policies.
 3. Uninstall via Settings → Apps. The previous portable preview, if present, is a separate copy. Uninstall keeps project state in %LOCALAPPDATA%\OmegaCast, your recordings, Windows credentials and the shared Microsoft WebView2 runtime. Forget saved keys in Go Live or Windows Credential Manager before decommissioning a machine.
+
+## Broadcast mixes
+
+1. Open **Audio Studio → Routing**. Enable the sources for Live A and Live B separately. For example, send the host and music to Live A and only the host to Live B. Check the sends, pan and limiter for each bus in Audio Studio.
+2. Choose **Broadcast mixes** in Audio Studio or Live destinations. Assign a mix to each destination before starting. Every destination defaults to Live A. Check the mix names in the confirmation prompt. Stop a stream before changing its assignment. Retries and backup connections retain the selected mix.
+3. Adjust each bus by −24 to +6 dB before its limiter. Add up to 2 seconds of delay if sound leads picture. Set delays off air with a sync slate. The Record mix includes bus trim and delay. Isolated recordings omit both.
+4. Enable **Lower music under speech**. Check Duck on each bus where speech should reduce media. The detector follows the routed microphone after its send and pan. Threshold is the trigger level in dBFS. Reduction sets attenuation in dB. Attack and release control how quickly gain changes. Hold bridges gaps between words. Screen audio stays at its set level.
+5. Read each row from left to right for momentary loudness (400 ms), short-term loudness (3 s), sample peak (100 ms) and held peak since startup or reset. Levels are measured after limiting, before headphone or venue playback and encoding. The master meter follows Live A. These are stereo loudness estimates and sample peaks. Check integrated loudness and true peaks separately.
+
+Settings reset on restart. If audio worklets are unavailable, the mixer passes audio without speech ducking or loudness metering. Verify the selected stream and local recordings before a show.
+
+![Broadcast mixes](docs/audio-production.png)
 
 ## Output safety and rendering
 
@@ -83,7 +95,7 @@ Open the waveform button in **Audio Mixer** or choose **Audio processing → Aud
 
 - Each strip controls one group of sources. Set the fader, mute, and three parametric EQ bands with frequency, gain and Q. Higher Q narrows the band. Set Gate to −90 dB for bypass and compression ratio to 1:1 for no compression. The gate uses a stereo-linked detector with an 80 ms hold. If its module cannot load, the signal passes through and the gate shows Unavailable.
 - Use Delay to hold audio back by 0–2,000 ms when picture arrives late. Microphone processing is additional to Voice settings. Reset strip restores EQ, gate, compressor and delay. It leaves fader, mute and routing alone.
-- Choose Live, Record, Venue or Monitor to change that bus's sends, stereo pan and sample limiter. Routing enables individual sends and selects the venue device. Headphones enables monitoring and solo. Master mute affects all buses.
+- Choose Live A, Live B, Record, Venue or Monitor to change that bus's sends, stereo pan and sample limiter. Routing enables individual sends and selects the venue device. Headphones enables monitoring and solo. Master mute affects all buses.
 - **Record 4 tracks** writes separate stereo Opus WebM files for microphone, media, screen audio and the Record mix. Look for Cast-stem-mic, Cast-stem-media, Cast-stem-screen and Cast-stem-mix in the recording folder. The app also attempts MKV copies. Stop 4 tracks and wait for saving to finish before exiting. Program and camera recordings have separate controls.
 - Isolated tracks follow processing, faders, ducking, Record routing, send level, pan and master gain before the bus limiter. Unrouted inputs record silence. The stereo mix includes the Record limiter. The four encoders start together after all files open. Check alignment in your editor because individual encoder timing may differ. Keep headroom on isolated tracks. Test physical sync and playback before an event.
 
@@ -267,7 +279,7 @@ Applying graphics or inspector changes to a scene assigned to Program, LED or po
 - The Pulse Festival sample uses still photos. Click a source to preview, then Cut or Auto to take it. Number keys 1–9 select sources, Enter cuts and Space transitions. The red Program label identifies the program bus even when offline.
 - Choose the project name to export the demo or create a new show. Drag in media or PDFs. Each PDF page becomes a slide. Use window capture for a PowerPoint slide show. In Add Source choose a camera, microphone or screen. Share only a presentation window to avoid capturing studio controls.
 - The sliders above Preview edit a scene.  Set a background before using green screen. Graphics offers 20 named presets sharing several layouts. In Show Runner use the settings beside each cue for separate LED and portrait selections. Use Timed playback for a loop or scheduled show.
-- Audio monitoring starts off. Connect a microphone separately from cameras. Monitor with headphones. Check the master meter before recording. Screen audio depends on the capture picker and device. Streams share a live mix. The LED display carries picture only. In Audio Mixer → Audio routing and ducking, select a dedicated venue audio device and route individual microphone, media and screen stems to Live, Record, Venue and Monitor. Enable music ducking to reduce media by 12 dB under speech. Check each mix after restarting. Routing resets on restart.
+- Audio monitoring starts off. Connect a microphone separately from cameras. Monitor with headphones. Check the master meter before recording. Screen audio depends on the capture picker and device. Streams default to Live A. The LED display carries picture only. In Audio Mixer → Audio routing and ducking, select a dedicated venue audio device and route individual microphone, media and screen stems to Live A, Live B, Record, Venue and Monitor. Enable music ducking to reduce media by 12 dB under speech at the default reduction. Check each mix after restarting. Routing resets on restart.
 - Use Ctrl+S to export a .ocast project. It stores scene settings and local media identifiers. Keep your originals. Local cache can be evicted. On a different PC use Media → Relink, then reconnect cameras and microphones. Media imports stay in the local profile after switching shows.
 
 ## LED

@@ -2,17 +2,16 @@
 
 // All buses receive post-fader stems. The master mute silences every bus.
 let mixes = [],
-  duck,
   duckEnabled = false,
-  venuePlayer,
-  duckUntil = 0
+  venuePlayer
 function buildBuses() {
-  duck = ctx.createGain()
   const inputs = channels.slice(0, 3).map((c) => c.meter)
-  inputs[1].connect(duck)
-  inputs[1] = duck
-  mixes = ['Live', 'Record', 'Venue', 'Monitor'].map((name, i) => {
+  mixes = ['Live A', 'Record', 'Venue', 'Monitor', 'Live B'].map((name, i) => {
     const fader = i === 0 ? channels[3].gain : ctx.createGain()
+    const trim = ctx.createGain(),
+      sync = ctx.createDelay(2)
+    // Master mute must also silence audio already buffered for sync.
+    trim.connect(sync).connect(fader)
     const stems = inputs.map((input) => {
       const gain = ctx.createGain()
       input.connect(gain)
@@ -23,7 +22,7 @@ function buildBuses() {
         .connect(gain.trim)
         .connect(gain.pan)
         .connect(gain.listen)
-        .connect(fader)
+        .connect(trim)
       if (i === 1) {
         gain.master = ctx.createGain()
         gain.track = ctx.createMediaStreamDestination()
@@ -44,20 +43,22 @@ function buildBuses() {
           : ctx.createMediaStreamDestination()
     const ceiling = ctx.createWaveShaper()
     compressor.connect(ceiling).connect(dest)
-    return { name, fader, stems, dest, compressor, ceiling }
+    return {
+      name,
+      fader,
+      stems,
+      dest,
+      compressor,
+      ceiling,
+      trim,
+      sync,
+      duck: true,
+      hold: -Infinity,
+    }
   })
   mixes.forEach((_, i) => setBusLimit(i, -4))
   monitorGain.connect(ctx.destination)
-}
-function updateDucking(peak) {
-  if (!duck) return
-  if (peak > 0.045) duckUntil = performance.now() + 350
-  const lower = duckEnabled && performance.now() < duckUntil
-  const value = lower ? 0.25 : 1
-  if (duck.target !== value) {
-    duck.target = value
-    duck.gain.setTargetAtTime(value, ctx.currentTime, lower ? 0.025 : 0.18)
-  }
+  installBusProcessors()
 }
 async function audioRoutes() {
   resume()
@@ -139,6 +140,7 @@ async function applyRoutes() {
     venuePlayer = next
   }
   duckEnabled = $('duck').checked
+  configureDucking()
   mixes.forEach((mix, m) =>
     mix.stems.forEach((stem, i) => {
       stem.gain.value = +$('bus' + m + i).checked

@@ -1,4 +1,4 @@
-# Omega Cast RC22 · Operator workflow comparison
+# Omega Cast RC23 · Operator workflow comparison
 
 This review compares documented features with RC1 source behaviour. It does not benchmark encoding speed or rank competitors by reliability.
 
@@ -184,3 +184,13 @@ These comparisons describe workflow coverage. They do not measure relative uptim
 | [OBS Studio](https://obsproject.com/kb/) GPU composition and performance monitoring | Reuse camera textures at fixed dimensions, schedule Program before Preview and spread optional thumbnail work across updates. Performance reports shortened thumbnail passes. | WebView2 may use software rendering. Verify throughput and actual GPU use on the production machine. |
 | [vMix](https://www.vmix.com/help/) output monitoring | Check the studio heartbeat separately from successful Direct3D presentation. A dedicated thread can display a black window even when the rendering thread stalls. | The watchdog shares the Windows session, desktop and hardware. It cannot guarantee blackout during a system failure. |
 | [ProPresenter](https://support.renewedvision.com/) independent audience and stage operation | Each output has its own emergency shortcut, watchdog and release. An on-air picture must be refreshed after a latch. | Test each extended display at venue resolution and refresh rate, including hotkey conflicts and physical signal loss. |
+
+## RC23 audio production
+
+| Reference workflow | Omega Cast rehearsal | Remaining limits |
+|---|---|---|
+| [OBS compressor sidechain](https://obsproject.com/kb/compressor-filter) | Enable speech ducking, speak into a routed microphone and compare the media level with Duck off on the other bus. | Fixed mic-to-media control with adjustable reduction. Arbitrary sidechain sources and compressor ratios remain outside this control. |
+| [vMix audio buses](https://www.vmix.com/help28/AudioBuses.html) | Assign different Live A and Live B sends to two encoders. Check the chosen tracks through a retry. | Two stream mixes share three source groups. Individual camera and external hardware bus assignments remain limited. |
+| [ProPresenter](https://www.renewedvision.com/propresenter) venue and online feeds | Delay the Venue bus to align with an LED wall while leaving the broadcast undelayed. | One venue audio device. Stage and audience display routing does not create additional sound devices. |
+
+The studio meters report short windows and sample peaks. Full-program loudness compliance and physical speaker alignment require separate measurements.

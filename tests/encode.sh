@@ -5,7 +5,8 @@ ffmpeg -loglevel error -listen 1 -i rtmp://127.0.0.1:19365/live/test -c copy -f 
 receiver=$!
 trap 'kill "$receiver" 2>/dev/null || true' EXIT
 sleep 0.8
-ffmpeg -loglevel error -fflags +genpts -f webm -i pipe:0 -c:v libx264 -pix_fmt yuv420p -g 60 -b:v 6000k -maxrate 6000k -bufsize 12000k -af aresample=48000:async=1000,asetpts=STARTPTS+N/SR/TB -c:a aac -ar 48000 -b:a 160k -f flv rtmp://127.0.0.1:19365/live/test < "${RECORD_FIXTURE:-/tmp/record.webm}"
+# Match Program.cs and EncoderProfiles.Video (software, 30 fps, 6000 kbps).
+ffmpeg -loglevel error -fflags +genpts -analyzeduration 1000000 -probesize 2097152 -f webm -i pipe:0 -c:v libx264 -preset veryfast -tune zerolatency -pix_fmt yuv420p -bf 0 -g 60 -b:v 6000k -maxrate 6000k -bufsize 12000k -af aresample=48000:async=1000,asetpts=STARTPTS+N/SR/TB -c:a aac -ar 48000 -b:a 160k -f flv rtmp://127.0.0.1:19365/live/test < "${RECORD_FIXTURE:-/tmp/record.webm}"
 wait "$receiver"
 ffprobe -v error -show_entries stream=codec_name,width,height -of compact "$dir/received.flv"
 ffmpeg -v error -i "${RECORD_FIXTURE:-/tmp/record.webm}" -c copy "$dir/record.mkv"

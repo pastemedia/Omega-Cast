@@ -246,6 +246,7 @@ function audioDesk() {
     'Audio Studio',
     '<div class="audioTools">' +
       btn('Routing', 'audioRoutes()') +
+      btn('Broadcast mixes', 'productionAudio()', 'blue') +
       btn('Headphones', 'headphonePanel()') +
       btn('Voice settings', 'audioSettings()') +
       '<div class="grow"></div><span id="stemControls"></span></div>' +

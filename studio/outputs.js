@@ -438,6 +438,7 @@ function broadcast() {
     'Live destinations',
     btn('Readiness and recording', 'reliabilityPanel()') +
       btn('Broadcast monitor', 'monitorPanel()') +
+      btn('Broadcast mixes', 'productionAudio()') +
       targets
         .map(
           (t, i) =>
@@ -445,6 +446,7 @@ function broadcast() {
             esc(t.name) +
             '<small>' +
             t.status +
+            (t.audioBus === 4 ? ' · Live B' : ' · Live A') +
             (active.get(String(i))?.policy?.usingBackup &&
             t.status !== 'Retrying backup'
               ? ' · Backup'
@@ -599,7 +601,13 @@ function go(ids) {
       'Send program video and master audio using ' +
         profileName(streamProfile()) +
         ' to ' +
-        ids.map((i) => endpointLabel(targets[i])).join(', ') +
+        ids
+          .map(
+            (i) =>
+              endpointLabel(targets[i]) +
+              (targets[i].audioBus === 4 ? ' (Live B)' : ' (Live A)'),
+          )
+          .join(', ') +
         '?',
     )
   )
@@ -663,7 +671,9 @@ function start(
       stemStream ||
         new MediaStream([
           video,
-          ...mixes[t ? 0 : 1].dest.stream.getAudioTracks(),
+          ...mixes[
+            t ? (policy?.audioBus ?? t.audioBus ?? 0) : 1
+          ].dest.stream.getAudioTracks(),
         ]),
       stemStream
         ? { mimeType: 'audio/webm;codecs=opus', audioBitsPerSecond: 192000 }

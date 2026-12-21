@@ -1307,3 +1307,22 @@ dialog:has(#replayRead){width:min(880px,95vw)}
 .replayStrip button{display:grid;height:auto;gap:6px;padding:6px;max-width:32%;min-width:0}
 .replayStrip canvas,#content #clipView{width:100%;height:auto;aspect-ratio:16/9;border-radius:9px;object-fit:contain}
 .replayStrip span{overflow:hidden;text-overflow:ellipsis}
+
+#panel:has(#broadcastMixes) {width:min(850px,95vw)}
+.broadcastRoutes,.duckGrid,.outputLevel {display:grid;align-items:center;gap:8px 16px}
+.broadcastRoutes {grid-template-columns:repeat(4,1fr)}
+.duckGrid {grid-template-columns:repeat(2,1fr)}
+.outputLevel {grid-template-columns:65px 1fr 1.25fr 75px;border-top:1px solid #8883;padding:5px 0}
+.outputLevel meter {display:block;width:100%;height:19px}
+.outputLevel output {display:block;white-space:pre;font:12px monospace;text-align:center}
+#broadcastMixes h3 {margin:18px 0 4px}
+#broadcastMixes label {margin:0}
+#broadcastMixes input[type=checkbox] {width:auto}
+@media(max-width:740px){
+  .broadcastRoutes,.outputLevel {grid-template-columns:1fr 1fr}
+  .duckGrid {grid-template-columns:1fr}
+}
+#broadcastMixes h3 {font-size:15px;font-weight:600;color:inherit}
+#broadcastMixes .broadcastRoutes label {display:grid;gap:6px}
+#broadcastMixes .broadcastRoutes select {width:100%}
+#broadcastMixes .duckGrid label:first-child {justify-content:flex-start;gap:8px}

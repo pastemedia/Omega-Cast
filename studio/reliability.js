@@ -161,7 +161,12 @@ function retryStream(job) {
   return true
 }
 function newPolicy(t) {
-  return { attempt: 0, usingBackup: false, backup: t.srt ? null : t.backup }
+  return {
+    audioBus: t.audioBus ?? 0,
+    attempt: 0,
+    usingBackup: false,
+    backup: t.srt ? null : t.backup,
+  }
 }
 
 // Keep output canvases and the switcher independent of scrolling in

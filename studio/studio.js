@@ -1343,7 +1343,7 @@ function audioSettings() {
         'min="-12" max="12"',
       ) +
       field(
-        'Live limiter threshold (dB)',
+        'Live A limiter threshold (dB)',
         'limit',
         limiter.threshold.value,
         'range',
@@ -1417,7 +1417,6 @@ function meters() {
   channels.forEach(({ meter }, i) => {
     meter.getFloatTimeDomainData(pcm)
     let peak = Math.max(...pcm, -Math.min(...pcm))
-    if (i === 0) updateDucking(peak)
     if ($('stripPeak' + i))
       $('stripPeak' + i).value = Math.max(-60, 20 * Math.log10(peak))
     $('meter' + i).style.clipPath =

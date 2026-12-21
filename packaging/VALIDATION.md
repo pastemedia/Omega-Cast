@@ -1,3 +1,21 @@
+# RC23 validation record
+
+Installer SHA-256
+
+`3aeb6508dee4af3b8bc782ad077c3550b1534e1b402cf89bd8a99c54e5785bee`
+
+Test certificate
+
+`sha256 Fingerprint=2D:AF:9A:28:9D:1E:81:88:6C:24:10:99:64:D0:C0:CD:54:F3:1E:17:33:AE:A3:E1:09:5D:C3:4F:F5:8B:A0:37`
+
+- This is a test-signed prerelease. SHA-256 Authenticode signatures were verified against the temporary self-signed certificate for the host, Direct3D renderer, installer and installed uninstaller. The certificate has no public trust chain or timestamp. Do not install it in a trust store. Trusted publisher signing is untested.
+- The C++ protocol test, Windows cross-build and staged installer payload comparison passed. Under Wine with simulated WebView2 registration, RC22 installed and upgraded to RC23. The installed files matched the staged payload and removal passed. Native Windows setup and WebView2 installation still require testing.
+- A synthetic 1 kHz stereo tone in Chromium measured approximately −20 LUFS on Live A and −26 LUFS on Live B with a −6 dB trim, with limiter thresholds at 0 dB. Tests checked independent delay settings, 12 dB ducking and recovery, an unrouted microphone, sidechain isolation, master mute and locked stream assignments. The direct encoder used the Live B track.
+- Chromium tests covered audio processing, four decoded recording tracks, the workspace, switcher, live overlays, broadcast bridge, retry handling and studio smoke checks. Packaged FFmpeg under Wine remuxed all four stereo Opus tracks. The resulting files decoded successfully. Local encrypted SRT and RTMP transport checks passed.
+- Multiview and broadcast meters initially shared DOM IDs. The regression and full smoke tests passed after separating them. The original RTMP test enabled x264 frame reordering and failed muxing a sparse capture. The test now uses the software profile in EncoderProfiles.cs, including zero B frames. The loopback decoded with 508 ordered AAC packets. The listener reported an I/O error on disconnect. The short source captured only three video packets during concurrent packaging. This test establishes neither sustained frame rate nor A/V sync.
+- The packaged renderer passed timing and pixel checks on an isolated Wine display. The renderer is unchanged from RC22. A prior run under simultaneous packaging and browser load missed the test bars and remained black during recovery. Keep independent hardware blackout available.
+- Verify physical Windows devices, end-to-end audio delay, loudness against a calibrated meter, hardware encoding, actual platform ingest and overloaded renderer recovery before public use.
+
 # RC22 validation record
 
 Installer SHA-256
