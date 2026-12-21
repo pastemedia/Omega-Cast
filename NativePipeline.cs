@@ -47,7 +47,7 @@ sealed partial class Studio
             ..EncoderProfiles.Video(profile, fps, rate, true),
             "-threads:v",profile == "cpu" ? "3" : "0",
             "-af","aresample=48000:async=1000:first_pts=0","-c:a","aac","-b:a","160k",
-            "-shortest","-f",recording ? "matroska" : srt ? "mpegts" : "flv",url];
+            "-f",recording ? "matroska" : srt ? "mpegts" : "flv",url];
         foreach (var arg in args) start.ArgumentList.Add(arg);
         var proc = sink.Proc = Process.Start(start)!;
         sink.Stream = proc.StandardInput.BaseStream;
@@ -64,12 +64,16 @@ sealed partial class Studio
             JsonSerializer.Serialize(new { role = "encoder", id, session = sink.Session }));
         sink.Writer = Task.Run(video.Run);
         ObserveWriter(id, sink);
-        Send(new { type = "ready", id });
     }
 
     async void ObserveWriter(string id, Sink sink)
     {
-        try { await sink.Writer!; }
+        try
+        {
+            await sink.Video!.Connected;
+            if (!shuttingDown && sinks.GetValueOrDefault(id) == sink) Send(new { type = "ready", id });
+            await sink.Writer!;
+        }
         catch { if (!shuttingDown && sinks.GetValueOrDefault(id) == sink) Fail(id); }
     }
 

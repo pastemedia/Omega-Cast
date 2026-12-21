@@ -1,3 +1,25 @@
+# RC27 validation record
+
+Installer SHA-256
+
+`02e2e4ee63b9469accade4b97f97338cb59957d7ecfc289cb7c81de6ab76c449`
+
+Test certificate
+
+`sha256 Fingerprint=EA:C9:67:A9:B0:36:95:D6:55:6C:E7:53:48:B6:09:22:83:67:D8:81:F1:7F:29:E4:5C:A0:4F:E3:03:CE:4E:91`
+
+- This is a test-signed prerelease. SHA-256 Authenticode signatures were verified against the temporary self-signed certificate for the host, Direct3D renderer, installer and installed uninstaller. The certificate has no public trust chain or timestamp. Do not install it in a trust store. Trusted publisher signing is untested.
+- The C++ protocol test, Windows cross-build and installer payload comparison passed. With WebView2 registration simulated under Wine, RC26 installed, upgraded to RC27 and matched the staged files. Removal passed.
+- Chromium passed simulated WebView2 pipeline, recording, workspace, broadcast and interruption checks. The default stream retried its primary and delivered a decodable backup with 441 ordered audio packets.
+- Preliminary Linux checks used the new .NET writer, a named pipe relay and Linux FFmpeg. The 15-second 1080p24 RTMP capture decoded with 339 video and 705 audio packets ending at 15.021 and 15.018 seconds. A preliminary 60-second 1080p30 recording before the final FFmpeg argument changes decoded with 1,696 video and 2,814 audio packets ending at 59.967 and 59.989 seconds. The writer counted 341 repeats and 105 skipped slots. These counts do not demonstrate 30 distinct frames per second.
+- An earlier build under Wine timed out in the paced local RTMP test. The initial Windows test stalled after 12 frames. The final code marks the video pipe as non-seekable, flushes audio and allows both streams to finish independently.
+
+- [Windows runner tests](https://github.com/pastemedia/Omega-Cast/actions/runs/50782030138) passed using the standalone .NET worker and software H.264 with the packaged FFmpeg 9.1 binary. Both files decoded and had increasing timestamps on each track. The Windows test used the same writer, input options, audio flushing and output settings as the build, with additional timing diagnostics.
+- Local RTMP at 1080p24 for 15 seconds delivered 362 video packets and 705 AAC packets. The final timestamps were 15.063 and 15.018 seconds. The writer reported 43 repeats, 53 replacements and zero skipped slots. The receiver logged an I/O error at disconnect and the sender could not update the non-seekable FLV header. Validation checked the received file after disconnect.
+- Recording at 1080p30 for one minute delivered 1,802 video packets and 2,814 AAC packets. The final timestamps were 60.033 and 59.989 seconds. The writer reported 277 repeats, 66 replacements and zero skipped slots. The packet rate includes repeated pictures.
+
+- The standalone tests use synthetic audio and a 30-image loop. Verify real WebView2 capture, lip sync, platform acceptance of variable frame rate, physical displays, GPU drivers and sustained operation on site before relying on the new path.
+
 # RC26 validation record
 
 Installer SHA-256

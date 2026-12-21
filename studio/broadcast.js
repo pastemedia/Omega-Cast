@@ -202,7 +202,7 @@ function refreshMonitor() {
                   m.repeats +
                   ' repeated · ' +
                   m.replaced +
-                  ' replaced',
+                  ' replaced · ' + (m.skipped || 0) + ' skipped',
               ]
             : []),
           Math.round(m.kbps) + ' kbps',

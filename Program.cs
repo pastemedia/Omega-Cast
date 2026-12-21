@@ -282,7 +282,12 @@ sealed partial class Studio : Form
                         bytes = copy.AsMemory(0, count);
                     }
                     else bytes = msg.GetProperty("data").GetBytesFromBase64();
-                    try { using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(15)); await output.Stream.WriteAsync(bytes, timeout.Token); }
+                    try
+                    {
+                        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(15));
+                        await output.Stream.WriteAsync(bytes, timeout.Token);
+                        if (output.Video != null) await output.Stream.FlushAsync(timeout.Token);
+                    }
                     catch { if (sinks.GetValueOrDefault(id) == output) Fail(id); return; }
                     output.Writing = false;
                     if (sinks.GetValueOrDefault(id) == output) Send(new { type = "ack", id });

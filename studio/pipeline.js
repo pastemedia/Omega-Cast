@@ -13,7 +13,7 @@ function pipelineSettings() {
       nativeProgram,
     ) +
     check('Live destinations', 'nativeStreams', nativeStreams) +
-    '<p>Uses the selected stream encoder for H.264. Choose Software, Auto or a tested GPU profile. Disable direct recording and segments for native Program. Settings reset on restart.</p>'
+    '<p>Uses the selected stream encoder for H.264. Choose Software, Auto or a tested GPU profile. Disable direct recording and segments for native Program. Under load, video can use a variable frame rate. Check receiver compatibility. Settings reset on restart.</p>'
   )
 }
 function applyPipelineSettings() {

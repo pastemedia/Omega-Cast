@@ -34,7 +34,7 @@ sealed partial class Studio
             {
                 if (frames <= 0 || shuttingDown || !IsHandleCreated) return;
                 var report = new { type = "sending", id, fps, kbps, frames, dropped, speed,
-                    repeats = sink.Video?.Repeated ?? 0, replaced = sink.Video?.Replaced ?? 0 };
+                    repeats = sink.Video?.Repeated ?? 0, replaced = sink.Video?.Replaced ?? 0, skipped = sink.Video?.Skipped ?? 0 };
                 BeginInvoke(() => { if (sinks.GetValueOrDefault(id) == sink) Send(report); });
                 return;
             }

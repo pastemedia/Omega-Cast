@@ -1,10 +1,10 @@
-# Omega Cast 0.2.0 RC26 · Windows 11 x64
+# Omega Cast 0.2.0 RC27 · Windows 11 x64
 
 Omega Cast is a Windows studio for LED walls, camera switching, recording and simultaneous landscape and portrait live streams.
 
 **Test-signed prerelease. Windows cannot verify the publisher.**
 
-**[Download the RC26 Windows installer](https://github.com/pastemedia/Omega-Cast/releases/download/v0.2.0-rc.26/Omega-Cast-Setup-RC26-x64.exe)** · [Release notes and checksum](https://github.com/pastemedia/Omega-Cast/releases/tag/v0.2.0-rc.26) · [Comparison](packaging/COMPARISON.md) · [Validation](packaging/VALIDATION.md) · [Build guide](packaging/BUILD.md)
+**[Download the RC27 Windows installer](https://github.com/pastemedia/Omega-Cast/releases/download/v0.2.0-rc.27/Omega-Cast-Setup-RC27-x64.exe)** · [Release notes and checksum](https://github.com/pastemedia/Omega-Cast/releases/tag/v0.2.0-rc.27) · [Comparison](packaging/COMPARISON.md) · [Validation](packaging/VALIDATION.md) · [Build guide](packaging/BUILD.md)
 
 ![Omega Cast Studio](docs/studio.png)
 
@@ -12,8 +12,8 @@ This release candidate is for controlled rehearsals. Keep an independent hardwar
 
 ## Install
 
-1. Open Omega-Cast-Setup-RC26-x64.exe on a Windows 11 x64 computer with at least 3 GB free space. Close the old studio first. Setup is per user. It contains the .NET 10 runtime, Microsoft WebView2 x64 offline installer, FFmpeg 9.1, OmegaRenderer and the entire studio. Existing suitable WebView2 installations are reused. Windows provides Direct3D 11 and the graphics drivers. No separate package download is required.
-2. Launch Omega Cast from Start and open Preflight. For the first rehearsal use the sample project, no network, and an extended display without an audience. RC26 uses a self-signed Authenticode test certificate. Windows cannot confirm the publisher. Do not install the test certificate in any trust store. Observe your Windows security policies.
+1. Open Omega-Cast-Setup-RC27-x64.exe on a Windows 11 x64 computer with at least 3 GB free space. Close the old studio first. Setup is per user. It contains the .NET 10 runtime, Microsoft WebView2 x64 offline installer, FFmpeg 9.1, OmegaRenderer and the entire studio. Existing suitable WebView2 installations are reused. Windows provides Direct3D 11 and the graphics drivers. No separate package download is required.
+2. Launch Omega Cast from Start and open Preflight. For the first rehearsal use the sample project, no network, and an extended display without an audience. RC27 uses a self-signed Authenticode test certificate. Windows cannot confirm the publisher. Do not install the test certificate in any trust store. Observe your Windows security policies.
 3. Uninstall via Settings → Apps. The previous portable preview, if present, is a separate copy. Uninstall keeps project state in %LOCALAPPDATA%\OmegaCast, your recordings, Windows credentials and the shared Microsoft WebView2 runtime. Forget saved keys in Go Live or Windows Credential Manager before decommissioning a machine.
 
 ## Native FFmpeg pipeline · experimental
@@ -23,8 +23,9 @@ Open **Studio settings** and enable native processing separately for **Program r
 - Start with a single 1080p output at 24 fps, using Software or a GPU profile that passed Test encoders. Auto uses the existing probe results. WebView2 Direct H.264 mode is incompatible with this pipeline. Disable direct Program capture and MKV segmentation before switching Program to native.
 - Program records continuous H.264 and AAC in one MKV at a target video bitrate of 10 Mbps. Live outputs retain their configured bitrates, aspect ratios, audio buses and retry policies. The native mode does not change camera ISO or audio stem capture.
 - A browser worker creates 92% quality JPEG pictures. Outputs showing the same canvas share each snapshot. Native workers use private local pipes and bundled FFmpeg to encode H.264. JPEG compression can soften text and fine detail. Audio still uses browser Opus capture.
-- In **Broadcast monitor**, watch speed, repeated frames and replaced pictures. Repeated frames reuse the last image while waiting for another. Static slides will show repeats. Replaced pictures arrived faster than the encoder could use them. A nominal output rate can include many repeated frames. Check a moving source on the receiving end.
-- The worker stops if it falls more than three seconds behind or receives no new submission for five seconds. A stalled write is also bounded. Live destinations can retry. Check any interrupted recording before use. Reduce frame rate or active outputs if throughput falls below real time.
+- Capture begins after FFmpeg connects. RC27 assigns each picture a timestamp. If a write stalls, the next picture uses the current time. This produces variable frame rate video under load. Verify that the receiver accepts variable frame rate before using native mode.
+- **Broadcast monitor** shows three counters. Repeats reuse the last picture, including static slides. Replacements count waiting pictures superseded by newer ones. Skips count elapsed frame slots omitted from the output. Watch a moving shot at the receiver and check sound sync.
+- A five-second write timeout or five seconds without a picture can interrupt output. Live destinations can retry. Keep native Live off for important broadcasts until tested on your Windows system.
 
 Use only for rehearsal. Verify audio with a sync slate, test sustained motion and network interruption locally, and check the actual destination before deployment.
 

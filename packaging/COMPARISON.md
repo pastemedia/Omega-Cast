@@ -1,4 +1,4 @@
-# Omega Cast RC26 · Operator workflow comparison
+# Omega Cast RC27 · Operator workflow comparison
 
 This review compares documented features with RC1 source behaviour. It does not benchmark encoding speed or rank competitors by reliability.
 
@@ -218,3 +218,13 @@ The studio meters report short windows and sample peaks. Full-program loudness c
 | [OBS performance troubleshooting](https://obsproject.com/kb/encoding-performance-troubleshooting) | Compare input pacing, FFmpeg speed, repeated frames and replacements during a moving shot. | Repeated output is not evidence of unique motion frames. |
 | [vMix](https://www.vmix.com/) production workflows | Start a recording and a portrait stream. Confirm the correct bus and inspect encoder load. | Each destination runs its own encoder. No automatic capacity guarantee. |
 | [ProPresenter](https://www.renewedvision.com/propresenter) output routing | Keep a static room slide while streaming an independent picture. | LED display and broadcast paths still share studio rendering resources. |
+
+## RC27 · Timing under load
+
+| Reference workflow | RC27 rehearsal |
+|---|---|
+| [OBS encoding performance](https://obsproject.com/kb/encoding-performance-troubleshooting) | Watch skipped slots when a moving source is active. Verify the receiving file's timestamps and count unique pictures separately from repeated ones. |
+| [vMix streaming](https://www.vmix.com/) | Start a single destination and confirm the return feed before adding recording. A slow native output can skip elapsed slots instead of sending a burst of old pictures. Test the destination's variable frame rate support. |
+| [ProPresenter displays](https://www.renewedvision.com/propresenter) | Hold a static room slide and change the broadcast picture. Repeats on a static canvas are expected. Check that starting the encoder leaves the room output unchanged. |
+
+These are workflow checks. They do not establish comparative performance or compatibility with any particular receiving service.
