@@ -711,6 +711,7 @@ function start(
       id,
       pipeline,
       canvas,
+      autoHardware: !!t && P.codec === 4 && ['nvenc', 'qsv', 'amf'].includes(codec),
       session: pipeline || id === 'record' ? ++recordingSession : undefined,
       iso,
       isoCanvas,
@@ -1054,16 +1055,15 @@ native?.addEventListener('message', ({ data: d }) => {
     case 'failed':
       if (!job || job.retry) break
       if (
-        job?.codec &&
-        job.codec !== 'cpu' &&
+        job.autoHardware &&
         !job.stopping &&
-        P.codec === 4 &&
         targets[d.id]?.status === 'Connecting'
       ) {
         active.delete(d.id)
         if (job.rec.state === 'recording') job.rec.stop()
         releasePictures(job)
         job.video?.stop()
+        if (job.policy) job.policy.softwareFallback = true
         toast('Hardware stream failed to start · retrying with software')
         start(d.id, 'cpu', null, job.policy)
         break

@@ -160,17 +160,22 @@ function probeProfiles() {
   probingFps = $('rate') ? [24, 30, 60][+$('rate').value] : P.fps
   post('probe', '', { fps: probingFps })
   if ($('probeStatus'))
-    $('probeStatus').textContent = 'Encoding local test frames…'
+    $('probeStatus').textContent = 'Encoding and decoding 1080p test video…'
 }
 function probeLabel() {
-  if (probingFps) return 'Encoding local test frames…'
+  if (probingFps) return 'Encoding and decoding 1080p test video…'
   if (!tested)
     return 'Run the local test before using Auto. Untested frame rates use software.'
   return (
-    'Passed at ' +
+    'Verified at 1080p · ' +
     tested.fps +
     ' fps · ' +
-    (tested.ids.map(profileName).join(', ') || 'None')
+    (tested.ids.map(profileName).join(', ') || 'None') +
+    (tested.ids.length === 4
+      ? ''
+      : ' · Unverified: ' + profileIds.slice(0, 4)
+          .filter((id) => !tested.ids.includes(id))
+          .map(profileName).join(', '))
   )
 }
 

@@ -1,3 +1,20 @@
+# RC28 validation record
+
+Installer SHA-256
+
+`63b59c7f2c20b02892c10073e5f4a5d012de63a8310a512d136aadcf1925fac5`
+
+Test certificate
+
+`sha256 Fingerprint=57:50:39:5B:60:B5:6A:EF:F3:2F:9C:1A:6E:D2:2E:B7:58:49:30:3A:35:60:DD:06:8E:F0:52:3C:88:43:21:53`
+
+- This is a test-signed prerelease. SHA-256 Authenticode signatures were verified against the temporary self-signed certificate for the host, Direct3D renderer, installer and installed uninstaller. The certificate has no public trust chain or timestamp. Do not install it in a trust store. Trusted publisher signing is untested.
+- The C++ protocol test and Windows cross-build passed. The installer matched the staging directory. Under Wine with simulated WebView2 registration, RC27 installed, upgraded to RC28 and matched the staged files. The uninstall check passed.
+- The Chromium bridge tests covered simulated hardware startup failure, recovery after sending, Live B routing, primary and backup retries, the absence of a verified software profile and manual pinning. Workspace, broadcast, pipeline and local interruption tests also passed.
+- [Windows runner checks](https://github.com/pastemedia/Omega-Cast/actions/runs/50783690379) used the packaged FFmpeg 9.1 binary and the standalone .NET worker. The 1080p30 encode and decode check verified x264. NVENC, Quick Sync and AMF could not initialize on this runner. The three-minute local RTMP test at 1080p24 decoded with 4,322 video packets, 487 repeated pictures and zero skipped slots. The worker replaced 710 pending pictures. The capture contained 8,439 AAC packets. Timestamps increased within each track and ended at 180.063 seconds for video and 180.010 seconds for audio. The listener logged an I/O error at disconnect. The captured file passed full decode. The source was a loop of 30 JPEGs with synthetic audio, so counts include duplicates.
+- A successful probe requires one second of synthetic 1080p H.264 video to encode and decode with the requested frame count. This checks basic compatibility. It cannot predict multi-output capacity.
+- Rehearse with the intended GPU, cameras, WebView2 host, displays and streaming services. Verify audio sync and CPU headroom during software fallback. Keep the experimental native pipeline off for important events until validated on site.
+
 # RC27 validation record
 
 Installer SHA-256

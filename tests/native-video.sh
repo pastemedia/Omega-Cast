@@ -12,6 +12,11 @@ cat >Program.cs <<'CS'
 using System.Diagnostics;
 using System.IO.Pipes;
 int fps = int.Parse(args[1]), seconds = int.Parse(args[2]);
+if (Environment.GetEnvironmentVariable("PROBE") == "1") {
+    var profiles = await EncoderProfiles.TestAsync(args[0], fps);
+    Console.WriteLine($"Verified 1080p{fps} encoders: {string.Join(", ",profiles)}");
+    return profiles.Contains("cpu") ? 0 : 1;
+}
 bool live = args[3] == "1";
 using var video = new NativeVideo(1920,1080,fps);
 var start = new ProcessStartInfo(args[0]){UseShellExecute=false,RedirectStandardInput=true};
@@ -78,6 +83,10 @@ elif [[ ${PORTABLE:-0} == 1 ]]; then
 else
   dotnet publish -r win-x64 --self-contained -c Release --ignore-failed-sources -p:NuGetAudit=false -o bin-test
   run=(wine64 bin-test/bench.exe "${WINDOWS_FFMPEG:?}")
+fi
+if [[ ${PROBE:-0} == 1 ]]; then
+  timeout 105 "${run[@]}" "$fps" "$seconds" 0
+  exit
 fi
 if [[ $live == 1 ]]; then
   timeout "$((seconds+55))" ffmpeg -v error -listen 1 -i rtmp://127.0.0.1:19391/live/omega -c copy out.mkv &

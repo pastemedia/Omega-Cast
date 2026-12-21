@@ -95,6 +95,23 @@ const { chromium } = require('playwright'),
       ['nvenc', 'cpu'],
     )
     assert.equal(await run('active.size'), 0)
+    assert.match(await run('probeLabel()'), /Unverified: .*Quick Sync/)
+    await run(`retryDelays.fill(50);targets[0].audioBus=4;
+      targets[0].backup={url:'rtmps://backup.invalid/',key:'alternate'};
+      go([0]);reply('sending',{id:'0',fps:30,frames:40});reply('failed',{id:'0'})`)
+    await p.waitForFunction("active.get('0')?.rec && active.get('0').codec==='cpu'")
+    assert.deepEqual(await run(`[active.get('0').policy.audioBus,
+      active.get('0').policy.attempt,active.get('0').policy.softwareFallback,
+      active.get('0').policy.usingBackup,streamProfile()]`), [4,1,true,false,'nvenc'])
+    await run("reply('failed',{id:'0'})")
+    await p.waitForFunction("active.get('0')?.rec && active.get('0').policy.usingBackup")
+    assert.equal(await run("active.get('0').codec"),'cpu')
+    await run("reply('failed',{id:'0'});stop('0')")
+    for (const setup of ["P.codec=1","P.codec=4;tested.ids=['nvenc']"]) {
+      await run(setup + ";retryDelays.fill(5000);go([0]);reply('sending',{id:'0',fps:30,frames:40});reply('failed',{id:'0'})")
+      assert.deepEqual(await run("[active.get('0').retry,active.get('0').codec]"),[true,'nvenc'])
+      await run("stop('0')")
+    }
     assert.equal(await run("tested.ids=['cpu'];streamProfile()"), 'cpu')
     await run('layerPanel(1)')
     await p.selectOption('#layerSource', '2')

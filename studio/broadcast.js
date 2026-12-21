@@ -217,6 +217,7 @@ function refreshMonitor() {
       '</strong> · ' +
       esc(status) +
       (j.policy?.usingBackup ? ' · Backup' : '') +
+      (j.policy?.softwareFallback ? ' · Software fallback' : '') +
       ' · ' +
       esc(healthSignal(j)) +
       '<p>' +

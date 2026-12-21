@@ -1,4 +1,4 @@
-# Omega Cast RC27 · Operator workflow comparison
+# Omega Cast RC28 · Operator workflow comparison
 
 This review compares documented features with RC1 source behaviour. It does not benchmark encoding speed or rank competitors by reliability.
 
@@ -228,3 +228,13 @@ The studio meters report short windows and sample peaks. Full-program loudness c
 | [ProPresenter displays](https://www.renewedvision.com/propresenter) | Hold a static room slide and change the broadcast picture. Repeats on a static canvas are expected. Check that starting the encoder leaves the room output unchanged. |
 
 These are workflow checks. They do not establish comparative performance or compatibility with any particular receiving service.
+
+## RC28 · Encoder verification and reconnection
+
+| Reference workflow | Omega Cast rehearsal |
+|---|---|
+| [OBS encoding performance](https://obsproject.com/kb/encoding-performance-troubleshooting) | Test each encoder with motion at the intended frame rate. A successful decode confirms a working H.264 path. Check sustained speed, repeats and skipped slots separately. |
+| [vMix production](https://www.vmix.com/) | Interrupt a rehearsal destination after it starts sending on Auto hardware. Verify software fallback, retry count and backup endpoint while listening to the selected audio bus. |
+| [ProPresenter output routing](https://www.renewedvision.com/propresenter) | During stream recovery, check that the audience slide and stage view remain on their assigned screens. Observe host load when encoding switches to the CPU. |
+
+The recovery decision is local to one destination. It cannot distinguish a driver fault from a network outage. Selecting a specific encoder keeps that choice across retries.

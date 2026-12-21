@@ -151,11 +151,19 @@ function retryStream(job) {
   if (!wait) return false
   policy.attempt++
   if (policy.attempt >= 2 && policy.backup) policy.usingBackup = true
+  // Keep the retry budget and endpoint schedule even when switching encoders.
+  // A lost connection alone does not prove a hardware fault.
+  const fallback = job.autoHardware && job.connectedAt &&
+    tested?.fps === P.fps && tested.ids.includes('cpu')
+  if (fallback) {
+    policy.softwareFallback = true
+    toast('Stream interrupted · retrying this destination with verified software')
+  }
   const pending = {
     id,
     retry: true,
     policy,
-    codec: job.codec,
+    codec: fallback ? 'cpu' : job.codec,
     attempt: policy.attempt,
     retryAt: Date.now() + wait,
   }
@@ -168,7 +176,7 @@ function retryStream(job) {
   pending.timer = setTimeout(() => {
     if (active.get(id) !== pending) return
     active.delete(id)
-    start(id, job.codec, null, policy)
+    start(id, pending.codec, null, policy)
   }, wait)
   return true
 }

@@ -17,26 +17,56 @@ static class EncoderProfiles
             "-b:v", bitrate, "-maxrate", bitrate, "-bufsize", (2 * rate) + "k"];
     }
 
-    // Exercise driver initialization and actual H.264 output, without using a stream key.
+    // Verify the bitstream, not just driver initialization. No user media or URLs.
     public static async Task<List<string>> TestAsync(string path, int fps)
     {
         var available = new List<string>();
+        if (fps is not (24 or 30 or 60)) return available;
         foreach (var profile in new[] { "nvenc", "qsv", "amf", "cpu" })
         {
-            using var job = new Process { StartInfo = new(path) { UseShellExecute = false, CreateNoWindow = true } };
-            string[] args = ["-nostdin", "-v", "error", "-f", "lavfi", "-i",
-                $"color=c=black:s=1920x1080:r={Math.Clamp(fps,24,60)}", "-frames:v", "8",
-                ..Video(profile, fps, 6000), "-f", "null", "-"];
-            foreach (var arg in args) job.StartInfo.ArgumentList.Add(arg);
+            var file = Path.Combine(Path.GetTempPath(), $"OmegaProbe-{Guid.NewGuid():N}.h264");
             try
             {
-                if (!job.Start()) continue;
-                await job.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(8));
-                if (job.ExitCode == 0) available.Add(profile);
+                var encoded = await RunProbe(path, ["-n", "-f", "lavfi", "-i",
+                    $"testsrc2=size=1920x1080:rate={fps}", "-frames:v", fps.ToString(),
+                    ..Video(profile, fps, 6000), "-f", "h264", file]);
+                if (!encoded) continue;
+                if (await RunProbe(path, ["-xerror", "-i", file, "-map", "0:v:0",
+                    "-fps_mode", "passthrough", "-progress", "pipe:1", "-f", "null", "-"], fps))
+                    available.Add(profile);
             }
-            catch (TimeoutException) { try { job.Kill(); } catch (InvalidOperationException) { } }
-            catch (System.ComponentModel.Win32Exception) { }
+            finally
+            {
+                try { File.Delete(file); }
+                catch (IOException) { }
+                catch (UnauthorizedAccessException) { }
+            }
         }
         return available;
+    }
+
+    static async Task<bool> RunProbe(string path, string[] args, int frames = 0)
+    {
+        using var job = new Process { StartInfo = new(path)
+            { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true } };
+        foreach (var arg in new string[] { "-nostdin", "-v", "error" }.Concat(args))
+            job.StartInfo.ArgumentList.Add(arg);
+        try
+        {
+            if (!job.Start()) return false;
+            var report = job.StandardOutput.ReadToEndAsync();
+            await job.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(10));
+            if (job.ExitCode != 0) return false;
+            return frames == 0 || (await report).Split('\n', StringSplitOptions.TrimEntries)
+                .LastOrDefault(line => line.StartsWith("frame=")) == $"frame={frames}";
+        }
+        catch (TimeoutException)
+        {
+            try { job.Kill(); await job.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(2)); }
+            catch (Exception e) when (e is InvalidOperationException or System.ComponentModel.Win32Exception or TimeoutException) { }
+        }
+        catch (System.ComponentModel.Win32Exception) { }
+        catch (IOException) { }
+        return false;
     }
 }
