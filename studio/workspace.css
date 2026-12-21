@@ -176,3 +176,6 @@ dialog:has(#diskDesk) {width:min(920px,95vw)}
 .diskItem strong,.diskItem small,.diskPreview strong {display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .diskItem small {margin-top:6px}
 .diskDelete {color:var(--red)}
+#content #diskDesk label:has(#diskLength) {min-width:150px;white-space:nowrap}
+#content .diskPreview label {min-height:26px;font-variant-numeric:tabular-nums}
+#content .diskPreview label:has(#diskSpeed) {margin:6px 0}

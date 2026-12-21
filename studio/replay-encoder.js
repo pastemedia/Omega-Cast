@@ -41,62 +41,107 @@ function replayWebM(packets, duration, opus) {
   return new Blob([header,element(0x18538067,info,tracks,...clusters)],{type:'video/webm'})
 }
 
+// Keep codecs warm. Each cut requests a keyframe for the next file.
+// Late packets are assigned by timestamp, never by callback arrival order.
+async function replayVideoConfig() {
+  const config={codec:'vp8',width:1920,height:1080,framerate:30,
+    bitrate:6500000,latencyMode:'realtime'}
+  for (const hardwareAcceleration of ['prefer-hardware','no-preference']) {
+    const candidate={...config,hardwareAcceleration}
+    if ((await VideoEncoder.isConfigSupported(candidate)).supported) return candidate
+  }
+  throw Error('No 1080p VP8 encoder available')
+}
+
 class ReplayEncoder {
-  constructor(failure) {
+  constructor(config,count,failure) {
     this.origin=ctx.currentTime
-    this.packets=[]
-    this.last=-1
-    this.total=0
+    this.segments=[]
+    this.videos=[]
     this.audio=new AudioEncoder({output:(chunk,meta)=>{
       if (meta?.decoderConfig?.description) this.opus=meta.decoderConfig.description
-      this.add(2,chunk)
+      this.add(-1,chunk)
     },error:failure})
-    this.video=new VideoEncoder({output:chunk=>this.add(1,chunk),error:failure})
     try {
       this.audio.configure({codec:'opus',sampleRate:48000,numberOfChannels:2,bitrate:160000})
-      this.video.configure({codec:'vp8',width:1920,height:1080,framerate:30,
-        bitrate:6500000,latencyMode:'realtime'})
+      for (let i=0;i<count;i++) {
+        const video=new VideoEncoder({output:chunk=>this.add(i,chunk),error:failure})
+        this.videos.push(video)
+        video.configure(config)
+      }
+      this.start(0)
     } catch(e) {this.close();throw e}
   }
-  add(track,chunk) {
-    this.total+=chunk.byteLength
-    if (this.total>64*1024*1024) return
+  start(begin) {
+    this.current={begin,bytes:0,audio:[],views:this.videos.map(()=>[])}
+    this.segments.push(this.current)
+    this.last=-1
+  }
+  add(view,chunk) {
+    const at=Math.max(0,Math.round(chunk.timestamp/1000))
+    const part=this.segments.find(s=>at>=s.begin && (s.end==null || at<s.end))
+    if (view<0) this.audioAt=at
+    if (!part) return
+    part.bytes+=chunk.byteLength
+    if (part.bytes>64*1024*1024*this.videos.length) return
     const data=new Uint8Array(chunk.byteLength)
     chunk.copyTo(data)
-    this.packets.push({track,data,key:chunk.type==='key',ms:Math.max(0,Math.round(chunk.timestamp/1000))})
+    const list=view<0?part.audio:part.views[view]
+    list.push({track:view<0?2:1,data,key:chunk.type==='key',ms:at-part.begin})
   }
-  picture(canvas) {
-    const ms=Math.round((ctx.currentTime-this.origin)*1000)
-    if (ms<=this.last || this.video.encodeQueueSize>=4) return false
-    // A sampled picture represents the interval centered on its capture.
-    // Bound the adjustment so a stalled source cannot move far back in time.
-    const begin=this.last<0 ? 0 : ms-Math.min(65,Math.floor((ms-this.last)/2))
-    const frame=new VideoFrame(canvas,{timestamp:begin*1000,alpha:'discard'})
-    try {
-      const keyFrame=this.last<0 || ms-this.key>=2000
-      this.video.encode(frame,{keyFrame})
-      if (keyFrame) this.key=ms
-      this.last=ms
-      return true
-    } finally {frame.close()}
+  time() {return Math.round((ctx.currentTime-this.origin)*1000)}
+  picture(canvases,ms) {
+    if (ms<=this.last || this.videos.some(v=>v.encodeQueueSize>=4)) return false
+    const begin=this.last<0 ? this.current.begin : ms-Math.min(65,Math.floor((ms-this.last)/2))
+    const keyFrame=this.last<0 || ms-this.key>=2000
+    this.videos.forEach((video,i)=>{
+      const frame=new VideoFrame(canvases[i],{timestamp:begin*1000,alpha:'discard'})
+      try {video.encode(frame,{keyFrame})} finally {frame.close()}
+    })
+    if (keyFrame) this.key=ms
+    this.last=ms
+    return true
   }
   sound(samples,at) {
-    const stamp=Math.round((at-this.origin-384/48000)*1e6)
-    if (stamp<0 || this.audio.encodeQueueSize>100) return
+    const stamp=Math.round((at-this.origin-(samples.length/2-128)/48000)*1e6)
+    if (stamp<0) return
+    if (this.audio.encodeQueueSize>160) throw Error("Replay audio encoder overload")
     const data=new AudioData({format:'f32',sampleRate:48000,numberOfFrames:samples.length/2,
       numberOfChannels:2,timestamp:stamp,data:samples})
     try {this.audio.encode(data)} finally {data.close()}
   }
   close() {
-    for (const enc of [this.video,this.audio]) if (enc.state!=='closed') enc.close()
+    for (const enc of [...this.videos,this.audio]) if (enc.state!=='closed') enc.close()
   }
-  async finish(duration) {
+  async cut(end,stop) {
+    const part=this.current
+    part.end=end
+    if (!stop) this.start(end)
     let timer
     try {
-      await Promise.race([Promise.all([this.video.flush(),this.audio.flush()]),
+      const drains=this.videos.map(v=>v.flush())
+      if (stop) drains.push((async()=>{
+        // Drain already posted worklet blocks before the final Opus flush.
+        for (let n=0;n<100 && !(this.audioAt>=end-65);n++)
+          await new Promise(resolve=>setTimeout(resolve,10))
+        await this.audio.flush()
+      })())
+      await Promise.race([Promise.all(drains),
         new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('Replay encoder timeout')),8000)})])
-      if (this.total>64*1024*1024 || !this.opus) throw Error('Missing audio or excessive segment size')
-      return replayWebM(this.packets,duration,this.opus)
-    } finally {clearTimeout(timer);this.close()}
+      // Allow the worklet and Opus packetizer to cross the cut on the same clock.
+      for (let n=0;!stop && n<100 && !(this.audioAt>=end);n++)
+        await new Promise(resolve=>setTimeout(resolve,10))
+      if (part.bytes>64*1024*1024*this.videos.length || !this.opus)
+        throw Error('Missing audio or excessive segment size')
+      return part.views.map(frames=>{
+        if (!frames[0]?.key) throw Error('Missing opening keyframe')
+        return {file:replayWebM([...frames,...part.audio],end-part.begin,this.opus),
+          times:frames.map(f=>f.ms)}
+      })
+    } finally {
+      clearTimeout(timer)
+      this.segments=this.segments.filter(s=>s!==part)
+      if (stop) this.close()
+    }
   }
 }

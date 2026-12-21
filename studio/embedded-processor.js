@@ -3,7 +3,8 @@
 class EmbeddedTap extends AudioWorkletProcessor {
   constructor(options) {
     super()
-    this.pool = Array.from({length:options?.processorOptions?.archive ? 64 : 8},()=>new Float32Array(1024))
+    const archive=options?.processorOptions?.archive
+    this.pool = Array.from({length:archive ? 96 : 8},()=>new Float32Array(archive ? 4096 : 1024))
     this.offset = this.skipped = 0
     this.port.onmessage = ({data}) => {
       if (data === 'close') this.closed = true

@@ -1,4 +1,4 @@
-# Omega Cast RC42 · Operator workflow comparison
+# Omega Cast RC43 · Operator workflow comparison
 
 This review compares documented features with RC1 source behaviour. It does not benchmark encoding speed or rank competitors by reliability.
 
@@ -357,3 +357,13 @@ The benchmarks are the [OBS Studio replay buffer](https://obsproject.com/kb/) fo
 | Recover from interruption | Manual return to live | Adds stall detection, save-before-close handling and transactional clip rotation |
 
 The HD library uses discrete segments. A play crossing a boundary can span two files. It does not offer continuous multi-angle HD capture, timecode lock, seamless stitching or frame-accurate HD trimming. The earlier three-angle desk remains available for short trimmed replays.
+
+## RC43 multicamera replay
+
+| Reference workflow | RC42 | RC43 |
+|---|---|---|
+| OBS replay buffer | Restart capture codecs at each cut | Keep the encoders running and request a new keyframe at each boundary |
+| vMix Instant Replay | One HD angle, no HD trim | Up to three separately cued HD views on one audio clock, with saved frame selections |
+| ProPresenter preview and live separation | Preview the entire file silently | Check the selected range silently before taking it live |
+
+Engineering review of operator features only. No direct performance comparison was made. An operator still has to cue one view before playout. The HD library cannot switch cameras mid-replay, stitch plays across files or export a trimmed edit. Hardware encoding depends on VP8 support in the installed WebView2 runtime and driver.

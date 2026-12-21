@@ -1,3 +1,32 @@
+# RC43 validation record
+
+Installer SHA-256
+
+`53b7066a7eb8610ed81c9dc25026f49990eb5998cba7bebca896d7c4fb80cb5c`
+
+Test certificate
+
+`sha256 Fingerprint=65:D9:F4:F1:63:BE:09:DB:63:85:59:91:A4:31:9D:5E:DA:D2:91:8F:7B:A3:18:C7:79:8A:4D:E3:A0:54:87:C2`
+
+- The test-signed installer passed extraction and payload comparison. Five Authenticode signatures verified against the temporary test certificate. Wine with simulated WebView2 registration installed RC42, upgraded it to RC43 and removed RC43. The native protocol and wire tests ran during the Windows cross-build.
+- The workspace, sports, replay, director, interface, hardware, audio, audio production and performance regression suites passed.
+- Two earlier failures exposed a 319 ms video tail gap and an overflowing Opus input queue. RC43 waits for the next submitted picture at a cut and batches audio in blocks of 2,048 sample frames. The 250 ms endpoint guard remains active. Sustained overload can stop capture.
+- Chromium kept all three video encoder instances across a cut. The test checked adjacent segment offsets, saved a frame range on an alternate view, reloaded, verified the in point and watched a take return live. FFmpeg decoded six exported files and checked dimensions, opening keyframes, distinct sample pictures, audio and frame timing within each set.
+
+3 unique angles, identical PCM and timestamps, 9 frames, 1.9 fps
+3 unique angles, identical PCM and timestamps, 17 frames, 3.6 fps
+
+Three separate Program-only recordings checked with a synthetic flash and tone. Positive offset means that audio followed the flash.
+
+1920x1080 VP8, stereo 48 kHz Opus. Flash 1.006s, tone 1.008s, audio offset +1.6 ms
+Last packet separation 35.0 ms, 11.3 fps
+1920x1080 VP8, stereo 48 kHz Opus. Flash 1.137s, tone 1.120s, audio offset -17.4 ms
+Last packet separation 40.0 ms, 10.7 fps
+1920x1080 VP8, stereo 48 kHz Opus. Flash 1.152s, tone 1.202s, audio offset +50.2 ms
+Last packet separation 20.0 ms, 10.7 fps
+
+These short tests used sample scenes, Chromium on a virtual Linux host and automatic encoder selection. They cannot verify Windows GPU acceleration, moving camera synchronization, frame-exact playout, uninterrupted long recordings or performance on real broadcast hardware. Use the installer for controlled rehearsals only.
+
 # RC42 validation record
 
 Installer SHA-256

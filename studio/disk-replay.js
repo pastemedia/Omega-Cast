@@ -30,7 +30,8 @@ async function diskUpdate(action) {
       list=request.result.sort((a,b)=>b.created-a.created)
       if (!action) return
       const {add,file,id,remove,keep,title}=action
-      if (add) list.unshift(add)
+      const batch=action.batch || (add?[{clip:add,file}]:null)
+      if (batch) list.unshift(...batch.map(item=>item.clip))
       else {
         const entry=list.find(q=>q.id===id)
         if (!entry) { reason='Clip no longer available';tx.abort();return }
@@ -38,12 +39,15 @@ async function diskUpdate(action) {
         else {
           if (keep!=null) entry.keep=keep
           if (title) entry.title=title
+          if (action.trim) Object.assign(entry,action.trim)
           clips.put(entry)
         }
       }
-      let count=0
+      const groups=new Set()
       list=list.filter(q=>{
-        if (q.keep || ++count<=hd.recent) return true
+        if (q.keep) return true
+        groups.add(q.group || q.id)
+        if (groups.size<=hd.recent) return true
         clips.delete(q.id)
         media.delete(q.id)
         return false
@@ -53,7 +57,7 @@ async function diskUpdate(action) {
         tx.abort()
         return
       }
-      if (add) { clips.add(add);media.add(file,add.id) }
+      if (batch) for (const item of batch) {clips.add(item.clip);media.add(item.file,item.clip.id)}
     }
     tx.onabort=()=>reject(Error(reason || 'Could not save replay. Check local storage.'))
     tx.oncomplete=()=>{hd.clips=list;resolve()}
@@ -84,7 +88,7 @@ function renderDiskPanel() {
   const list=hd.clips.map(q=>{
     const key="'"+q.id+"'"
     return '<div class="diskItem"><img alt="" src="'+q.thumb+'"><div><strong>'+esc(q.title)+
-      '</strong><small>'+esc(q.show)+' · '+(q.ms/1000).toFixed(1)+' s · '+(q.size/1048576).toFixed(1)+' MB · '+
+      '</strong><small>'+esc(q.show)+' · '+(q.ms/1000).toFixed(1)+' s · '+(q.times?.length>1 ? ((q.times.length-1)*1000/q.times.at(-1)).toFixed(1)+' fps · ':'')+(q.size/1048576).toFixed(1)+' MB · '+
       (q.coverage?.issue || (q.keep?'Saved':'Rolling'))+(q.gaps?' · '+q.gaps+' render gaps':'')+'</small></div>'+
       btn('Cue','cueDisk('+key+')')+
       btn(q.keep?'Rename':'Keep',q.keep?'renameDisk('+key+')':'editDisk({id:'+key+',keep:true})')+
@@ -93,9 +97,10 @@ function renderDiskPanel() {
   const capture=cap ? row(btn('Save & cue','finishDisk(true,false,false,true)','blue'),
     btn('Save segment','finishDisk(true)'),btn('Stop capture','stopDisk()','danger')) :
     row(select('Segment','diskLength',['5 s','10 s','20 s'],[5,10,20].indexOf(hd.seconds),
-      'onchange="hd.seconds=[5,10,20][this.value]"'),btn('Arm Full HD','armDisk()','blue'))
+      'onchange="hd.seconds=[5,10,20][this.value]"'),btn(hd.multi?'All angles':'Program only','hd.multi=!hd.multi;refreshDisk()'),btn('Arm Full HD','armDisk()','blue'))
   const controls=p ? '<div class="diskPreview"><canvas width="480" height="270" id="diskVideo"></canvas><div><strong>'+esc(p.clip.title)+
     '</strong><p id="diskPosition"></p>'+
+    trimControls(p)+
     select('Rate','diskSpeed',['½×','¾×','1×'],[.5,.75,1].indexOf(hd.speed),
       'onchange="diskRate([.5,.75,1][this.value])"')+
     (p.air ? row(btn('Return live','endDisk()','danger')) :
@@ -104,17 +109,54 @@ function renderDiskPanel() {
     '</div></div>' : ''
   modal('Full HD replay',
     '<div id="diskDesk">'+row(btn('Back to Replay','directorPanel()'),'<span class="grow"></span><strong id="diskStatus"></strong>')+
-    capture+'<small>1920 × 1080 · Up to 30 fps · Live A audio including microphones. Six recent segments rotate automatically. Keep protects a clip.</small>'+
+    capture+'<small>All angles (experimental) records the scenes selected in Choose angles. 1920 × 1080 · Up to 30 fps · Live A audio including microphones. Six recent segments rotate automatically. Keep protects a clip.</small>'+
     '<p id="diskError" class="notice"></p>'+controls+
     '<div class="row"><strong>Local library</strong><span class="grow"></span><small>'+hd.clips.length+
     ' / 100 clips · '+(hd.clips.reduce((n,q)=>n+q.size,0)/1048576).toFixed(1)+' / 2048 MB</small></div>'+
     '<div class="diskList">'+(list||'<p>Arm capture to start your first segment.</p>')+'</div></div>')
   diskStatus()
 }
+function trimStart(p) {return (p.clip.times?.[p.clip.first || 0] || 0)/1000}
+function trimEnd(p) {return (p.clip.times?.[p.clip.last+1] ?? p.clip.ms)/1000}
+function checkTrim(p) {
+  if (p.starting || p.video.paused || p.video.currentTime<trimEnd(p)) return false
+  if (p.air) endDisk()
+  else p.video.pause()
+  return true
+}
+function trimControls(p) {
+  const {times,first=0,last=times?.length-1}=p.clip
+  if (!times || p.air || p.starting) return ''
+  const slider=(label,key,value,min,max)=>'<label>'+label+' '+(value+1)+' / '+times.length+
+    ' <input type="range" aria-label="'+label+'" min="'+min+'" max="'+max+'" value="'+value+
+    '" onchange="setDiskTrim(this.dataset.key,+this.value)" data-key="'+key+'"></label>'
+  return slider('In frame','first',first,0,last)+slider('Out frame','last',last,first,times.length-1)+
+    btn('Reset trim','setDiskTrim()')
+}
+async function setDiskTrim(key,value) {
+  const p=hd.player
+  if (!p || p.air || p.starting || !p.clip.times) return
+  const {times,id}=p.clip
+  const trim={first:0,last:times.length-1}
+  if (key) {
+    trim.first=p.clip.first??0
+    trim.last=p.clip.last??trim.last
+    trim[key]=value
+  }
+  if (trim.first<0 || trim.first>trim.last || trim.last>=times.length) return
+  p.video.pause()
+  Object.assign(p.clip,trim)
+  p.video.currentTime=times[trim[key] || 0]/1000
+  await editDisk({id,trim})
+}
 function previewDisk() {
   const p=hd.player
   if (!p || p.air || p.starting) return
-  if (p.video.paused) p.video.play().catch(()=>toast('Preview unavailable'))
+  if (p.video.paused) {
+    if (p.video.currentTime<trimStart(p) || p.video.currentTime>=(p.clip.times?.[p.clip.last]/1000 || trimEnd(p)-.001))
+      p.video.currentTime=trimStart(p)
+    p.video.play().catch(()=>toast('Preview unavailable'))
+  }
   else p.video.pause()
 }
 function diskStatus() {
@@ -129,7 +171,7 @@ function diskStatus() {
   tally.textContent=player?.air?'HD Replay':cap?'HD REC':player?'HD Cue':'Saving HD'
   tally.classList.toggle('danger',!!(player?.air||cap))
   if (!$('diskDesk')) return
-  $('diskStatus').textContent=(cap?'Capturing · '+Math.max(0,(performance.now()-cap.start)/1000).toFixed(1)+' s':'Capture off')+
+  $('diskStatus').textContent=(cap?((cap.encoderLabel || 'Preparing')+' · '+(cap.views?.length || 1)+'× · ')+Math.max(0,(performance.now()-cap.start)/1000).toFixed(1)+' s':'Capture off')+
     (hd.pending?' · Saving':'')
   $('diskError').textContent=hd.error || (cap?.gaps ? 'Slow capture · '+cap.gaps+' render or encoder gaps. Check sync before taking live.' : '')
   if (player && $('diskVideo') && player.video.readyState>=2)
@@ -166,17 +208,28 @@ async function armDisk() {
   try {
     await loadEmbeddedTap()
     if (hd.capture!==cap) return
+    const config=await replayVideoConfig()
+    if (hd.capture!==cap) return
+    const scenes=hd.multi?replay.angles.filter(Boolean):[]
+    if (hd.multi && !scenes.length) throw Error('Select scenes in Replay angles first')
+    cap.views=[{canvas:cap.canvas,name:'Program'},...scenes.map(scene=>({
+      scene,name:scene.name,canvas:surface(1920,1080)
+    }))]
+    cap.encoderLabel=config.hardwareAcceleration==='prefer-hardware'?'GPU preferred':'Auto'
+    cap.rec=new ReplayEncoder(config,cap.views.length,error=>{
+      if (hd.capture===cap) stopDisk(true)
+      diskFailure(error)
+    })
     cap.tap=new AudioWorkletNode(ctx,'embedded-tap',{
       numberOfOutputs:0,channelCount:2,channelCountMode:'explicit',processorOptions:{archive:true},
     })
     cap.tap.port.onmessage=({data:{samples,at,skipped}})=>{
-      if (hd.capture!==cap) return
+      if (hd.capture!==cap && !cap.draining) return
       try {
-        if (skipped) cap.gaps++
-        const encoder=at-384/48000<cap.rec.origin ? cap.previous : cap.rec
-        if (encoder && !encoder.flushing) encoder.sound(samples,at)
+        if (skipped) throw Error('Replay audio capture overload')
+        cap.rec.sound(samples,at)
         cap.tap.port.postMessage(samples,[samples.buffer])
-      } catch(e) {stopDisk(true);diskFailure(e)}
+      } catch(e) {if (hd.capture===cap) stopDisk(true);diskFailure(e)}
     }
     cap.gate=ctx.createGain()
     cap.gate.gain.value=fade || fadeTarget ? 0 : 1
@@ -187,81 +240,100 @@ async function armDisk() {
   } catch(e) { stopDisk(true);diskFailure(e) }
 }
 function startSegment(cap) {
-  const rec=cap.rec=new ReplayEncoder(error=>{
-    if (hd.capture===cap && cap.rec===rec) stopDisk(true)
-    diskFailure(error)
-  })
   cap.clip={id:crypto.randomUUID(),created:Date.now(),show:cap.show,keep:false,
     title:new Date().toLocaleString(),ms:0}
   cap.start=performance.now()
   cap.pictures=cap.gaps=cap.last=0
   cap.timer=setTimeout(()=>finishDisk(false),hd.seconds*1000)
 }
-async function storeSegment(cap,clip,encoder) {
+async function storeSegment(cap,clip,cut,thumbs) {
     try {
-      // Let the worklet deliver audio already sampled before the cut.
-      await new Promise(resolve=>setTimeout(resolve,180))
-      encoder.flushing=true
-      if (cap.previous===encoder) cap.previous=null
-      const file=await encoder.finish(clip.ms)
-      clip.size=file.size
-      clip.coverage=await replayCoverage(file)
-      if (clip.coverage.issue) hd.error=clip.coverage.issue+' · export for inspection only'
+      const outputs=await cut
       const generation=clip.cueGeneration
       delete clip.cueGeneration
-      await diskUpdate({add:clip,file})
+      const batch=await Promise.all(outputs.map(async({file,times},i)=>{
+        const coverage=await replayCoverage(file)
+        if (coverage.issue) hd.error=coverage.issue+' · export for inspection only'
+        const view=cap.views[i]
+        return {file,clip:{...clip,group:clip.id,id:i?crypto.randomUUID():clip.id,
+          title:view.name+' · '+clip.title,size:file.size,thumb:thumbs[i],times,coverage}}
+      }))
+      await diskUpdate({batch})
       if (generation===hd.generation && !hd.player?.air && !hd.player?.starting && !replay.play)
         await cueDisk(clip.id)
     } catch(e) {
       if (hd.capture===cap) stopDisk(true)
       diskFailure(e)
     } finally {
+      if (cap.draining && cap.rec.audio.state==='closed') {
+        cap.draining=false
+        cap.tap.port.onmessage=null
+      }
       if (clip.ms) hd.pending--
       refreshDisk()
       diskStatus()
     }
 }
-function finishDisk(keep=false,stop=false,discard=false,cue=false) {
+function finishDisk(keep=false,stop=false,discard=false,cue=false,boundary=null) {
   const cap=hd.capture
   if (!cap) return
-  if (cue && (hd.player?.air || hd.player?.starting || replay.play))
+  if (boundary==null && cue && (hd.player?.air || hd.player?.starting || replay.play))
     return toast('Return live first, or use Save segment')
   const clip=cap.clip
-  const elapsed=performance.now()-cap.start
+  const end=boundary ?? cap.rec.time()
+  const elapsed=end-cap.rec.current.begin
   if (keep && (elapsed<750 || cap.pictures<2)) return toast('Wait for more footage')
+  // Cut on a freshly submitted picture, not a timer between render ticks.
   clearTimeout(cap.timer)
-  clip.keep=keep
-  clip.discard=discard || elapsed<500 || cap.pictures<2
-  if (!clip.discard) {
-    const thumb=surface(192,108)
-    thumb.getContext('2d').drawImage(cap.canvas,0,0,192,108)
-    clip.thumb=thumb.toDataURL('image/jpeg',.75)
-    clip.ms=Math.max(1,(ctx.currentTime-cap.rec.origin)*1000)
-    clip.gaps=cap.gaps
-    if (cue) clip.cueGeneration=++hd.generation
-    hd.pending++
+  if (!discard && boundary==null && elapsed>=500) {
+    const request=cap.request || {keep,stop,cue}
+    request.stop ||= stop
+    request.keep ||= keep
+    request.cue ||= cue
+    cap.request=request
+    cap.timer=setTimeout(()=>finishDisk(request.keep,request.stop,false,request.cue,cap.rec.time()),800)
+    return
   }
-  if (clip.discard) cap.rec.close()
-  else {cap.previous=cap.rec;storeSegment(cap,clip,cap.rec)}
-  if (stop || hd.pending>=3) {
-    if (!stop) hd.error='Capture stopped because storage is falling behind.'
+  cap.request=null
+  if (!stop && hd.pending>=2) {
+    hd.error='Capture stopped because storage is falling behind.'
+    stop=true
+  }
+  if (discard || elapsed<500 || cap.pictures<2) {
+    cap.rec.close()
     releaseDisk(cap)
-  } else {
-    try { startSegment(cap) } catch(e) { releaseDisk(cap);diskFailure(e) }
+    if (!stop) diskFailure(Error('Capture stopped · insufficient frames'))
+    return
   }
+  clip.keep=keep
+  clip.ms=elapsed
+  clip.offset=cap.rec.current.begin
+  clip.gaps=cap.gaps
+  if (cue) clip.cueGeneration=++hd.generation
+  cap.draining=stop
+  const cut=cap.rec.cut(end,stop)
+  const thumbs=cap.views.map(view=>{
+    const thumb=surface(192,108)
+    thumb.getContext('2d').drawImage(view.canvas,0,0,192,108)
+    return thumb.toDataURL('image/jpeg',.75)
+  })
+  hd.pending++
+  storeSegment(cap,clip,cut,thumbs)
+  if (stop) releaseDisk(cap)
+  else startSegment(cap)
   diskStatus()
 }
 function releaseDisk(cap) {
   clearTimeout(cap.timer)
   hd.capture=null
   if (cap.gate) {mixes[0].ceiling.disconnect(cap.gate);cap.gate.disconnect()}
-  if (cap.tap) {cap.tap.port.onmessage=null;cap.tap.port.postMessage('close')}
+  if (cap.tap) {if (!cap.draining) cap.tap.port.onmessage=null;cap.tap.port.postMessage('close')}
   refreshDisk()
 }
 function stopDisk(discard=false) {
   const cap=hd.capture
   if (!cap) return
-  if (!cap.rec) releaseDisk(cap)
+  if (!cap.rec || !cap.clip) {cap.rec?.close();releaseDisk(cap)}
   else finishDisk(false,true,discard)
 }
 
@@ -292,7 +364,12 @@ async function cueDisk(id) {
     for (const i of [0,1,4]) p.gain.connect(mixes[i].air)
     video.onended=()=>{if(hd.player===p && p.air) endDisk()}
     video.onerror=()=>{if(hd.player===p){endDisk();diskFailure(Error('Cannot decode this highlight'))}}
-    video.onloadeddata=()=>{if(hd.player===p) diskStatus()}
+    video.onloadeddata=()=>{
+      if (hd.player!==p) return
+      if (clip.first) video.currentTime=trimStart(p)
+      diskStatus()
+    }
+    video.ontimeupdate=()=>{if(hd.player===p) checkTrim(p)}
     video.src=p.url
     video.playbackRate=hd.speed
     refreshDisk()
@@ -311,7 +388,7 @@ async function takeDisk() {
   p.starting=true
   try {
     p.video.pause()
-    p.video.currentTime=0
+    p.video.currentTime=trimStart(p)
     p.video.playbackRate=hd.speed
     await p.video.play()
     if (hd.player!==p) return
@@ -332,7 +409,7 @@ function endDisk(refresh=true) {
   const p=hd.player
   hd.player=null
   if (!p) return
-  p.video.onended=p.video.onerror=p.video.onloadeddata=null
+  p.video.ontimeupdate=p.video.onended=p.video.onerror=p.video.onloadeddata=null
   p.video.pause()
   p.source?.disconnect()
   p.gain?.disconnect()
@@ -347,20 +424,37 @@ function endDisk(refresh=true) {
 function diskFrame(canvas,c,w,h) {
   const cap=hd.capture, p=hd.player
   const now=performance.now()
-  if (cap?.rec && canvas===$('program') && (!cap.last || now-cap.last>=(cap.gaps || framePacer.limited ? 65 : 32) || cap.black!==!!(fade||fadeTarget))) {
+  if (cap?.clip && canvas===$('program') && (!cap.last || now-cap.last>=(cap.gaps || framePacer.limited ? 65 : 32) || cap.black!==!!(fade||fadeTarget))) {
     if (cap.last && now-cap.last>150) cap.gaps++
     cap.last=now
     cap.black=!!(fade||fadeTarget)
-    const context=cap.canvas.getContext('2d')
-    cap.gate.gain.value=fade || fadeTarget ? 0 : 1
-    if (fade || fadeTarget) context.fillRect(0,0,1920,1080)
-    else context.drawImage(canvas,0,0,1920,1080)
+    cap.gate.gain.value=cap.black ? 0 : 1
     try {
-      if (cap.rec.picture(cap.canvas)) cap.pictures++
+      const stamp=cap.rec.time()
+      for (const view of cap.views) {
+        const context=view.canvas.getContext('2d')
+        context.save()
+        try {
+          context.fillStyle='black'
+          if (cap.black) context.fillRect(0,0,1920,1080)
+          else if (!view.scene) context.drawImage(canvas,0,0,1920,1080)
+          else {
+            const index=P.scenes.indexOf(view.scene)
+            if (index<0 || missing(index)) throw Error('Replay angle unavailable · '+view.name)
+            context.fillRect(0,0,1920,1080)
+            paint(context,view.scene,1920,1080)
+          }
+        } finally {context.restore()}
+      }
+      if (cap.rec.picture(cap.views.map(view=>view.canvas),stamp)) {
+        cap.pictures++
+        const r=cap.request
+        if (r) finishDisk(r.keep,r.stop,false,r.cue,stamp+1)
+      }
       else cap.gaps++
     } catch(e) {stopDisk(true);diskFailure(e)}
   }
-  if (!p?.air) return
+  if (!p?.air || checkTrim(p)) return
   const width=Math.min(w,h*16/9),height=width*9/16
   c.save()
   c.fillStyle='black'

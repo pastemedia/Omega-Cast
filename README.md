@@ -1,10 +1,10 @@
-# Omega Cast 0.2.0 RC42 · Windows 11 x64
+# Omega Cast 0.2.0 RC43 · Windows 11 x64
 
 Omega Cast is a Windows studio for LED walls, camera switching, recording and simultaneous landscape and portrait live streams.
 
 **Test-signed prerelease. Windows cannot verify the publisher.**
 
-**[Download the RC42 Windows installer](https://github.com/pastemedia/Omega-Cast/releases/download/v0.2.0-rc.42/Omega-Cast-Setup-RC42-x64.exe)** · [Release notes and checksum](https://github.com/pastemedia/Omega-Cast/releases/tag/v0.2.0-rc.42) · [Comparison](packaging/COMPARISON.md) · [Validation](packaging/VALIDATION.md) · [Build guide](packaging/BUILD.md)
+**[Download the RC43 Windows installer](https://github.com/pastemedia/Omega-Cast/releases/download/v0.2.0-rc.43/Omega-Cast-Setup-RC43-x64.exe)** · [Release notes and checksum](https://github.com/pastemedia/Omega-Cast/releases/tag/v0.2.0-rc.43) · [Comparison](packaging/COMPARISON.md) · [Validation](packaging/VALIDATION.md) · [Build guide](packaging/BUILD.md)
 
 ![Omega Cast Studio](docs/studio.png)
 
@@ -12,9 +12,19 @@ This release candidate is for controlled rehearsals. Keep an independent hardwar
 
 ## Install
 
-1. Open Omega-Cast-Setup-RC42-x64.exe on a Windows 11 x64 computer with at least 3 GB free space. Close the old studio first. Setup is per user. It contains the .NET 10 runtime, Microsoft WebView2 x64 offline installer, FFmpeg 9.1, OmegaRenderer and the entire studio. Existing suitable WebView2 installations are reused. Windows provides Direct3D 11 and the graphics drivers. No separate package download is required.
-2. Launch Omega Cast from Start and open Preflight. For the first rehearsal use the sample project, no network, and an extended display without an audience. RC42 uses a self-signed Authenticode test certificate. Windows cannot confirm the publisher. Do not install the test certificate in any trust store. Observe your Windows security policies.
+1. Open Omega-Cast-Setup-RC43-x64.exe on a Windows 11 x64 computer with at least 3 GB free space. Close the old studio first. Setup is per user. It contains the .NET 10 runtime, Microsoft WebView2 x64 offline installer, FFmpeg 9.1, OmegaRenderer and the entire studio. Existing suitable WebView2 installations are reused. Windows provides Direct3D 11 and the graphics drivers. No separate package download is required.
+2. Launch Omega Cast from Start and open Preflight. For the first rehearsal use the sample project, no network, and an extended display without an audience. RC43 uses a self-signed Authenticode test certificate. Windows cannot confirm the publisher. Do not install the test certificate in any trust store. Observe your Windows security policies.
 3. Uninstall via Settings → Apps. The previous portable preview, if present, is a separate copy. Uninstall keeps project state in %LOCALAPPDATA%\OmegaCast, your recordings, Windows credentials and the shared Microsoft WebView2 runtime. Forget saved keys in Go Live or Windows Credential Manager before decommissioning a machine.
+
+## Multicamera Full HD replay
+
+Open **Live tools → Replay → Choose angles** and select up to two scenes. In **Full HD library**, click **Program only** to switch to **All angles**, choose a segment length, then **Arm Full HD**. Each angle has its own 1080p WebM with the same Live A mix. Cue the desired view before taking it live. Stop capture before changing the selected scenes.
+
+Studio requests hardware VP8 encoding when the browser reports support. **GPU preferred** describes the request. **Auto** lets the browser choose an available encoder. Neither confirms actual GPU use. If three views overload the computer, return to Program only. A missing selected scene stops capture.
+
+The encoders stay open between segments and each file begins with a keyframe. Saves wait for a rendered frame with a timeout. Dropped frames and timing gaps are possible. Studio blocks playback if the final video and audio packet times differ by more than 250 ms or a track is missing.
+
+Use **In frame** and **Out frame** on a cued RC43 clip to select the first and last included frames. Preview and Take follow those timestamps. Playout accuracy depends on browser seeking and render speed. Reset trim restores the full range. Export always saves the complete original. Older clips remain playable without frame controls.
 
 ## Full HD replay with audio
 
@@ -23,11 +33,11 @@ Open **Live tools → Replay → Full HD library**. Select 5, 10 or 20 second se
 - **Save & cue** ends the current segment, protects it from rotation and opens a silent preview. **Save segment** protects the segment without changing the cue. Capture continues. Segment boundaries can have gaps. A save covers the current segment only.
 - The library retains six rolling segments plus protected clips, up to 100 total clips or 2 GiB. **Keep** protects a rolling clip. Rename protected clips and export originals as VP8 and stereo Opus WebM files. Clips stay in the local WebView2 profile across restarts and are shared across projects. Export important clips before clearing app data or changing workstations. They are separate from project backups.
 - Choose **Cue** to preview a clip. Select ½×, ¾× or 1×. The audio button shows the current choice. **Recorded audio** replaces Live A, Live B and Record with the captured Live A soundtrack during playback. **Live audio** keeps commentary live. Venue, Monitor and isolated stems remain live. Check the destination mix before taking a replay.
-- **Take replay** starts from the beginning on Program and following outputs. Return live, a take, blackout, playback failure or clip end restores live routing. The HD recorder continues capturing the underlying mix. **Stop capture** closes the current segment. Wait for saving to finish before closing Studio.
+- **Take replay** starts at the selected in point on Program and following outputs. Return live, a take, blackout, playback failure or clip end restores live routing. The HD recorder continues capturing the underlying mix. **Stop capture** closes the current segment. Wait for saving to finish before closing Studio.
 
 A slow capture warning means Studio observed a render interval above 150 ms or capture backpressure. Check actual exported footage and receiver sync. An encoder may also drop frames. Use the shorter multicamera buffer for synchronized alternate pictures, frame stepping and trimmed reels.
 
-[Full HD library screenshot](docs/replay42.png)
+[Full HD library screenshot](docs/replay43.png)
 
 ## Sports replay and scoring
 
