@@ -97,7 +97,8 @@ function renderDiskPanel() {
   const capture=cap ? row(btn('Save & cue','finishDisk(true,false,false,true)','blue'),
     btn('Save segment','finishDisk(true)'),btn('Stop capture','stopDisk()','danger')) :
     row(select('Segment','diskLength',['5 s','10 s','20 s'],[5,10,20].indexOf(hd.seconds),
-      'onchange="hd.seconds=[5,10,20][this.value]"'),nativeReplayAvailable?btn(hd.nativeMode?'Native C++':'Auto codec','hd.nativeMode=!hd.nativeMode;refreshDisk()'):'',
+      'onchange="hd.seconds=[5,10,20][this.value]"'),nativeReplayAvailable?select('Encoder','replayCodec',
+        ['Auto codec','Native C++','Intel QSV'],hd.nativeMode||0,'onchange="hd.nativeMode=+this.value"'):'',
       btn(hd.multi?'All angles':'Program only','hd.multi=!hd.multi;refreshDisk()'),btn('Arm Full HD','armDisk()','blue'))
   const controls=p ? '<div class="diskPreview"><canvas width="480" height="270" id="diskVideo"></canvas><div><strong>'+esc(p.clip.title)+
     '</strong><p id="diskPosition"></p>'+
@@ -111,10 +112,10 @@ function renderDiskPanel() {
   modal('Full HD replay',
     '<div id="diskDesk">'+row(btn('Back to Replay','directorPanel()'),'<span class="grow"></span><strong id="diskStatus"></strong>')+
     capture+'<small>All angles (experimental) records the scenes selected in Choose angles. 1920 × 1080 · Up to 30 fps · Live A audio including microphones. Six recent segments rotate automatically. Keep protects a clip.</small>'+
-    '<p id="diskError" class="notice"></p>'+controls+
+    '<output id="replayHealth"></output><p id="diskError" class="notice"></p>'+controls+
     '<div class="row"><strong>Local library</strong><span class="grow"></span><small>'+hd.clips.length+
     ' / 100 clips · '+(hd.clips.reduce((n,q)=>n+q.size,0)/1048576).toFixed(1)+' / 2048 MB</small></div>'+
-    '<div class="diskList">'+(list||'<p>Arm capture to start your first segment.</p>')+'</div></div>')
+    '<div class="diskList">'+(list||(cap?'<p>Recording the first segment…</p>':'<p>Arm capture to start your first segment.</p>'))+'</div></div>')
   diskStatus()
 }
 function trimStart(p) {return (p.clip.times?.[p.clip.first || 0] || 0)/1000}
@@ -174,6 +175,7 @@ function diskStatus() {
   if (!$('diskDesk')) return
   $('diskStatus').textContent=(cap?((cap.encoderLabel || 'Preparing')+' · '+(cap.views?.length || 1)+'× · ')+Math.max(0,(performance.now()-cap.start)/1000).toFixed(1)+' s':'Capture off')+
     (hd.pending?' · Saving':'')
+  replayMonitor(cap)
   $('diskError').textContent=hd.error || (cap?.gaps ? 'Slow capture · '+cap.gaps+' render or encoder gaps. Check sync before taking live.' : '')
   if (player && $('diskVideo') && player.video.readyState>=2)
     $('diskVideo').getContext('2d').drawImage(activeAngle(player),0,0,480,270)
@@ -216,15 +218,25 @@ async function armDisk() {
     cap.views=[{canvas:cap.canvas,name:'Program'},...scenes.map(scene=>({
       scene,name:scene.name,canvas:surface(1920,1080)
     }))]
-    cap.encoderLabel=config.native?'C++ VP8':config.hardwareAcceleration==='prefer-hardware'?
+    cap.encoderLabel=config.gpu?'Intel QSV · VP9':config.native?'C++ VP8':config.hardwareAcceleration==='prefer-hardware'?
       'GPU preferred · '+(config.codec==='vp8'?'VP8':'VP9'):'Auto · VP8'
-    cap.rec=new ReplayEncoder(config,cap.views.length,error=>{
-      if (hd.capture===cap) stopDisk(true)
-      diskFailure(error)
+    const create=opts=>new ReplayEncoder(opts,cap.views.length,error=>{
+      if (hd.capture===cap) {stopDisk(true);diskFailure(error)}
     })
-    await cap.rec.ready
+    cap.rec=create(config)
+    diskStatus()
+    refreshDisk()
+    try {await cap.rec.ready}
+    catch(e) {
+      if (!config.gpu || hd.capture!==cap) throw e
+      cap.rec.close()
+      cap.encoderLabel='C++ VP8 · QSV unavailable'
+      cap.rec=create({native:true})
+      await cap.rec.ready
+    }
     if (hd.capture!==cap) return
     cap.rec.origin=ctx.currentTime
+    cap.rec.health=new ReplayHealth(cap.views.length,performance.now())
     cap.tap=new AudioWorkletNode(ctx,'embedded-tap',{
       numberOfOutputs:0,channelCount:2,channelCountMode:'explicit',processorOptions:{archive:true},
     })
@@ -442,34 +454,42 @@ function endDisk(refresh=true) {
 function diskFrame(canvas,c,w,h) {
   const cap=hd.capture, p=hd.player
   const now=performance.now()
-  if (cap?.clip && canvas===$('program') && (!cap.last || now-cap.last>=(cap.gaps || framePacer.limited ? 65 : 32) || cap.black!==!!(fade||fadeTarget))) {
+  if (cap?.clip) cap.rec.health.tick(now,framePacer.limited)
+  if (cap?.clip && canvas===$('program') && (!cap.last || now>=cap.nextFrame || cap.black!==!!(fade||fadeTarget))) {
     if (cap.last && now-cap.last>150) cap.gaps++
     cap.last=now
+    const step=1000/cap.rec.health.target
+    cap.nextFrame=Math.max(now+step*.5,Math.min(now+step,(cap.nextFrame || now)+step))
     cap.black=!!(fade||fadeTarget)
     cap.gate.gain.value=cap.black ? 0 : 1
     try {
       const stamp=cap.rec.time()
-      for (const view of cap.views) {
-        const context=view.canvas.getContext('2d')
-        context.save()
-        try {
-          context.fillStyle='black'
-          if (cap.black) context.fillRect(0,0,1920,1080)
-          else if (!view.scene) context.drawImage(canvas,0,0,1920,1080)
-          else {
-            const index=P.scenes.indexOf(view.scene)
-            if (index<0 || missing(index)) throw Error('Replay angle unavailable · '+view.name)
-            context.fillRect(0,0,1920,1080)
-            paint(context,view.scene,1920,1080)
-          }
-        } finally {context.restore()}
+      if (!cap.rec.canSubmit(stamp)) {
+        cap.gaps++
+        cap.rec.health.blocked()
+      } else {
+        for (const view of cap.views) {
+          const context=view.canvas.getContext('2d')
+          context.save()
+          try {
+            context.fillStyle='black'
+            if (cap.black) context.fillRect(0,0,1920,1080)
+            else if (!view.scene) context.drawImage(canvas,0,0,1920,1080)
+            else {
+              const index=P.scenes.indexOf(view.scene)
+              if (index<0 || missing(index)) throw Error('Replay angle unavailable · '+view.name)
+              context.fillRect(0,0,1920,1080)
+              paint(context,view.scene,1920,1080)
+            }
+          } finally {context.restore()}
+        }
+        if (cap.rec.picture(cap.views.map(view=>view.canvas),stamp)) {
+          cap.pictures++
+          const r=cap.request
+          if (r) finishDisk(r.keep,r.stop,false,r.cue,stamp+1)
+        }
+        else cap.gaps++
       }
-      if (cap.rec.picture(cap.views.map(view=>view.canvas),stamp)) {
-        cap.pictures++
-        const r=cap.request
-        if (r) finishDisk(r.keep,r.stop,false,r.cue,stamp+1)
-      }
-      else cap.gaps++
     } catch(e) {stopDisk(true);diskFailure(e)}
   }
   if (!p?.air || checkTrim(p)) return
@@ -489,6 +509,7 @@ function diskFrame(canvas,c,w,h) {
 }
 setInterval(()=>{
   const p=hd.player
+  if (hd.capture?.clip) hd.capture.rec.health.tick(performance.now(),framePacer.limited)
   if (p) syncAngles(p)
   if (p?.air) {
     if (p.last!==p.video.currentTime) {p.last=p.video.currentTime;p.progress=performance.now()}

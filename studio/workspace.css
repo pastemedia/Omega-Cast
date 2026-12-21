@@ -179,3 +179,6 @@ dialog:has(#diskDesk) {width:min(920px,95vw)}
 #content #diskDesk label:has(#diskLength) {min-width:150px;white-space:nowrap}
 #content .diskPreview label {min-height:26px;font-variant-numeric:tabular-nums}
 #content .diskPreview label:has(#diskSpeed) {margin:6px 0}
+#replayHealth:empty {display:none}
+#replayHealth {color:var(--tint);font-size:13px;font-variant-numeric:tabular-nums}
+#content #diskDesk label:has(#replayCodec) {min-width:208px;white-space:nowrap}

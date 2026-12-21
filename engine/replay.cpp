@@ -2,6 +2,7 @@
 #include <cstdint>
 #include <cstring>
 #include <new>
+#include "replay_pixels.h"
 #include <vpx/vp8cx.h>
 #include <vpx/vpx_encoder.h>
 
@@ -35,16 +36,9 @@ struct Encoder {
             auto Y=image.planes[0]+y*image.stride[0];
             auto U=image.planes[1]+y/2*image.stride[1];
             auto V=image.planes[2]+y/2*image.stride[2];
-            for(int x=0;x<width;x+=2) {
-                int r=0,g=0,b=0;
-                for(int j=0;j<2;j++) for(int i=0;i<2;i++) {
-                    const auto p=rgba+((y+j)*width+x+i)*4;
-                    Y[j*image.stride[0]+x+i]=16+((66*p[0]+129*p[1]+25*p[2]+128)>>8);
-                    r+=p[0];g+=p[1];b+=p[2];
-                }
-                U[x/2]=(131584-38*r-74*g+112*b)>>10;
-                V[x/2]=(131584+112*r-94*g-18*b)>>10;
-            }
+            static_assert(width%8==0 && height%2==0);
+            for(int x=0;x<width;x+=8)
+                replay_pixels::block(rgba+4*(y*width+x),width*4,Y+x,image.stride[0],U+x/2,V+x/2);
         }
     }
 };

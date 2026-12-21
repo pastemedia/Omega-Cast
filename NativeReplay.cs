@@ -20,8 +20,9 @@ sealed partial class Studio
     {
         public readonly CoreWebView2SharedBuffer Buffer = buffer;
         public readonly IntPtr Codec = codec;
+        public QuickSyncReplay? GPU;
         public bool Busy, Closing;
-        public void Dispose() { ReplayClose(Codec); Buffer.Dispose(); }
+        public void Dispose() { GPU?.Dispose(); if (Codec!=IntPtr.Zero) ReplayClose(Codec); Buffer.Dispose(); }
     }
     readonly Dictionary<string, ReplaySlot> replaySlots = new();
     void StopReplaySlot(string id)
@@ -34,7 +35,7 @@ sealed partial class Studio
     {
         foreach (var id in replaySlots.Keys.ToArray()) StopReplaySlot(id);
     }
-    void OpenReplaySlot(string id)
+    async Task OpenReplaySlot(string id, bool gpu)
     {
         try
         {
@@ -44,11 +45,27 @@ sealed partial class Studio
             var buffer = core.Environment.CreateSharedBuffer(ReplayBytes);
             try
             {
-                var codec = ReplayCreate();
-                if (codec == IntPtr.Zero) throw new InvalidOperationException();
+                var codec = gpu ? IntPtr.Zero : ReplayCreate();
+                if (!gpu && codec == IntPtr.Zero) throw new InvalidOperationException();
                 replaySlots.Add(id,new ReplaySlot(buffer,codec));
             }
             catch {buffer.Dispose();throw;}
+            if (gpu)
+            {
+                var slot=replaySlots[id];
+                slot.Busy=true;
+                try
+                {
+                    var path=encoder ?? throw new InvalidOperationException();
+                    slot.GPU=await Task.Run(()=>new QuickSyncReplay(path));
+                }
+                finally
+                {
+                    slot.Busy=false;
+                    if (slot.Closing) slot.Dispose();
+                }
+                if (slot.Closing) return;
+            }
             core.PostSharedBufferToScript(buffer,CoreWebView2SharedBufferAccess.ReadWrite,
                 System.Text.Json.JsonSerializer.Serialize(new { role="replay",id }));
         }
@@ -66,7 +83,7 @@ sealed partial class Studio
         try
         {
             var memory=slot.Buffer.Buffer;
-            bytes=await Task.Run(()=>ReplayPicture(slot.Codec,memory,ReplayBytes,key?1:0));
+            bytes=await Task.Run(()=>slot.GPU?.Encode(memory) ?? ReplayPicture(slot.Codec,memory,ReplayBytes,key?1:0));
         }
         catch { bytes=0; }
         finally

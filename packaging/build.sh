@@ -17,7 +17,7 @@ case "$SIGN_MODE" in
     export SIGN_DIR=$(mktemp -d)
     trap 'unlink "$SIGN_DIR/key.pem" 2>/dev/null || true' EXIT
     openssl req -new -x509 -newkey rsa:3072 -nodes -sha256 -days 90 \
-      -subj '/CN=Omega Cast RC44 TEST ONLY - Unverified Publisher' \
+      -subj '/CN=Omega Cast RC45 TEST ONLY - Unverified Publisher' \
       -addext basicConstraints=critical,CA:FALSE -addext keyUsage=critical,digitalSignature \
       -addext extendedKeyUsage=codeSigning -keyout "$SIGN_DIR/key.pem" -out "$SIGN_DIR/test.pem"
     ;;
@@ -32,6 +32,8 @@ g++ -std=c++17 tests/engine.cpp -o "$work/protocol"
 "$work/protocol"
 g++ -std=c++17 tests/wire.cpp -o "$work/wire"
 "$work/wire"
+g++ -std=c++17 -O3 tests/replay-pixels.cpp -o "$work/pixels"
+"$work/pixels"
 "$CXX" -std=c++17 -O2 -Wall -Wextra -static -s -municode engine/hardware.cpp -lole32 -loleaut32 -luuid -o "$payload/OmegaHardware.exe"
 "$CXX" -std=c++17 -O2 -Wall -Wextra -static -s -municode engine/renderer.cpp -ld3d11 -ldxgi -ld3dcompiler -lgdi32 -o "$payload/OmegaRenderer.exe"
 vpx_build="$PWD/packaging/vpx.sh"
@@ -48,9 +50,9 @@ bash packaging/sign.sh "$payload/OmegaReplay.dll"
 cp "$work/vpx-src/LICENSE" "$payload/licenses/libvpx-LICENSE.txt"
 cp "$work/vpx-src/PATENTS" "$payload/licenses/libvpx-PATENTS.txt"
 python3 packaging/manifest.py "$payload" > "$work/remove.nsh"
-makensis -V2 "-DSIGNER=$PWD/packaging/sign.sh" "-DOUTFILE=$PWD/deliverables/Omega-Cast-Setup-RC44-x64.exe" "-DMANIFEST=$work/remove.nsh" "-DPAYLOAD=$payload" "-DRUNTIME=$DEPS/MicrosoftEdgeWebView2RuntimeInstallerX64.exe" packaging/installer.nsi
-bash packaging/sign.sh deliverables/Omega-Cast-Setup-RC44-x64.exe
+makensis -V2 "-DSIGNER=$PWD/packaging/sign.sh" "-DOUTFILE=$PWD/deliverables/Omega-Cast-Setup-RC45-x64.exe" "-DMANIFEST=$work/remove.nsh" "-DPAYLOAD=$payload" "-DRUNTIME=$DEPS/MicrosoftEdgeWebView2RuntimeInstallerX64.exe" packaging/installer.nsi
+bash packaging/sign.sh deliverables/Omega-Cast-Setup-RC45-x64.exe
 if [[ "$SIGN_MODE" == test ]]; then
-  cp "$SIGN_DIR/test.pem" deliverables/RC44-test.pem
+  cp "$SIGN_DIR/test.pem" deliverables/RC45-test.pem
 fi
-sha256sum deliverables/Omega-Cast-Setup-RC44-x64.exe > deliverables/SHA256SUMS-RC44.txt
+sha256sum deliverables/Omega-Cast-Setup-RC45-x64.exe > deliverables/SHA256SUMS-RC45.txt

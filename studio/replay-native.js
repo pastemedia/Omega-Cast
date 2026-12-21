@@ -1,22 +1,23 @@
 'use strict'
 
-// One outstanding shared RGBA slot per angle. The host returns compressed VP8
+// One outstanding shared RGBA slot per angle. The host returns compressed VP8 or VP9
 // into that slot. ReplayEncoder.add copies it before the next submission.
 const replaySlots=new Map()
 let nativeReplayAvailable=false
 class NativeReplayVideo {
-  constructor({output,error}) {
+  constructor({output,error,gpu=false}) {
     this.id=crypto.randomUUID()
     this.state='configured'
+    this.gpu=gpu
     this.output=output
     this.error=error
     this.ready=new Promise((resolve,reject)=>{this.resolve=resolve;this.reject=reject})
     replaySlots.set(this.id,this)
     this.watch()
-    post('replayOpen',this.id)
+    post('replayOpen',this.id,{gpu})
   }
   watch() {
-    this.timer=setTimeout(()=>this.fail(Error('Native replay timeout')),4000)
+    this.timer=setTimeout(()=>this.fail(Error('Native replay timeout')),this.gpu && !this.memory?9500:4000)
   }
   fail(e) {
     if (this.state==='closed') return
@@ -28,12 +29,39 @@ class NativeReplayVideo {
   get encodeQueueSize() {return this.pending?1:0}
   submit(canvas,timestamp,key) {
     if (!this.memory || this.pending) throw Error('Replay encoder busy')
-    const image=canvas.getContext('2d').getImageData(0,0,1920,1080)
-    new Uint8Array(this.memory).set(image.data)
     this.timestamp=timestamp
     this.requestKey=key
     this.pending=new Promise(resolve=>{this.done=resolve})
     this.watch()
+    this.transfer(canvas,key).catch(e=>this.fail(e))
+  }
+  async transfer(canvas,key) {
+    const dest=new Uint8Array(this.memory)
+    if (this.direct!==false && typeof VideoFrame==='function') {
+      let frame
+      this.copying=true
+      try {
+        frame=new VideoFrame(canvas,{timestamp:this.timestamp,alpha:'discard'})
+        // Snapshot now, before Program receives graphics or a replay overlay.
+        await frame.copyTo(dest,{format:'RGBA',layout:[{offset:0,stride:1920*4}]})
+        this.direct=true
+      } catch {
+        this.direct=false
+        // An async rejection may arrive after the canvas changed. Use the
+        // snapshot, never the current on-air picture, for this frame.
+        if (frame && this.state!=='closed') {
+          const temp=surface(1920,1080)
+          temp.getContext('2d').drawImage(frame,0,0)
+          canvas=temp
+        }
+      } finally {
+        frame?.close()
+        this.copying=false
+        if (this.state==='closed') native.releaseBuffer(this.memory)
+      }
+    }
+    if (this.state==='closed') return
+    if (!this.direct) dest.set(canvas.getContext('2d').getImageData(0,0,1920,1080).data)
     post('replayEncode',this.id,{key})
   }
   packet(bytes) {
@@ -57,7 +85,7 @@ class NativeReplayVideo {
     replaySlots.delete(this.id)
     this.done?.(false)
     if (!this.memory) this.reject(Error('Native replay unavailable'))
-    else native.releaseBuffer(this.memory)
+    else if (!this.copying) native.releaseBuffer(this.memory)
     post('replayClose',this.id)
   }
 }

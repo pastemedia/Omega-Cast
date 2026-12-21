@@ -1,4 +1,4 @@
-# Omega Cast RC44 · Operator workflow comparison
+# Omega Cast RC45 · Operator workflow comparison
 
 This review compares documented features with RC1 source behaviour. It does not benchmark encoding speed or rank competitors by reliability.
 
@@ -377,3 +377,13 @@ Engineering review of operator features only. No direct performance comparison w
 | ProPresenter output isolation | Silent preview | Silent alternate views, with automatic fallback to the original picture when the selected view is unavailable or out of sync |
 
 Engineering assessment of operator workflows. No head-to-head frame rate measurement was made. The synthetic native encoder test excludes browser rendering, live camera input, shared memory transfer, audio, storage and playout. It cannot establish sustained 1080p30 performance in Studio.
+
+## RC45 replay performance review
+
+| Reference workflow | RC44 | RC45 |
+|---|---|---|
+| OBS encoder selection and stats | Browser preference or native CPU, fps after saving | Adds Intel Quick Sync VP9 startup checks and live fps, target, queue and busy skips |
+| vMix replay under load | One slow interval could cap a segment | Checks encoder capacity before drawing, adapts the target under sustained load and restores it after recovery |
+| ProPresenter independent outputs | Replay uses the original audio clock | Sampling changes stay local to replay and do not change the configured live outputs |
+
+These are workflow comparisons. Physical Windows capture, sustained 30 fps and competing products were not benchmarked side by side.

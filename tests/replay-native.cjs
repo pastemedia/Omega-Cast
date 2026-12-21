@@ -9,7 +9,7 @@ const host={native,crypto:require('node:crypto').webcrypto,setTimeout,clearTimeo
   post:(...args)=>messages.push(args),hd:{},ctx:{currentTime:1},Blob,Uint8Array,
   VideoEncoder:{isConfigSupported:async opt=>({supported:opt.codec.startsWith('vp09')})}}
 vm.createContext(host)
-for(const file of ['replay-native','replay-encoder'])
+for(const file of ['replay-health','replay-native','replay-encoder'])
   vm.runInContext(fs.readFileSync('studio/'+file+'.js','utf8'),host)
 const run=s=>vm.runInContext(s,host)
 function message(data) {native.dispatchEvent(new MessageEvent('message',{data}))}
@@ -47,5 +47,22 @@ function message(data) {native.dispatchEvent(new MessageEvent('message',{data}))
   assert.equal(run('replaySlots.size'),0)
   host.replayMapping(buffer,id)
   assert.equal(released.length,2)
+  const health=run('new ReplayHealth(2,0)')
+  health.packets=[30,12]
+  health.tick(1000,false)
+  assert.equal(health.fps,12)
+  assert.equal(health.target,30)
+  for(let i=0;i<3;i++) health.blocked()
+  health.packets=[60,42]
+  health.tick(2000,false)
+  assert.equal(health.target,15)
+  for(let i=3;i<=6;i++) {
+    health.packets=health.packets.map(n=>n+15)
+    health.tick(i*1000,false)
+  }
+  assert.equal(health.target,30)
+  assert.equal(health.report(6000).skips,3)
+  assert.equal((await run('hd.nativeMode=2;replayVideoConfig()')).gpu,true)
+  console.log('Slowest view, pressure, recovery and QSV mode passed')
   console.log('VP9 preference, native selection, slot ownership, drain, keyframe guard and cleanup passed')
 })().catch(e=>{console.error(e);process.exitCode=1})

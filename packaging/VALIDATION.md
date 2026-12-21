@@ -1,3 +1,48 @@
+# RC45 validation record
+
+Installer SHA-256
+
+`1c4a11c9755ba83be11866885b2c2b210a645a01004cbf6d30e261149723f61b`
+
+Test certificate
+
+`sha256 Fingerprint=2D:C8:94:1B:85:6F:6F:CC:7E:23:BE:96:AF:1F:85:67:D8:C1:AB:09:41:7D:6E:99:2F:EB:34:1A:90:4F:E8:E9`
+
+- The test-signed installer passed extraction and payload comparison. Six Authenticode signatures verified against the temporary test certificate. Wine with simulated WebView2 registration installed RC44, upgraded it to RC45 and removed RC45. The native protocol and wire tests ran during the Windows cross-build.
+- The workspace, sports, replay, director, interface, hardware, audio, audio production and performance regression suites passed.
+- The scalar RC44 and SSE2 RC45 Windows DLLs were tested under Wine with 900 synthetic moving-bar frames scheduled at 30 fps. A late frame completed after the next frame deadline. The tests included input generation and file writes, excluding the Studio UI, cameras, shared memory, audio and competing encoders. FFmpeg decoded all 900 pictures from each run. The optimized conversion matched the original for 1,048,576 test pixels.
+
+RC44 baseline
+
+900 paced moving synthetic 1080p frames in 29.980 s, 30.0 fps, 176 late frames
+stream,vp8,1920,1080,900
+
+RC45
+
+900 paced moving synthetic 1080p frames in 29.976 s, 30.0 fps, 133 late frames
+stream,vp8,1920,1080,900
+
+In this pair of runs, on-time delivery went from 724/900 (80.4%) to 767/900 (85.2%). Virtual-machine scheduling can affect timing. A 30 fps average here does not establish sustained 30 fps in Studio.
+
+- In a separate 33.28-second Studio capture on this virtual host, browser VP8 delivered 285 frames at the measurement point, averaging 8.56 fps with 105 busy skips. Four clips passed the track coverage checks after stopping. The target reduced from 30 to 15 fps. This missed the 30 fps performance goal.
+- The .NET FFmpeg transport test used software VP9 and decoded 12 pictures. The physical Intel GPU was unavailable and the Quick Sync startup check rejected it. A separate simulated WebView host tested CPU retry, direct RGBA transfer, recording and slot release. Native capture in Windows WebView2 and actual GPU encoding remain unverified.
+- Simulated pressure on two angles confirmed that pacing responds to the slower view, reduces the target after two pressured intervals and restores it after four healthy intervals.
+- Chromium kept all three video encoder instances across a cut. The test checked adjacent segment offsets, saved a frame range on an alternate view, reloaded, verified the in point and watched a take return live. FFmpeg decoded six exported files and checked dimensions, opening keyframes, distinct sample pictures, audio and frame timing within each set.
+
+3 unique angles, identical PCM and timestamps, 8 frames, 2.1 fps
+3 unique angles, identical PCM and timestamps, 14 frames, 3.2 fps
+
+Three separate Program-only recordings checked with a synthetic flash and tone. Positive offset means that audio followed the flash.
+
+1920x1080 VP8, stereo 48 kHz Opus. Flash 1.098s, tone 1.096s, audio offset -2.4 ms
+Last packet separation 44.0 ms, 16.7 fps
+1920x1080 VP8, stereo 48 kHz Opus. Flash 1.106s, tone 1.104s, audio offset -2.4 ms
+Last packet separation 37.0 ms, 16.0 fps
+1920x1080 VP8, stereo 48 kHz Opus. Flash 1.092s, tone 1.106s, audio offset +14.2 ms
+Last packet separation 44.0 ms, 15.1 fps
+
+These short tests used sample scenes, Chromium on a virtual Linux host and automatic encoder selection. They cannot verify Windows GPU acceleration, moving camera synchronization, frame-exact playout, uninterrupted long recordings or performance on real broadcast hardware. Use the installer for controlled rehearsals only.
+
 # RC44 validation record
 
 Installer SHA-256

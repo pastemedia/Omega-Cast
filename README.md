@@ -1,10 +1,10 @@
-# Omega Cast 0.2.0 RC44 · Windows 11 x64
+# Omega Cast 0.2.0 RC45 · Windows 11 x64
 
 Omega Cast is a Windows studio for LED walls, camera switching, recording and simultaneous landscape and portrait live streams.
 
 **Test-signed prerelease. Windows cannot verify the publisher.**
 
-**[Download the RC44 Windows installer](https://github.com/pastemedia/Omega-Cast/releases/download/v0.2.0-rc.44/Omega-Cast-Setup-RC44-x64.exe)** · [Release notes and checksum](https://github.com/pastemedia/Omega-Cast/releases/tag/v0.2.0-rc.44) · [Comparison](packaging/COMPARISON.md) · [Validation](packaging/VALIDATION.md) · [Build guide](packaging/BUILD.md)
+**[Download the RC45 Windows installer](https://github.com/pastemedia/Omega-Cast/releases/download/v0.2.0-rc.45/Omega-Cast-Setup-RC45-x64.exe)** · [Release notes and checksum](https://github.com/pastemedia/Omega-Cast/releases/tag/v0.2.0-rc.45) · [Comparison](packaging/COMPARISON.md) · [Validation](packaging/VALIDATION.md) · [Build guide](packaging/BUILD.md)
 
 ![Omega Cast Studio](docs/studio.png)
 
@@ -12,15 +12,23 @@ This release candidate is for controlled rehearsals. Keep an independent hardwar
 
 ## Install
 
-1. Open Omega-Cast-Setup-RC44-x64.exe on a Windows 11 x64 computer with at least 3 GB free space. Close the old studio first. Setup is per user. It contains the .NET 10 runtime, Microsoft WebView2 x64 offline installer, FFmpeg 9.1, OmegaRenderer and the entire studio. Existing suitable WebView2 installations are reused. Windows provides Direct3D 11 and the graphics drivers. No separate package download is required.
-2. Launch Omega Cast from Start and open Preflight. For the first rehearsal use the sample project, no network, and an extended display without an audience. RC44 uses a self-signed Authenticode test certificate. Windows cannot confirm the publisher. Do not install the test certificate in any trust store. Observe your Windows security policies.
+1. Open Omega-Cast-Setup-RC45-x64.exe on a Windows 11 x64 computer with at least 3 GB free space. Close the old studio first. Setup is per user. It contains the .NET 10 runtime, Microsoft WebView2 x64 offline installer, FFmpeg 9.1, OmegaRenderer and the entire studio. Existing suitable WebView2 installations are reused. Windows provides Direct3D 11 and the graphics drivers. No separate package download is required.
+2. Launch Omega Cast from Start and open Preflight. For the first rehearsal use the sample project, no network, and an extended display without an audience. RC45 uses a self-signed Authenticode test certificate. Windows cannot confirm the publisher. Do not install the test certificate in any trust store. Observe your Windows security policies.
 3. Uninstall via Settings → Apps. The previous portable preview, if present, is a separate copy. Uninstall keeps project state in %LOCALAPPDATA%\OmegaCast, your recordings, Windows credentials and the shared Microsoft WebView2 runtime. Forget saved keys in Go Live or Windows Credential Manager before decommissioning a machine.
 
 ## Multicamera Full HD replay
 
 Open **Live tools → Replay → Choose angles** and select up to two scenes. In **Full HD library**, click **Program only** to switch to **All angles**, choose a segment length, then **Arm Full HD**. Each angle has its own 1080p WebM with the same Live A mix. Cue the desired view before taking it live. Stop capture before changing the selected scenes.
 
-On Windows, click **Auto codec** to select **Native C++** before arming. This experimental CPU encoder uses libvpx and a shared memory slot per view. Auto codec requests hardware VP8 or VP9 when supported, then falls back to browser VP8. **GPU preferred** describes the request. **Auto** lets the browser choose an available encoder. Neither confirms actual GPU use. If three views overload the computer, return to Program only. A missing selected scene stops capture.
+On Windows, select an encoder before arming replay.
+
+- **Auto codec** requests hardware VP8 or VP9 through WebView2 and otherwise uses browser VP8. A preference cannot confirm GPU use.
+- **Native C++** uses the included CPU VP8 encoder.
+- **Intel QSV** requests VP9 from the bundled FFmpeg Quick Sync encoder. This experimental mode needs a compatible Intel GPU and driver. Studio checks two independent pictures per view before recording. If startup fails, all views retry with Native C++ and the panel shows **QSV unavailable**. A device failure during capture stops recording. Check the library before rearming. Independent keyframes may increase file sizes.
+
+The live monitor shows the slowest angle’s delivered frame rate, target, longest video queue and capture attempts skipped while an encoder was busy. **Direct copy** means Studio copies a snapshot directly into the shared frame buffer. **CPU copy** uses a compatibility path. Neither indicator confirms hardware encoding.
+
+After two consecutive sampling intervals under pressure, Studio reduces the replay target from 30 to 15 fps. Four healthy intervals restore 30 fps. This only changes replay sampling. For an overloaded system, switch to Program only. A missing selected scene stops capture.
 
 During preview or playback, click a view name above the trim controls to cut to another camera from the same segment. The originally cued clip owns the audio, trim points and clock. Alternate views are muted. If a selected view stalls or drifts by more than 65 ms, Studio shows the original picture. Wait for a camera to synchronize before switching. Each extra view costs decode resources.
 
@@ -39,7 +47,7 @@ Open **Live tools → Replay → Full HD library**. Select 5, 10 or 20 second se
 
 A slow capture warning means Studio observed a render interval above 150 ms or capture backpressure. Check actual exported footage and receiver sync. An encoder may also drop frames. Use the shorter multicamera buffer for synchronized alternate pictures, frame stepping and trimmed reels.
 
-[Full HD library screenshot](docs/replay44.png)
+[Live monitor](docs/monitor45.png) · [Full HD library screenshot](docs/replay44.png)
 
 ## Sports replay and scoring
 

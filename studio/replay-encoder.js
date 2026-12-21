@@ -44,6 +44,7 @@ function replayWebM(packets, duration, opus, codec='V_VP8') {
 // Keep codecs warm. Each cut requests a keyframe for the next file.
 // Late packets are assigned by timestamp, never by callback arrival order.
 async function replayVideoConfig() {
+  if (hd.nativeMode===2 && nativeReplayAvailable) return {native:true,gpu:true,codec:'vp09.00.40.08'}
   if (hd.nativeMode && nativeReplayAvailable) return {native:true}
   const config={codec:'vp8',width:1920,height:1080,framerate:30,
     bitrate:6500000,latencyMode:'realtime'}
@@ -60,6 +61,7 @@ async function replayVideoConfig() {
 
 class ReplayEncoder {
   constructor(config,count,failure) {
+    this.health=new ReplayHealth(count,performance.now())
     this.native=!!config.native
     this.codec=config.codec?.startsWith('vp09')?'V_VP9':'V_VP8'
     this.origin=ctx.currentTime
@@ -73,7 +75,10 @@ class ReplayEncoder {
       this.audio.configure({codec:'opus',sampleRate:48000,numberOfChannels:2,bitrate:160000})
       for (let i=0;i<count;i++) {
         const Codec=this.native?NativeReplayVideo:VideoEncoder
-        const video=new Codec({output:chunk=>this.add(i,chunk),error:failure})
+        const video=new Codec({gpu:!!config.gpu,output:chunk=>{
+          this.health.packets[i]++
+          this.add(i,chunk)
+        },error:failure})
         this.videos.push(video)
         if (!this.native) video.configure(config)
       }
@@ -99,8 +104,11 @@ class ReplayEncoder {
     list.push({track:view<0?2:1,data,key:chunk.type==='key',ms:at-part.begin})
   }
   time() {return Math.round((ctx.currentTime-this.origin)*1000)}
+  canSubmit(ms) {
+    return ms>this.last && this.videos.every(v=>v.encodeQueueSize<(this.native?1:4))
+  }
   picture(canvases,ms) {
-    if (ms<=this.last || this.videos.some(v=>v.encodeQueueSize>=(this.native?1:4))) return false
+    if (!this.canSubmit(ms)) return false
     const begin=this.last<0 ? this.current.begin : ms-Math.min(65,Math.floor((ms-this.last)/2))
     const keyFrame=this.last<0 || ms-this.key>=2000
     this.videos.forEach((video,i)=>{
