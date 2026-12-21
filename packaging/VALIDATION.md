@@ -1,3 +1,22 @@
+# RC40 validation record
+
+Installer SHA-256
+
+`00b7910d52e964c1620371dcce8f51e36db7c20d8fcea9692c3dd6447b259c27`
+
+Test certificate
+
+`sha256 Fingerprint=22:D0:85:65:7A:AF:E5:EB:A4:93:E1:1F:8D:F5:A4:37:A9:8F:E6:D7:86:F4:14:F3:24:E4:9B:7A:3B:23:FD:FA`
+
+- This is a test-signed prerelease. SHA-256 Authenticode signatures were verified against the temporary self-signed certificate for the host, Direct3D renderer, hardware worker, installer and installed uninstaller. The certificate has no public trust chain or timestamp. Do not install it in a trust store. Trusted publisher signing is untested.
+- The C++ protocol test and Windows cross-build passed. Installer extraction matched the staged payload. Under Wine with simulated WebView2 registration, RC39 installed, upgraded to RC40 and matched both staged payloads. Removal passed.
+- Portable tests covered Rec.709 YUV conversion, channel order and input stride. Under Wine the Windows worker reported missing drivers, and a simulated SDI callback test checked padded frames, pending-frame drops, blackout and the stale-frame timeout. Chromium exercised simulated discovery, simultaneous Program outputs, ingest, loss of signal, invalid buffers and release.
+- Chromium passed a synthetic tone through the Live A limiter to both output buffers and verified master mute, input scheduling, delay bounds and route mute. The Windows test ran simulated SDI stereo packets, conversion, sample counts for six picture rates, ring wrap, delay and repeated-frame checks. With a simulated 30 fps sink, a 625 ppm faster and a 625 ppm slower source each ran for 120 seconds of simulated media without starvation or forced trims.
+- No vendor runtime, physical DeckLink card, SDI analyzer or networked NDI receiver was available. Interoperability, throughput, hardware pacing and driver recovery still require equipment testing.
+- Chromium checked the Studio layout at 1024×768, 1280×720, 1366×768, 1440×960 and 1920×1080. With sample images loaded, toggling framing guides left the Preview and Program canvas pixels identical. Search, type filtering, empty results, shortcut handling, filter reset and selection of a filtered shot passed.
+- Regression suites passed for workspace, smoke, multiview, readiness, operator controls, camera, switcher, graphics, performance, render load, composition, show runner, playlists, pipeline, broadcast, audio, audio production and reliability.
+- This run used simulated sources and browser events. It did not verify a real WebView2 installation, GPU encoding, physical LED or stage screens, platform delivery or long-duration stability. Rehearse on the intended hardware and keep independent blackout available.
+
 # RC39 validation record
 
 Installer SHA-256

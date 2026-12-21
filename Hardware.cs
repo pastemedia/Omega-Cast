@@ -60,7 +60,7 @@ sealed partial class Studio
                 (id == "ndiOut" ? name != "" : !endpoints.Contains((id == "ndiIn" ? "NDI\t" : "SDI\t") + name)))
                 throw new ArgumentException();
             var core = view.CoreWebView2;
-            var buffer = core.Environment.CreateSharedBuffer(64 + 1920 * 1080 * 4);
+            var buffer = core.Environment.CreateSharedBuffer(64 + 1920 * 1080 * 4 + 32768 * 2 * sizeof(float));
             var child = owner = new Process { StartInfo = Worker() };
             var route = new HardwareRoute(child, buffer);
             hardware.Add(id, route);

@@ -10,6 +10,7 @@
 #include <cstring>
 #include "wire.h"
 using namespace wire;
+#include "embedded.h"
 using Microsoft::WRL::ComPtr;
 
 // One worker per route. A single pending frame bounds memory and latency.
@@ -19,7 +20,10 @@ struct Port {
     volatile LONG* state;
     Byte* pixels;
     ULONGLONG last=0;
-    bool alive() { return !state[1] && WaitForSingleObject(parent,0)==WAIT_TIMEOUT; }
+    AudioQueue audio{state,reinterpret_cast<float*>(pixels+Bytes)};
+    bool alive() {
+        InterlockedIncrement(state+14);
+        return !state[1] && WaitForSingleObject(parent,0)==WAIT_TIMEOUT; }
     bool available() {
         if(!state[0]) return true;
         InterlockedIncrement(state+3);
@@ -30,9 +34,10 @@ struct Port {
         InterlockedIncrement(state+2);
         InterlockedExchange(state,1);
     }
-    void take(Byte* dst) {
+    bool take(Byte* dst) {
         auto now=GetTickCount64();
-        if(state[0]) {
+        bool fresh=state[0]!=0;
+        if(fresh) {
             memcpy(dst,pixels,Bytes);
             InterlockedExchange(state,0);
             last=now;
@@ -42,6 +47,7 @@ struct Port {
             auto p=reinterpret_cast<uint32_t*>(dst);
             std::fill(p,p+W*H,0xff000000u);
         }
+        return fresh;
     }
 };
 std::string utf8(const wchar_t* p) {
@@ -72,7 +78,7 @@ int wmain(int argc,wchar_t** argv) {
         HANDLE parent=OpenProcess(PROCESS_DUP_HANDLE|SYNCHRONIZE,FALSE,wcstoul(argv[1],nullptr,10)),map{};
         if(!parent||!DuplicateHandle(parent,(HANDLE)_wcstoui64(argv[2],nullptr,10),
             GetCurrentProcess(),&map,0,FALSE,DUPLICATE_SAME_ACCESS)) return 3;
-        auto mem=(Byte*)MapViewOfFile(map,FILE_MAP_ALL_ACCESS,0,0,64+Bytes);
+        auto mem=(Byte*)MapViewOfFile(map,FILE_MAP_ALL_ACCESS,0,0,64+Bytes+AudioBytes);
         if(!mem) return 4;
         Port port{parent,(LONG*)mem,mem+64};
         auto route=utf8(argv[3]), name=utf8(argv[4]);

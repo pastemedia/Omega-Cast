@@ -35,18 +35,33 @@ struct Output : VideoPort {
     virtual HRESULT Create(int,int,int,U,U,Frame**)=0;
     virtual void ancillary()=0;
     virtual HRESULT Display(Frame*)=0;
+    virtual void scheduleVideo()=0;
+    virtual void completion()=0;
+    virtual void bufferedVideo()=0;
+    virtual HRESULT EnableAudio(U,U,U,U)=0;
+    virtual HRESULT DisableAudio()=0;
+    virtual void writeSync()=0;
+    virtual void beginPreroll()=0;
+    virtual void endPreroll()=0;
+    virtual HRESULT ScheduleAudio(void*,U,LONGLONG,LONGLONG,U*)=0;
+    virtual HRESULT BufferedAudio(U*)=0;
+    virtual HRESULT FlushAudio()=0;
+};
+struct Packet : IUnknown {
+    virtual LONG Count()=0;
+    virtual HRESULT Data(void**)=0;
 };
 struct Callback : IUnknown {
     virtual HRESULT Changed(U,IUnknown*,U)=0;
-    virtual HRESULT Arrived(Frame*,IUnknown*)=0;
+    virtual HRESULT Arrived(Frame*,Packet*)=0;
 };
 struct Input : VideoPort {
     virtual HRESULT Enable(U,U,U)=0;
     virtual HRESULT Disable()=0;
     virtual void count()=0;
     virtual void allocator()=0;
-    virtual void audioOn()=0;
-    virtual void audioOff()=0;
+    virtual HRESULT audioOn(U,U,U)=0;
+    virtual HRESULT audioOff()=0;
     virtual void audioCount()=0;
     virtual HRESULT Start()=0;
     virtual HRESULT Stop()=0;
@@ -78,7 +93,16 @@ struct Capture final : Callback {
         return n;
     }
     HRESULT Changed(U,IUnknown*,U) override { return S_OK; }
-    HRESULT Arrived(Frame* frame,IUnknown*) override {
+    HRESULT Arrived(Frame* frame,Packet* audio) override {
+        InterlockedIncrement(port->state+14);
+        if(audio && (!frame || !(frame->Flags()&0x80000000u))) {
+            void* bytes=nullptr;
+            int count=audio->Count();
+            if(count>0 && count<=8192 && SUCCEEDED(audio->Data(&bytes)) && bytes)
+                port->audio.push(count,[&](int i,int c) {
+                    return static_cast<int16_t*>(bytes)[i*2+c]/32768.f;
+                });
+        }
         if(!frame) return S_OK;
         if(frame->Flags()&0x80000000u) { port->state[4]=1; return S_OK; }
         if(!port->available()) return S_OK;
@@ -132,6 +156,8 @@ void deck(Port* port,bool input,const std::string& target,int fps) {
         ComPtr<Capture> callback;
         callback.Attach(new Capture(port));
         if(FAILED(in->Enable(mode,yuv,0))) throw "SDI input busy or unsupported";
+        bool embedded=SUCCEEDED(in->audioOn(48000,16,2));
+        port->state[12]=!embedded;
         bool started=SUCCEEDED(in->SetCallback(callback.Get()))&&SUCCEEDED(in->Start());
         if(started) {
             ready();
@@ -139,6 +165,7 @@ void deck(Port* port,bool input,const std::string& target,int fps) {
             in->Stop();
         }
         in->SetCallback(nullptr);
+        if(embedded) in->audioOff();
         in->Disable();
         if(!started) throw "Cannot start SDI capture";
     } else {
@@ -152,16 +179,41 @@ void deck(Port* port,bool input,const std::string& target,int fps) {
         if(FAILED(out->Create(W,H,W*2,yuv,0,frame.GetAddressOf()))||!frame||
             frame->Stride()!=W*2||FAILED(frame->Data(&data))||!data) throw "Cannot allocate SDI frame";
         if(FAILED(out->Enable(mode,0))) throw "SDI output busy or unsupported";
+        bool embedded=SUCCEEDED(out->EnableAudio(48000,16,2,0));
+        port->state[12]=!embedded;
+        SampleClock clock(fps);
+        VideoDelay delay;
+        float stereo[3840];
+        int16_t samples[3840];
+        bool silenced=false;
         ready();
         while(port->alive()) {
-            port->take(rgba.data());
+            bool fresh=port->take(rgba.data());
+            delay.apply(rgba,port->state,clock,fresh);
+            if(embedded) {
+                int n=clock.next();
+                port->audio.pull(n,stereo);
+                bool mute=port->state[4]||port->state[5]||port->state[10]||port->state[15];
+                if(mute&&!silenced) out->FlushAudio();
+                silenced=mute;
+                for(int i=0;i<n*2;i++) samples[i]=pcm(stereo[i]);
+                U written=0, queued=0;
+                if(FAILED(out->BufferedAudio(&queued)) ||
+                    (queued<4800 && FAILED(out->ScheduleAudio(samples,n,0,0,&written)))) {
+                    port->state[12]=1;
+                    out->DisableAudio();
+                    embedded=false;
+                } else if(written!=U(n)) InterlockedIncrement(port->state+9);
+            }
             encode(rgba.data(),(Byte*)data,W*H);
             if(FAILED(out->Display(frame.Get()))) {
+                if(embedded) out->DisableAudio();
                 out->Disable();
                 throw "DeckLink playback failed";
             }
             InterlockedIncrement(port->state+2);
         }
+        if(embedded) out->DisableAudio();
         out->Disable();
     }
 }

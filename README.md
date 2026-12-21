@@ -1,10 +1,10 @@
-# Omega Cast 0.2.0 RC39 · Windows 11 x64
+# Omega Cast 0.2.0 RC40 · Windows 11 x64
 
 Omega Cast is a Windows studio for LED walls, camera switching, recording and simultaneous landscape and portrait live streams.
 
 **Test-signed prerelease. Windows cannot verify the publisher.**
 
-**[Download the RC39 Windows installer](https://github.com/pastemedia/Omega-Cast/releases/download/v0.2.0-rc.39/Omega-Cast-Setup-RC39-x64.exe)** · [Release notes and checksum](https://github.com/pastemedia/Omega-Cast/releases/tag/v0.2.0-rc.39) · [Comparison](packaging/COMPARISON.md) · [Validation](packaging/VALIDATION.md) · [Build guide](packaging/BUILD.md)
+**[Download the RC40 Windows installer](https://github.com/pastemedia/Omega-Cast/releases/download/v0.2.0-rc.40/Omega-Cast-Setup-RC40-x64.exe)** · [Release notes and checksum](https://github.com/pastemedia/Omega-Cast/releases/tag/v0.2.0-rc.40) · [Comparison](packaging/COMPARISON.md) · [Validation](packaging/VALIDATION.md) · [Build guide](packaging/BUILD.md)
 
 ![Omega Cast Studio](docs/studio.png)
 
@@ -12,18 +12,21 @@ This release candidate is for controlled rehearsals. Keep an independent hardwar
 
 ## Install
 
-1. Open Omega-Cast-Setup-RC39-x64.exe on a Windows 11 x64 computer with at least 3 GB free space. Close the old studio first. Setup is per user. It contains the .NET 10 runtime, Microsoft WebView2 x64 offline installer, FFmpeg 9.1, OmegaRenderer and the entire studio. Existing suitable WebView2 installations are reused. Windows provides Direct3D 11 and the graphics drivers. No separate package download is required.
-2. Launch Omega Cast from Start and open Preflight. For the first rehearsal use the sample project, no network, and an extended display without an audience. RC39 uses a self-signed Authenticode test certificate. Windows cannot confirm the publisher. Do not install the test certificate in any trust store. Observe your Windows security policies.
+1. Open Omega-Cast-Setup-RC40-x64.exe on a Windows 11 x64 computer with at least 3 GB free space. Close the old studio first. Setup is per user. It contains the .NET 10 runtime, Microsoft WebView2 x64 offline installer, FFmpeg 9.1, OmegaRenderer and the entire studio. Existing suitable WebView2 installations are reused. Windows provides Direct3D 11 and the graphics drivers. No separate package download is required.
+2. Launch Omega Cast from Start and open Preflight. For the first rehearsal use the sample project, no network, and an extended display without an audience. RC40 uses a self-signed Authenticode test certificate. Windows cannot confirm the publisher. Do not install the test certificate in any trust store. Observe your Windows security policies.
 3. Uninstall via Settings → Apps. The previous portable preview, if present, is a separate copy. Uninstall keeps project state in %LOCALAPPDATA%\OmegaCast, your recordings, Windows credentials and the shared Microsoft WebView2 runtime. Forget saved keys in Go Live or Windows Credential Manager before decommissioning a machine.
 
-## Native NDI and DeckLink SDI video
+## Native NDI and DeckLink SDI audio and video
 
 Open **Add source** or **Outputs → Native NDI & SDI** and click **Scan devices**. Hardware routes start only on request. The footer opens active routes. Stop all routes before changing projects.
 
 - Install the [NDI Runtime](https://ndi.video/tools/) x64 on the workstation and restart Studio. Select a discovered sender and connect it to Preview. Inputs are scaled to 1920×1080. Confirm Send Program to publish **Omega Cast Program** to NDI receivers on a trusted network.
 - For Blackmagic DeckLink, install [Desktop Video](https://www.blackmagicdesign.com/support/), configure the profile and SDI connectors in Desktop Video Setup and select the correct subdevice. Match the physical signal to 1080p25, 29.97, 30, 50, 59.94 or 60. The worker requests 8-bit YUV 4:2:2 and checks driver support. Use separate ports when full duplex is unavailable.
 - Each transport has one input and one Program output. The receiver or card sets the actual throughput. Check for skipped or repeated frames, especially when Studio and output rates differ. Missing input goes black. Each output has an independent Blackout control and goes black after one second without new Program frames while its worker is running. LED wall blackout does not mute these routes. Verify signal at the destination and keep hardware blackout available.
-- **Video only.** Use separate audio routing. No embedded audio, genlock, interlace, key/fill or UHD. The installer includes the worker. Optional NDI runtime and card drivers are supplied separately by their vendors. These paths need Windows and equipment testing before live use.
+- **Embedded audio.** Native inputs follow the main Program source through Screen audio. Each output sends the final Live A mix, including any enabled microphones. Check the mix before sending. NDI accepts 48 kHz float channels 1 and 2 and duplicates mono. DeckLink uses 48 kHz 16-bit stereo. If a device reports audio unavailable, check its format and driver. Video can continue without audio.
+- **Sync ms.** Use a clap or a flash and tone at the destination. If sound arrives early, add the measured difference as a positive audio delay (0–300 ms). If sound arrives late, use a negative output value down to −100 ms to delay the picture in whole frames. Adjust one route at a time during rehearsal. Changes can briefly interrupt playback. Settings reset when the route closes.
+- **Signal checks.** Blackout silences the corresponding outgoing audio. The Mute button changes only that route. Watch for gaps from starvation and trims from discarded audio. Check the actual receiver for audio, lip sync and delivery. A stalled route stops so the operator can check the device and reconnect.
+- No genlock, interlace, key/fill or UHD. The installer includes the worker. Optional NDI runtime and card drivers are supplied separately by their vendors. These paths need Windows and equipment testing before live use.
 
 ## Find a shot and check framing
 

@@ -23,7 +23,7 @@ function hardwarePanel() {
       ? '<p>' + esc(current.name || 'Omega Cast Program') + ' · ' + current.rateLabel +
         '</p><small id="'+id+'Status"></small><div class="row">' +
         (!input && current.flag ? btn(current.flag[5]?'Resume':'Blackout',"hardwareBlack('"+id+"')") : '') +
-        btn('Stop',"stopHardware('"+id+"')") + '</div>'
+        btn('Stop',"stopHardware('"+id+"')") + '</div>' + embeddedControls(id,current)
       : choice + (devices.length || id==='ndiOut'
         ? (id==='ndiIn' ? '' : select('1080p',id+'Rate',['25','29.97','30','50','59.94','60'],P.fps===60?5:2)) +
           btn(input?'Connect':'Send Program',"startHardware('"+id+"')",'blue') : '')
@@ -33,10 +33,10 @@ function hardwarePanel() {
   modal('Native video · NDI & SDI',
     '<div id="hardwareDesk"><div class="row">'+
     btn(hardwareScanning?'Scanning…':'Scan devices','scanHardware()')+
-    '<small>Video only · Select SDI in Desktop Video Setup</small></div>'+
+    '<small>48 kHz stereo · Inputs follow Program via Screen audio · Outputs use Live A</small></div>'+
     '<p class="notice">'+esc([hardwareError,...warnings].filter(Boolean).join(' · '))+'</p>'+
     '<div class="hardwareGrid">'+rows+'</div>'+
-    '<p>NDI sends Program to the network. SDI uses the selected DeckLink device. Check playback at the receiver. LED blackout controls are separate.</p></div>')
+    '<p>Positive sync delays audio up to 300 ms. Negative output sync delays video up to 100 ms in whole frames. Check a clap at the receiver. LED blackout is separate.</p></div>')
   for (const [id,label] of selections) {
     const opt = [...($(id)?.options || [])].find(o=>o.text===label)
     if (opt) opt.selected=true
@@ -60,8 +60,8 @@ function startHardware(id) {
   const rate = $(id+'Rate')
   const fps = rate ? hardwareModes[rate.value] : 30
   if (name===undefined || !fps) return
-  if (id==='sdiOut' && !confirm('Send Program video to '+name+'?')) return
-  if (id==='ndiOut' && !confirm('Send Program video to NDI receivers on your network?')) return
+  if (id==='sdiOut' && !confirm('Send Program video and Live A audio to '+name+'?')) return
+  if (id==='ndiOut' && !confirm('Send Program video and Live A audio to NDI receivers on your network?')) return
   hardwareError = ''
   hardwareRoutes.set(id,{name,rateLabel:rate?'1080p'+rate.selectedOptions[0].text:'Auto'})
   post('hardwareOpen',id,{name,fps})
@@ -80,13 +80,13 @@ function hardwareBlack(id) {
 }
 function hardwareReady(memory,id) {
   const r = hardwareRoutes.get(id)
-  if (!r || r.memory || r.stopping || memory.byteLength!==64+1920*1080*4) {
+  if (!r || r.memory || r.stopping || memory.byteLength!==64+1920*1080*4+audioRingSize*8) {
     native.releaseBuffer(memory)
     return stopHardware(id)
   }
   r.memory = memory
   r.flag = new Int32Array(memory,0,16)
-  r.pixels = new Uint8ClampedArray(memory,64)
+  r.pixels = new Uint8ClampedArray(memory,64,1920*1080*4)
   if (id.endsWith('In')) {
     const existing = P.sources.findIndex((s,i)=>s.hardware===id && s.name===r.name && !media[i])
     r.i = existing<0 ? append({name:r.name,live:true,hardware:id,ndi:id==='ndiIn'}) : existing
@@ -98,6 +98,7 @@ function hardwareReady(memory,id) {
     r.m.play().catch(()=>{ if(hardwareRoutes.get(id)===r) stopHardware(id) })
     render()
   }
+  startEmbedded(r)
   refreshHardware()
 }
 function hardwareMissing(i) {
@@ -124,6 +125,7 @@ function hardwareFrame(now) {
           r.canvas.getContext('2d').fillRect(0,0,1920,1080)
           r.blank=true
         }
+        receiveEmbedded(r)
       } else if (!r.flag[0] && !r.flag[5]) {
         picture ??= $('program').getContext('2d').getImageData(0,0,1920,1080).data
         r.pixels.set(picture)
@@ -146,10 +148,17 @@ function hardwareStatus() {
         toast(hardwareTitles[id]+' stalled · stopping output')
       }
     }
+    if (h && r.canvas) {
+      if (h[14]!==r.beat) { r.beat=h[14]; r.beatAt=Date.now() }
+      if (!r.stopping && Date.now()-r.beatAt>5000) {
+        stopHardware(id)
+        toast(hardwareTitles[id]+' worker stalled · reconnect after checking the device')
+      }
+    }
     if (!node) continue
     const state = !h?'Connecting…':r.canvas?(hardwareMissing(r.i)?'No signal':'Receiving'):
       h[5]?'Blackout':h[4]?'Waiting for Program':'Sending'
-    node.textContent = state + (h?' · '+h[2]+' frames · '+h[3]+(r.canvas?' skipped':' repeated'):'')
+    node.textContent = state + (h?' · '+h[2]+' frames · '+h[3]+(r.canvas?' skipped':' repeated'):'') + embeddedStatus(r)
   }
 }
 setInterval(hardwareStatus,500)
@@ -162,6 +171,7 @@ native?.addEventListener('message',({data:d})=>{
   if (d.type!=='hardwareClosed') return
   const r=hardwareRoutes.get(d.id)
   hardwareRoutes.delete(d.id)
+  if (r) closeEmbedded(r)
   if (r?.m) {
     for (const [id,job] of active) if (job.iso===r.i) stop(id)
     r.m.srcObject.getTracks().forEach(t=>t.stop())

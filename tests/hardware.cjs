@@ -41,7 +41,7 @@ const { chromium } = require('playwright'),
       window.releases = 0
       bridge.releaseBuffer = () => releases++
       bridge.postMessage = m => requests.push(m)
-      window.attachRoute = (id, bytes = 64+1920*1080*4) => {
+      window.attachRoute = (id, bytes = 64+1920*1080*4+32768*8) => {
         const slot = new ArrayBuffer(bytes)
         bridge.dispatchEvent(Object.assign(new Event('sharedbufferreceived'), {
           additionalData: { role:'hardware', id }, getBuffer: () => slot,
@@ -63,6 +63,13 @@ const { chromium } = require('playwright'),
     await run("startHardware('ndiOut');attachRoute('ndiOut')")
     await p.waitForFunction("hardwareRoutes.get('ndiOut').flag[0]===1")
     assert(await run(`['ndiOut','sdiOut'].every(id=>hardwareRoutes.get(id).pixels[3]===255)`))
+    await run(`window.tone=ctx.createOscillator()
+      tone.connect(mixes[0].compressor); tone.start()`)
+    await p.waitForFunction("[...hardwareRoutes.values()].every(r=>r.sound.some(x=>Math.abs(x)>0.01))")
+    await run("tone.stop();mute(3)")
+    assert.deepEqual(await run("[...hardwareRoutes.values()].map(r=>r.flag[15])"),[1,1])
+    await run("mute(3);trimEmbedded('ndiOut',{value:-700})")
+    assert.equal(await run("hardwareRoutes.get('ndiOut').flag[11]"),-100)
     await run("hardwareBlack('sdiOut')")
     assert.deepEqual(await run("[...hardwareRoutes.values()].map(r=>r.flag[5])"),[1,0])
     await run(`startHardware('ndiIn');attachRoute('ndiIn')
@@ -70,6 +77,17 @@ const { chromium } = require('playwright'),
       route.pixels.fill(255);route.flag[0]=1`)
     await p.waitForFunction('sourceReady(6)')
     assert.equal(await run('P.program'),0)
+    assert(await run(`(()=>{
+      const r=hardwareRoutes.get('ndiIn')
+      trimEmbedded('ndiIn',{value:500})
+      r.last=performance.now()
+      r.sound.fill(.25);r.flag[6]=1440
+      receiveEmbedded(r)
+      return r.nextAudio>ctx.currentTime+.3 && r.flag[7]===1440 &&
+        r.flag[11]===300 && r.sources.size===1
+    })()`))
+    await run("toggleEmbedded('ndiIn')")
+    assert.equal(await run("hardwareRoutes.get('ndiIn').sources.size"),0)
     await run("hardwareRoutes.get('ndiIn').flag[4]=1")
     assert.equal(await run('sourceReady(6)'),false)
     await run("startHardware('sdiIn');attachRoute('sdiIn',8)")

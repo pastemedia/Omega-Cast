@@ -1,4 +1,4 @@
-# Omega Cast RC39 · Operator workflow comparison
+# Omega Cast RC40 · Operator workflow comparison
 
 This review compares documented features with RC1 source behaviour. It does not benchmark encoding speed or rank competitors by reliability.
 
@@ -336,3 +336,7 @@ For a switching workflow like OBS Studio Mode or vMix Preview and Output, green 
 ## RC39 hardware limits
 
 For workflows that use OBS with NDI plugins, vMix or ProPresenter, Omega Cast can now receive one NDI video feed and one DeckLink SDI input alongside concurrent NDI and SDI Program outputs. The optional NDI Webcam bridge remains available. Native routes carry video only. They lack embedded audio, external key/fill, timecode synchronization, scheduled playout and reference lock. Real device and network qualification is pending.
+
+## RC40 embedded audio
+
+RC40 adds stereo hardware audio and per-route sync adjustments to the RC39 video paths. Hardware inputs follow Program via Screen audio. Hardware outputs share the Live A bus. Each output can delay audio or delay video by whole frames. The correction loop compensates for small clock differences using buffer occupancy. It does not provide timecode synchronization, genlock or independent multichannel matrices.

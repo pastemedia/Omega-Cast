@@ -1536,6 +1536,8 @@ function volume(i, v) {
   }
   ch.gain.gain.value = ch.muted ? 0 : v
   if (i === 3) {
+    for (const r of hardwareRoutes.values())
+      if (r.flag && !r.canvas) r.flag[15]=Number(ch.muted || !v)
     mixes.slice(1).forEach((m) => (m.fader.gain.value = ch.gain.gain.value))
     mixes[1].stems.forEach((s) => (s.master.gain.value = ch.gain.gain.value))
   }

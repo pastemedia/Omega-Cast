@@ -23,7 +23,7 @@ The build publishes the .NET host, native renderer and hardware worker, stages t
 
 ## Authenticode
 
-Install OpenSSL and osslsigncode 2.9. The default build creates a temporary self-signed test certificate valid for 90 days, uses SHA-256 Authenticode on the host, renderer, hardware worker, NSIS uninstaller and final installer, and verifies each against that certificate. The private key is discarded on exit. The public certificate is copied to deliverables/RC39-test.pem. Test signatures lack a trusted chain and timestamp. Never install this certificate as a trust anchor. Use the release checksum to check a downloaded installer.
+Install OpenSSL and osslsigncode 2.9. The default build creates a temporary self-signed test certificate valid for 90 days, uses SHA-256 Authenticode on the host, renderer, hardware worker, NSIS uninstaller and final installer, and verifies each against that certificate. The private key is discarded on exit. The public certificate is copied to deliverables/RC40-test.pem. Test signatures lack a trusted chain and timestamp. Never install this certificate as a trust anchor. Use the release checksum to check a downloaded installer.
 
 For a publisher build set SIGN_MODE=publisher, SIGN_PFX to a protected certificate bundle with chain, SIGN_PASSWORD_FILE to a protected password file, and SIGN_TSA to an HTTPS RFC 3161 timestamp service. Use a secured build environment with a CA store suitable for verifying the signer and timestamp. The script stops if signing or verification fails. Do not commit credentials or put secrets in shell arguments. Hardware or cloud signing providers that require their own signing tool need a provider-specific adapter in sign.sh. Verify on clean Windows with SignTool verify /pa /all /v on each first-party binary. Confirm the intended publisher and timestamp before publishing. This branch has only been exercised with a test certificate.
 
@@ -159,3 +159,9 @@ Run `node tests/interface.cjs` with Playwright and Chromium installed. Set CHROM
 The cross-build compiles engine/hardware.cpp and links Windows COM libraries. No vendor redistributables are staged. Run `node tests/hardware.cjs` with Chromium to exercise the simulated host and run `OmegaHardware.exe scan` in a Windows terminal to inspect device discovery. The build runs tests/wire.cpp for SDI pixel conversion and NDI stride handling.
 
 For acceptance on Windows, install the x64 NDI Runtime and Blackmagic Desktop Video. On a private LAN, send moving bars with frame IDs into each input and check a different receiver or SDI analyzer on each output. Test every intended rate, card profile and connector. Verify chroma, black/white levels, aspect, pacing, disconnect, reconnect, blackout, cold start and shutdown. Exercise simultaneous streams and recording. Do not approve a live installation from the simulated tests alone.
+
+## RC40 embedded audio checks
+
+Run `node tests/hardware.cjs` with Chromium and Playwright. Compile the Windows test with `x86_64-w64-mingw32-g++ -std=c++17 -O2 -static tests/hardware_windows.cpp -lole32 -loleaut32 -luuid -o hardware-test.exe`. Run it on Windows or Wine. It checks frame counts, fractional rates, clock mismatch, wrapping, silence and delays without vendor libraries.
+
+On the target Windows system, send distinct left and right tones and a flash with an aligned click. Check capture and output on independent NDI and SDI receivers. Measure offset before and after trim, then again after an hour at 29.97 and 59.94. Test master mute, independent blackout, cable loss, driver interruption and operator reconnection. Verify that delayed material does not replay after blackout. Record driver versions and actual receiver measurements before deployment.
