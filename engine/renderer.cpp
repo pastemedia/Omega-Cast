@@ -9,6 +9,7 @@
 #include <cstdlib>
 #include <cstring>
 #include "protocol.h"
+#include "upload.h"
 #include "safety.h"
 using Microsoft::WRL::ComPtr;
 using namespace Cast;
@@ -135,11 +136,7 @@ struct Pipeline {
         }
         D3D11_MAPPED_SUBRESOURCE mapped{};
         check(context->Map(texture.Get(),0,D3D11_MAP_WRITE_DISCARD,0,&mapped));
-        const auto bytes=w*4;
-        if(mapped.RowPitch==bytes)std::memcpy(mapped.pData,data,bytes*h);
-        else for(UINT y=0;y<h;++y)
-            std::memcpy(static_cast<BYTE*>(mapped.pData)+y*mapped.RowPitch,
-                        static_cast<const BYTE*>(data)+y*bytes,bytes);
+        Cast::uploadPixels(mapped.pData,mapped.RowPitch,data,w*4,h,!software);
         context->Unmap(texture.Get(),0);
     }
     bool draw(Mode mode,UINT gain,UINT gamma){

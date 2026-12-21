@@ -1,20 +1,21 @@
 'use strict'
 
-// One outstanding shared RGBA slot per angle. The host returns compressed VP8 or VP9
+// One outstanding shared RGBA slot per angle. The host returns compressed VP8, VP9 or AV1
 // into that slot. ReplayEncoder.add copies it before the next submission.
 const replaySlots=new Map()
 let nativeReplayAvailable=false
 class NativeReplayVideo {
-  constructor({output,error,gpu=false}) {
+  constructor({output,error,gpu=false,backend="cpu"}) {
     this.id=crypto.randomUUID()
     this.state='configured'
     this.gpu=gpu
+    this.backend=backend
     this.output=output
     this.error=error
     this.ready=new Promise((resolve,reject)=>{this.resolve=resolve;this.reject=reject})
     replaySlots.set(this.id,this)
     this.watch()
-    post('replayOpen',this.id,{gpu})
+    post('replayOpen',this.id,{gpu,backend})
   }
   watch() {
     this.timer=setTimeout(()=>this.fail(Error('Native replay timeout')),this.gpu && !this.memory?9500:4000)
@@ -29,6 +30,7 @@ class NativeReplayVideo {
   get encodeQueueSize() {return this.pending?1:0}
   submit(canvas,timestamp,key) {
     if (!this.memory || this.pending) throw Error('Replay encoder busy')
+    this.began=performance.now()
     this.timestamp=timestamp
     this.requestKey=key
     this.pending=new Promise(resolve=>{this.done=resolve})
@@ -64,10 +66,11 @@ class NativeReplayVideo {
     if (!this.direct) dest.set(canvas.getContext('2d').getImageData(0,0,1920,1080).data)
     post('replayEncode',this.id,{key})
   }
-  packet(bytes) {
+  packet(bytes,reason) {
     if (!this.pending || !Number.isInteger(bytes) || !bytes ||
         Math.abs(bytes)>this.memory.byteLength || (this.requestKey && bytes<0))
-      return this.fail(Error('Native replay encoder failed'))
+      return this.fail(Error(reason || 'Native replay encoder failed'))
+    this.latency=performance.now()-this.began
     clearTimeout(this.timer)
     const data=new Uint8Array(this.memory,0,Math.abs(bytes))
     this.output({type:bytes>0?'key':'delta',timestamp:this.timestamp,
@@ -89,15 +92,22 @@ class NativeReplayVideo {
     post('replayClose',this.id)
   }
 }
-function replayMapping(memory,id) {
+function replayMapping(memory,id,config) {
   const slot=replaySlots.get(id)
   if (!slot || slot.memory || memory.byteLength!==1920*1080*4)
     return native.releaseBuffer(memory)
+  if (['nvenc','amf'].includes(slot.backend)) {
+    if (!config || !/^[A-Za-z0-9+/]{6}==$/.test(config)) {
+      native.releaseBuffer(memory)
+      return slot.fail(Error('Missing AV1 configuration'))
+    }
+    slot.av1=Uint8Array.from(atob(config),c=>c.charCodeAt(0))
+  }
   slot.memory=memory
   clearTimeout(slot.timer)
   slot.resolve()
 }
 native?.addEventListener('message',({data})=>{
   if (data.type==='info') nativeReplayAvailable=!!data.replayNative
-  if (data.type==='replayPacket') replaySlots.get(data.id)?.packet(data.bytes)
+  if (data.type==='replayPacket') replaySlots.get(data.id)?.packet(data.bytes,data.reason)
 })

@@ -88,6 +88,30 @@ const { chromium } = require('playwright'),
     await run("reply('systemLoad',{processor:26,peak:49})")
     assert.match(await run("$('machine').textContent"), /26%.*49%/)
     await p.screenshot({ path: '/tmp/monitor7.png' })
+    if (process.env.REPLAY_STRESS==='1') {
+      // The simulated sender must supply progress like FFmpeg. With no
+      // reports the real 30-second watchdog intentionally replaces the job.
+      await run(`window.stressJob=active.get('3')
+        window.stressTimer=setInterval(()=>{
+          reply('sending',{id:'3',fps:30,frames:chunks[3].length*6,kbps:3210,speed:1,dropped:0})
+        },2000)
+        home();hd.seconds=10;armDisk()`)
+      await p.waitForFunction('hd.capture?.pictures>=2')
+      let previous=await run('chunks[3].length')
+      for (let i=0;i<9;i++) {
+        await p.waitForTimeout(10000)
+        const state=await run(`({active:active.get('3')===window.stressJob,chunks:chunks[3].length,
+          clips:hd.clips.length,health:hd.capture?.rec.health.report(performance.now()),error:hd.error})`)
+        console.log(JSON.stringify(state))
+        assert(state.active && state.chunks>previous && state.health)
+        previous=state.chunks
+      }
+      await run('clearInterval(window.stressTimer);stopDisk()')
+      assert.equal(await run("calls.filter(c=>c.action==='start' && c.id==='3').length"),1)
+      await p.waitForFunction('!hd.pending && !hd.capture')
+      console.log('Clip checks',await run('hd.clips.map(c=>c.coverage.issue||"OK")'))
+      assert.equal(await run('hd.clips.length'),6)
+    }
     await run("stop('3')")
     await p.waitForFunction("!active.has('3')")
     const save = async (id, file) =>

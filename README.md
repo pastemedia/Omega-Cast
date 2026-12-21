@@ -1,10 +1,10 @@
-# Omega Cast 0.2.0 RC45 · Windows 11 x64
+# Omega Cast 0.2.0 RC46 · Windows 11 x64
 
 Omega Cast is a Windows studio for LED walls, camera switching, recording and simultaneous landscape and portrait live streams.
 
 **Test-signed prerelease. Windows cannot verify the publisher.**
 
-**[Download the RC45 Windows installer](https://github.com/pastemedia/Omega-Cast/releases/download/v0.2.0-rc.45/Omega-Cast-Setup-RC45-x64.exe)** · [Release notes and checksum](https://github.com/pastemedia/Omega-Cast/releases/tag/v0.2.0-rc.45) · [Comparison](packaging/COMPARISON.md) · [Validation](packaging/VALIDATION.md) · [Build guide](packaging/BUILD.md)
+**[Download the RC46 Windows installer](https://github.com/pastemedia/Omega-Cast/releases/download/v0.2.0-rc.46/Omega-Cast-Setup-RC46-x64.exe)** · [Release notes and checksum](https://github.com/pastemedia/Omega-Cast/releases/tag/v0.2.0-rc.46) · [Comparison](packaging/COMPARISON.md) · [Validation](packaging/VALIDATION.md) · [Build guide](packaging/BUILD.md)
 
 ![Omega Cast Studio](docs/studio.png)
 
@@ -12,8 +12,8 @@ This release candidate is for controlled rehearsals. Keep an independent hardwar
 
 ## Install
 
-1. Open Omega-Cast-Setup-RC45-x64.exe on a Windows 11 x64 computer with at least 3 GB free space. Close the old studio first. Setup is per user. It contains the .NET 10 runtime, Microsoft WebView2 x64 offline installer, FFmpeg 9.1, OmegaRenderer and the entire studio. Existing suitable WebView2 installations are reused. Windows provides Direct3D 11 and the graphics drivers. No separate package download is required.
-2. Launch Omega Cast from Start and open Preflight. For the first rehearsal use the sample project, no network, and an extended display without an audience. RC45 uses a self-signed Authenticode test certificate. Windows cannot confirm the publisher. Do not install the test certificate in any trust store. Observe your Windows security policies.
+1. Open Omega-Cast-Setup-RC46-x64.exe on a Windows 11 x64 computer with at least 3 GB free space. Close the old studio first. Setup is per user. It contains the .NET 10 runtime, Microsoft WebView2 x64 offline installer, FFmpeg 9.1, OmegaRenderer and the entire studio. Existing suitable WebView2 installations are reused. Windows provides Direct3D 11 and the graphics drivers. No separate package download is required.
+2. Launch Omega Cast from Start and open Preflight. For the first rehearsal use the sample project, no network, and an extended display without an audience. RC46 uses a self-signed Authenticode test certificate. Windows cannot confirm the publisher. Do not install the test certificate in any trust store. Observe your Windows security policies.
 3. Uninstall via Settings → Apps. The previous portable preview, if present, is a separate copy. Uninstall keeps project state in %LOCALAPPDATA%\OmegaCast, your recordings, Windows credentials and the shared Microsoft WebView2 runtime. Forget saved keys in Go Live or Windows Credential Manager before decommissioning a machine.
 
 ## Multicamera Full HD replay
@@ -24,9 +24,14 @@ On Windows, select an encoder before arming replay.
 
 - **Auto codec** requests hardware VP8 or VP9 through WebView2 and otherwise uses browser VP8. A preference cannot confirm GPU use.
 - **Native C++** uses the included CPU VP8 encoder.
-- **Intel QSV** requests VP9 from the bundled FFmpeg Quick Sync encoder. This experimental mode needs a compatible Intel GPU and driver. Studio checks two independent pictures per view before recording. If startup fails, all views retry with Native C++ and the panel shows **QSV unavailable**. A device failure during capture stops recording. Check the library before rearming. Independent keyframes may increase file sizes.
+- **Intel QSV** requests VP9 through Intel Quick Sync.
+- **NVIDIA NVENC** and **AMD AMF** request AV1. Use an AV1 encoding-capable GPU and driver with WebView2 AV1 playback support. H.264 support alone is insufficient.
 
-The live monitor shows the slowest angle’s delivered frame rate, target, longest video queue and capture attempts skipped while an encoder was busy. **Direct copy** means Studio copies a snapshot directly into the shared frame buffer. **CPU copy** uses a compatibility path. Neither indicator confirms hardware encoding.
+These three native GPU modes are experimental. Each view must produce two independently decodable startup packets in the expected format. If a check fails, the entire group retries on the CPU. The monitor reports the active path and any fallback. Hardware modes use independent pictures, which can fill storage quickly.
+
+If a GPU fails during capture, Studio discards the incomplete segment and tries one fresh CPU recording with the selected views. Expect a gap. A pending save, a stop request or a failed CPU retry ends capture instead. Inspect the saved clips and recording indicator. A clip’s library entry identifies its encoder.
+
+The live monitor shows the slowest angle’s delivered frame rate, target, longest video queue and capture attempts skipped while an encoder was busy. Native modes also show the slowest last frame turnaround, including transfer time. **Direct copy** means Studio copies a snapshot directly into the shared frame buffer. **CPU copy** uses a compatibility path. Neither indicator confirms hardware encoding.
 
 After two consecutive sampling intervals under pressure, Studio reduces the replay target from 30 to 15 fps. Four healthy intervals restore 30 fps. This only changes replay sampling. For an overloaded system, switch to Program only. A missing selected scene stops capture.
 
@@ -41,7 +46,7 @@ Use **In frame** and **Out frame** on a cued RC43 or newer clip to select the fi
 Open **Live tools → Replay → Full HD library**. Select 5, 10 or 20 second segments and **Arm Full HD**. The HD REC indicator opens the library while recording. Capture uses the clean Program mix at 1920 × 1080, up to 30 fps, before replay and live graphics. It records the Live A mix, including routed microphones. Check permissions before recording.
 
 - **Save & cue** ends the current segment, protects it from rotation and opens a silent preview. **Save segment** protects the segment without changing the cue. Capture continues. Segment boundaries can have gaps. A save covers the current segment only.
-- The library retains six rolling segments plus protected clips, up to 100 total clips or 2 GiB. **Keep** protects a rolling clip. Rename protected clips and export originals as VP8 or VP9 with stereo Opus WebM files. Clips stay in the local WebView2 profile across restarts and are shared across projects. Export important clips before clearing app data or changing workstations. They are separate from project backups.
+- The library retains six rolling segments plus protected clips, up to 100 total clips or 2 GiB. **Keep** protects a rolling clip. Rename protected clips and export originals as VP8, VP9 or AV1 with stereo Opus WebM files. Clips stay in the local WebView2 profile across restarts and are shared across projects. Export important clips before clearing app data or changing workstations. They are separate from project backups.
 - Choose **Cue** to preview a clip. Select ½×, ¾× or 1×. The audio button shows the current choice. **Recorded audio** replaces Live A, Live B and Record with the captured Live A soundtrack during playback. **Live audio** keeps commentary live. Venue, Monitor and isolated stems remain live. Check the destination mix before taking a replay.
 - **Take replay** starts at the selected in point on Program and following outputs. Return live, a take, blackout, playback failure or clip end restores live routing. The HD recorder continues capturing the underlying mix. **Stop capture** closes the current segment. Wait for saving to finish before closing Studio.
 

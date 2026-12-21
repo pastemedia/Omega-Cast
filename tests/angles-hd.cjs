@@ -45,6 +45,12 @@ const { chromium } = require('playwright'),
     await click('Full HD library')
     await p.selectOption('#diskLength','0')
     await run('replay.angles=[P.scenes[1],P.scenes[2]]')
+    assert(await run(`(()=>{
+      const s={src:1,pip:-1,bg:-1}
+      const key=replayStill(s)
+      return !!key && key===replayStill(s) && key!==replayStill({...s,zoom:115}) &&
+        !replayStill({...s,style:18}) && !replayStill({...s,pip:2})
+    })()`))
     await click('Program only')
     await click('Arm Full HD')
     await p.waitForFunction('hd.capture?.pictures>=6 || hd.error')

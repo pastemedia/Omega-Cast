@@ -20,7 +20,7 @@ sealed partial class Studio
     {
         public readonly CoreWebView2SharedBuffer Buffer = buffer;
         public readonly IntPtr Codec = codec;
-        public QuickSyncReplay? GPU;
+        public GpuReplay? GPU;
         public bool Busy, Closing;
         public void Dispose() { GPU?.Dispose(); if (Codec!=IntPtr.Zero) ReplayClose(Codec); Buffer.Dispose(); }
     }
@@ -35,8 +35,9 @@ sealed partial class Studio
     {
         foreach (var id in replaySlots.Keys.ToArray()) StopReplaySlot(id);
     }
-    async Task OpenReplaySlot(string id, bool gpu)
+    async Task OpenReplaySlot(string id, string backend)
     {
+        bool gpu=backend!="cpu";
         try
         {
             if (!Guid.TryParseExact(id,"D",out _) || replaySlots.ContainsKey(id) || replaySlots.Count >= 3)
@@ -57,7 +58,7 @@ sealed partial class Studio
                 try
                 {
                     var path=encoder ?? throw new InvalidOperationException();
-                    slot.GPU=await Task.Run(()=>new QuickSyncReplay(path));
+                    slot.GPU=await Task.Run(()=>new GpuReplay(path,backend));
                 }
                 finally
                 {
@@ -67,12 +68,12 @@ sealed partial class Studio
                 if (slot.Closing) return;
             }
             core.PostSharedBufferToScript(buffer,CoreWebView2SharedBufferAccess.ReadWrite,
-                System.Text.Json.JsonSerializer.Serialize(new { role="replay",id }));
+                System.Text.Json.JsonSerializer.Serialize(new { role="replay",id,config=replaySlots[id].GPU?.Configuration }));
         }
-        catch
+        catch (Exception ex)
         {
             StopReplaySlot(id);
-            Send(new {type="replayPacket",id,bytes=0});
+            Send(new {type="replayPacket",id,bytes=0,reason=ex is InvalidDataException ? "Unsupported encoder output" : "Device startup failed"});
         }
     }
     async Task EncodeReplayFrame(string id, bool key)

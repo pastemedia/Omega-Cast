@@ -1,3 +1,38 @@
+# RC46 validation record
+
+Installer SHA-256
+
+`17d4489122986824efa52b4bf4dc07aca1a68dafa4a799e7ac4d018dffcc6f98`
+
+Test certificate
+
+`sha256 Fingerprint=08:40:2A:F6:46:1F:2F:C4:4B:6F:7E:E1:75:CE:B0:26:7B:61:F2:55:A0:68:56:FB:7A:5E:6A:54:79:5F:FB:A7`
+
+- The test-signed installer passed extraction and payload comparison. Six Authenticode signatures verified against the temporary test certificate. Wine with simulated WebView2 registration installed RC45, upgraded it to RC46 and removed RC46. The native protocol and wire tests ran during the Windows cross-build.
+- The workspace, sports, replay, director, interface, hardware, audio, audio production and performance regression suites passed.
+- The bundled Windows FFmpeg accepted both AV1 argument sets under Wine. NVENC reported a missing nvcuda.dll and AMF reported a missing amfrt64.dll. Actual GPU capture was unavailable. The managed pipe encoded 12 VP9 and 12 AV1 frames through software codecs. FFmpeg decoded both files.
+- Chromium cued an AV1 clip from the software fixture and FFmpeg decoded the exported 1080p WebM with Opus. The simulated bridge tested NVIDIA mid-recording failure, fresh CPU capture, and Intel and AMD startup rejection. These checks do not establish performance with the physical devices.
+- All 112 texture upload layout cases passed, including alignment, driver padding, software fallback and guard bytes. The native Direct3D renderer cross-compiled. No physical display or GPU timings were available.
+- The first stress run omitted sender progress updates. The 30-second watchdog replaced the encoder twice, leading to timestamp resets when the test joined separate sessions. The corrected test sends progress reports, requires the same job throughout and checks a single local H.264/Opus output. It uses a simulated SRT bridge and does not transmit to a platform.
+
+The corrected run used one broadcast job for the full 90.84-second observation window. Studio delivered 1,163 browser replay pictures (12.80 fps) and skipped 188 busy capture attempts. All six retained clips passed the track checks. The locally captured output included startup and shutdown, with 2,005 decoded H.264 pictures at 1920 × 1080 and 1,483 decoded Opus frames. FFmpeg decoded the file without errors. The last audio and video packet timestamps were 93.011 and 92.971 seconds. No timestamp reversals were found. This is a short local stability check, not a network or long-duration production certification.
+
+- Chromium kept all three video encoder instances across a cut. The test checked adjacent segment offsets, saved a frame range on an alternate view, reloaded, verified the in point and watched a take return live. FFmpeg decoded six exported files and checked dimensions, opening keyframes, distinct sample pictures, audio and frame timing within each set.
+
+3 unique angles, identical PCM and timestamps, 8 frames, 1.7 fps
+3 unique angles, identical PCM and timestamps, 18 frames, 4.3 fps
+
+Three separate Program-only recordings checked with a synthetic flash and tone. Positive offset means that audio followed the flash.
+
+1920x1080 VP8, stereo 48 kHz Opus. Flash 1.079s, tone 1.082s, audio offset +3.3 ms
+Last packet separation 9.0 ms, 16.2 fps
+1920x1080 VP8, stereo 48 kHz Opus. Flash 1.076s, tone 1.074s, audio offset -1.7 ms
+Last packet separation 49.0 ms, 11.9 fps
+1920x1080 VP8, stereo 48 kHz Opus. Flash 1.108s, tone 1.037s, audio offset -71.0 ms
+Last packet separation 60.0 ms, 10.0 fps
+
+These short tests used sample scenes, Chromium on a virtual Linux host and automatic encoder selection. They cannot verify Windows GPU acceleration, moving camera synchronization, frame-exact playout, uninterrupted long recordings or performance on real broadcast hardware. Use the installer for controlled rehearsals only.
+
 # RC45 validation record
 
 Installer SHA-256

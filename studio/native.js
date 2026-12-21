@@ -36,7 +36,7 @@ function releaseFrameBuffer() {
 function initRenderer() {
   native?.addEventListener('sharedbufferreceived', (event) => {
     const memory = event.getBuffer()
-    if (event.additionalData.role === "replay") return replayMapping(memory,event.additionalData.id)
+    if (event.additionalData.role === "replay") return replayMapping(memory,event.additionalData.id,event.additionalData.config)
     if (event.additionalData.role === "hardware") return hardwareReady(memory,event.additionalData.id)
     if (event.additionalData.role === 'encoder')
       return attachPictures(memory, event.additionalData)

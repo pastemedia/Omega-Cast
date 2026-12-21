@@ -1,4 +1,4 @@
-# Omega Cast RC45 · Operator workflow comparison
+# Omega Cast RC46 · Operator workflow comparison
 
 This review compares documented features with RC1 source behaviour. It does not benchmark encoding speed or rank competitors by reliability.
 
@@ -387,3 +387,13 @@ Engineering assessment of operator workflows. No head-to-head frame rate measure
 | ProPresenter independent outputs | Replay uses the original audio clock | Sampling changes stay local to replay and do not change the configured live outputs |
 
 These are workflow comparisons. Physical Windows capture, sustained 30 fps and competing products were not benchmarked side by side.
+
+## RC46 replay and renderer review
+
+| Reference workflow | RC45 | RC46 |
+|---|---|---|
+| OBS encoder selection and statistics | Intel VP9 and software choices | Adds NVENC and AMF AV1 requests, last frame turnaround and saved clip encoder names |
+| vMix camera replay | Device loss stopped capture | Attempts one CPU restart after losing a GPU and discards the partial segment. Reuses eligible static alternate views |
+| ProPresenter display isolation | Pitched Direct3D uploads | Streams aligned hardware texture rows, retaining the ordinary copy for software, narrow or unaligned mappings |
+
+The assessment covers operator features. The recovery can leave a recording gap. Hardware throughput, uninterrupted failover and product-to-product performance remain unverified.

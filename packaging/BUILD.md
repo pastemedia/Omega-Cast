@@ -25,7 +25,7 @@ The build publishes the .NET host, native renderer and hardware worker, stages t
 
 ## Authenticode
 
-Install OpenSSL and osslsigncode 2.9. The default build creates a temporary self-signed test certificate valid for 90 days, uses SHA-256 Authenticode on the host, renderer, hardware worker, NSIS uninstaller and final installer, and verifies each against that certificate. The private key is discarded on exit. The public certificate is copied to deliverables/RC45-test.pem. Test signatures lack a trusted chain and timestamp. Never install this certificate as a trust anchor. Use the release checksum to check a downloaded installer.
+Install OpenSSL and osslsigncode 2.9. The default build creates a temporary self-signed test certificate valid for 90 days, uses SHA-256 Authenticode on the host, renderer, hardware worker, NSIS uninstaller and final installer, and verifies each against that certificate. The private key is discarded on exit. The public certificate is copied to deliverables/RC46-test.pem. Test signatures lack a trusted chain and timestamp. Never install this certificate as a trust anchor. Use the release checksum to check a downloaded installer.
 
 For a publisher build set SIGN_MODE=publisher, SIGN_PFX to a protected certificate bundle with chain, SIGN_PASSWORD_FILE to a protected password file, and SIGN_TSA to an HTTPS RFC 3161 timestamp service. Use a secured build environment with a CA store suitable for verifying the signer and timestamp. The script stops if signing or verification fails. Do not commit credentials or put secrets in shell arguments. Hardware or cloud signing providers that require their own signing tool need a provider-specific adapter in sign.sh. Verify on clean Windows with SignTool verify /pa /all /v on each first-party binary. Confirm the intended publisher and timestamp before publishing. This branch has only been exercised with a test certificate.
 
@@ -192,3 +192,22 @@ On the Windows bench select Native C++ and verify that each enabled camera can b
 - Run `node tests/replay-native.cjs`, `node tests/replay-fallback.cjs` and `node tests/replay-soak.cjs`. The fallback test simulates the native host. The sustained run reports browser capture throughput for at least 30 seconds, including queue skips. Its integrity checks can pass even when the 30 fps goal is missed.
 - Build and run tests/native-replay.cpp as described for RC44. It now schedules 900 pictures at 30 fps and counts completions after their individual deadlines. Use ffprobe to count decoded frames. The build compares the optimized BT.601 conversion to the scalar reference with tests/replay-pixels.cpp.
 - On Windows, select Intel QSV on a VP9 encode-capable Intel adapter, check the displayed backend and Task Manager video encode activity, and compare sustained capture, motion, receiver sync and storage usage with Native C++ and Auto codec. Check single and multiple angles, a driver interruption, manual saves, and restart. Confirm that an unavailable device falls back before recording starts.
+
+## RC46 replay and output tests
+
+Run the following commands from the repository root. Use FFmpeg with libaom and libvpx and install Playwright and Chromium. The test fixture directory is temporary.
+
+```bash
+export REPLAY_FIXTURES=$(mktemp -d)
+bash tests/qsv-pipe.sh
+node tests/replay-fallback.cjs
+ffmpeg -v error -xerror -i "$REPLAY_FIXTURES/export.webm" -f null -
+node tests/angles-hd.cjs
+python3 tests/angles-hd.py
+REPLAY_STRESS=1 node tests/broadcast.cjs
+ffmpeg -v error -xerror -i /tmp/direct7.mkv -f null -
+```
+
+The managed pipe checks both VP9 and AV1 with software codecs, then attempts the three vendor encoders. The simulated bridge exercises NVIDIA mid-capture failure, AMD and Intel startup rejection, and CPU fallback. The extended broadcast test holds a local browser encoder open with a simulated output bridge for at least 90 seconds during replay capture. It does not transmit to a platform.
+
+Build checks cover 112 mapped texture layouts and untouched padding. On physical Windows equipment, measure Direct3D upload timing and check calibration, blackout, device reset, alignment and recovery. Exercise each vendor encoder on supported drivers. Check motion, keyframe independence, audio, storage and recovery during a private long-duration stream.

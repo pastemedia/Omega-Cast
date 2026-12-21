@@ -88,7 +88,7 @@ function renderDiskPanel() {
   const list=hd.clips.map(q=>{
     const key="'"+q.id+"'"
     return '<div class="diskItem"><img alt="" src="'+q.thumb+'"><div><strong>'+esc(q.title)+
-      '</strong><small>'+esc(q.show)+' · '+(q.ms/1000).toFixed(1)+' s · '+(q.times?.length>1 ? ((q.times.length-1)*1000/q.times.at(-1)).toFixed(1)+' fps · ':'')+(q.size/1048576).toFixed(1)+' MB · '+
+      '</strong><small>'+esc(q.show)+' · '+(q.encoder?esc(q.encoder)+' · ':'')+(q.ms/1000).toFixed(1)+' s · '+(q.times?.length>1 ? ((q.times.length-1)*1000/q.times.at(-1)).toFixed(1)+' fps · ':'')+(q.size/1048576).toFixed(1)+' MB · '+
       (q.coverage?.issue || (q.keep?'Saved':'Rolling'))+(q.gaps?' · '+q.gaps+' render gaps':'')+'</small></div>'+
       btn('Cue','cueDisk('+key+')')+
       btn(q.keep?'Rename':'Keep',q.keep?'renameDisk('+key+')':'editDisk({id:'+key+',keep:true})')+
@@ -98,7 +98,7 @@ function renderDiskPanel() {
     btn('Save segment','finishDisk(true)'),btn('Stop capture','stopDisk()','danger')) :
     row(select('Segment','diskLength',['5 s','10 s','20 s'],[5,10,20].indexOf(hd.seconds),
       'onchange="hd.seconds=[5,10,20][this.value]"'),nativeReplayAvailable?select('Encoder','replayCodec',
-        ['Auto codec','Native C++','Intel QSV'],hd.nativeMode||0,'onchange="hd.nativeMode=+this.value"'):'',
+        ['Auto codec','Native C++','Intel QSV','NVIDIA NVENC','AMD AMF'],hd.nativeMode||0,'onchange="hd.nativeMode=+this.value"'):'',
       btn(hd.multi?'All angles':'Program only','hd.multi=!hd.multi;refreshDisk()'),btn('Arm Full HD','armDisk()','blue'))
   const controls=p ? '<div class="diskPreview"><canvas width="480" height="270" id="diskVideo"></canvas><div><strong>'+esc(p.clip.title)+
     '</strong><p id="diskPosition"></p>'+
@@ -176,7 +176,7 @@ function diskStatus() {
   $('diskStatus').textContent=(cap?((cap.encoderLabel || 'Preparing')+' · '+(cap.views?.length || 1)+'× · ')+Math.max(0,(performance.now()-cap.start)/1000).toFixed(1)+' s':'Capture off')+
     (hd.pending?' · Saving':'')
   replayMonitor(cap)
-  $('diskError').textContent=hd.error || (cap?.gaps ? 'Slow capture · '+cap.gaps+' render or encoder gaps. Check sync before taking live.' : '')
+  $('diskError').textContent=hd.error || hd.notice || (cap?.gaps ? 'Slow capture · '+cap.gaps+' render or encoder gaps. Check sync before taking live.' : '')
   if (player && $('diskVideo') && player.video.readyState>=2)
     $('diskVideo').getContext('2d').drawImage(activeAngle(player),0,0,480,270)
   if (player && $('diskPosition')) $('diskPosition').textContent=(player.air?'ON AIR':'Silent preview')+
@@ -201,36 +201,53 @@ async function exportDisk(id) {
   } catch(e) { diskFailure(e) }
 }
 
-async function armDisk() {
+async function armDisk(recovery=null) {
   if (hd.capture || hd.pending) return
   if ((!window.VideoEncoder && !(hd.nativeMode && nativeReplayAvailable)) || !window.AudioEncoder)
     return toast('Full HD replay requires WebCodecs')
   resume()
   const cap=hd.capture={canvas:surface(1920,1080),show:P.name,start:performance.now()}
   hd.error=''
+  hd.notice=recovery?.notice || ''
   try {
     await loadEmbeddedTap()
     if (hd.capture!==cap) return
-    const config=await replayVideoConfig()
+    const config=recovery?{native:true}:await replayVideoConfig()
+    const device={qsv:'Intel QSV',nvenc:'NVIDIA NVENC',amf:'AMD AMF'}[config.backend]
     if (hd.capture!==cap) return
-    const scenes=hd.multi?replay.angles.filter(Boolean):[]
+    const scenes=recovery?.scenes ?? (hd.multi?replay.angles.filter(Boolean):[])
     if (hd.multi && !scenes.length) throw Error('Select scenes in Replay angles first')
     cap.views=[{canvas:cap.canvas,name:'Program'},...scenes.map(scene=>({
       scene,name:scene.name,canvas:surface(1920,1080)
     }))]
-    cap.encoderLabel=config.gpu?'Intel QSV · VP9':config.native?'C++ VP8':config.hardwareAcceleration==='prefer-hardware'?
+    cap.encoderLabel=config.gpu?device+(config.backend==='qsv'?' · VP9':' · AV1'):config.native?'C++ VP8':config.hardwareAcceleration==='prefer-hardware'?
       'GPU preferred · '+(config.codec==='vp8'?'VP8':'VP9'):'Auto · VP8'
     const create=opts=>new ReplayEncoder(opts,cap.views.length,error=>{
-      if (hd.capture===cap) {stopDisk(true);diskFailure(error)}
+      if (hd.capture!==cap) return
+      // Never mix codecs in a segment, retry recursively or rearm after Stop.
+      const retry=opts.gpu && cap.clip && !cap.request?.stop && !hd.pending
+      stopDisk(true)
+      if (retry) {
+        const notice=device+' lost · '+error.message+'. Incomplete segment discarded. Restarting on CPU.'
+        toast(notice)
+        armDisk({scenes,notice})
+      } else diskFailure(error)
     })
-    cap.rec=create(config)
-    diskStatus()
-    refreshDisk()
-    try {await cap.rec.ready}
+    const start=async()=>{
+      if (config.codec?.startsWith('av01') &&
+          !document.createElement('video').canPlayType('video/webm; codecs="av01.0.08M.08,opus"'))
+        throw Error('AV1 playback unavailable')
+      cap.rec=create(config)
+      diskStatus()
+      refreshDisk()
+      await cap.rec.ready
+    }
+    try {await start()}
     catch(e) {
       if (!config.gpu || hd.capture!==cap) throw e
-      cap.rec.close()
-      cap.encoderLabel='C++ VP8 · QSV unavailable'
+      cap.rec?.close()
+      cap.encoderLabel='C++ VP8 · '+device+' unavailable'
+      hd.notice=device+' · '+e.message+'. Using native CPU encoding.'
       cap.rec=create({native:true})
       await cap.rec.ready
     }
@@ -251,6 +268,7 @@ async function armDisk() {
     cap.gate=ctx.createGain()
     cap.gate.gain.value=fade || fadeTarget ? 0 : 1
     mixes[0].ceiling.connect(cap.gate).connect(cap.tap)
+    if (recovery) hd.notice=recovery.notice.replace('Restarting on CPU.','Recording resumed on CPU.')
     startSegment(cap)
     diskStatus()
     refreshDisk()
@@ -451,6 +469,15 @@ function endDisk(refresh=true) {
   if (refresh) refreshDisk()
   diskStatus()
 }
+// Only reuse a flattened still. Moving sources, keying and timed art
+// must be evaluated for every picture, even if the scene object is unchanged.
+function replayStill(scene) {
+  if (!scene || splitScene(scene) || scene.style>=18 || scene.design || scene.green || scene.draftLook ||
+      cameraLook(P.sources[scene.src]?.look) || scene.pip>=0 || scene.bg>=0) return null
+  const m=media[scene.src]
+  if (!(m instanceof HTMLImageElement) || !m.complete || !m.naturalWidth) return null
+  return JSON.stringify([revision,scene,m.currentSrc,m.naturalWidth,m.naturalHeight])
+}
 function diskFrame(canvas,c,w,h) {
   const cap=hd.capture, p=hd.player
   const now=performance.now()
@@ -469,6 +496,10 @@ function diskFrame(canvas,c,w,h) {
         cap.rec.health.blocked()
       } else {
         for (const view of cap.views) {
+          const signature=cap.black?null:replayStill(view.scene)
+          if (signature && view.still===signature && P.scenes.includes(view.scene) &&
+              !missing(P.scenes.indexOf(view.scene))) continue
+          view.still=signature
           const context=view.canvas.getContext('2d')
           context.save()
           try {

@@ -165,7 +165,7 @@ sealed partial class Studio : Form
                     if (System.Text.RegularExpressions.Regex.IsMatch(id, @"\A[a-f0-9]{32}\z"))
                         Process.Start(new ProcessStartInfo("https://vdo.ninja/?view=" + id + "&cleanoutput") { UseShellExecute = true });
                     break;
-                case "replayOpen": await OpenReplaySlot(id, msg.TryGetProperty("gpu",out var gpu) && gpu.GetBoolean()); break;
+                case "replayOpen": await OpenReplaySlot(id, Get("backend")); break;
                 case "replayEncode": await EncodeReplayFrame(id,msg.GetProperty("key").GetBoolean()); break;
                 case "replayClose": StopReplaySlot(id); break;
                 case "diskReplayBusy": diskReplayBusy = id == "busy"; break;

@@ -5,7 +5,7 @@ const vm=require('node:vm')
 const messages=[],released=[]
 const native=new EventTarget()
 native.releaseBuffer=b=>released.push(b)
-const host={native,crypto:require('node:crypto').webcrypto,setTimeout,clearTimeout,
+const host={native,performance,atob,crypto:require('node:crypto').webcrypto,setTimeout,clearTimeout,
   post:(...args)=>messages.push(args),hd:{},ctx:{currentTime:1},Blob,Uint8Array,
   VideoEncoder:{isConfigSupported:async opt=>({supported:opt.codec.startsWith('vp09')})}}
 vm.createContext(host)
@@ -63,6 +63,11 @@ function message(data) {native.dispatchEvent(new MessageEvent('message',{data}))
   assert.equal(health.target,30)
   assert.equal(health.report(6000).skips,3)
   assert.equal((await run('hd.nativeMode=2;replayVideoConfig()')).gpu,true)
+  for (const [mode,name] of [[3,'nvenc'],[4,'amf']]) {
+    const config=await run('hd.nativeMode='+mode+';replayVideoConfig()')
+    assert.equal(config.backend,name)
+    assert.match(config.codec,/^av01/)
+  }
   console.log('Slowest view, pressure, recovery and QSV mode passed')
   console.log('VP9 preference, native selection, slot ownership, drain, keyframe guard and cleanup passed')
 })().catch(e=>{console.error(e);process.exitCode=1})

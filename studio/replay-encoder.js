@@ -2,7 +2,7 @@
 
 // Short, self-contained WebM files. Both streams use the Web Audio sample
 // clock. A segment normally fits in one signed 16-bit millisecond cluster.
-function replayWebM(packets, duration, opus, codec='V_VP8') {
+function replayWebM(packets, duration, opus, codec='V_VP8',av1=null) {
   const bytes=(value,length)=>Uint8Array.from({length},(_,i)=>
     Math.floor(value/256**(length-i-1))&255)
   const float=value=>{
@@ -22,6 +22,7 @@ function replayWebM(packets, duration, opus, codec='V_VP8') {
     element(0x4d80,'Omega Cast'),element(0x5741,'Omega Cast'))
   const tracks=element(0x1654ae6b,
     element(0xae,num(0xd7,1),num(0x73c5,1),num(0x83,1),element(0x86,codec),
+      ...(codec==='V_AV1'?[element(0x63a2,av1)]:[]),
       element(0xe0,num(0xb0,1920),num(0xba,1080))),
     element(0xae,num(0xd7,2),num(0x73c5,2),num(0x83,2),element(0x86,'A_OPUS'),
       element(0x63a2,opus),num(0x56bb,80000000),
@@ -44,7 +45,10 @@ function replayWebM(packets, duration, opus, codec='V_VP8') {
 // Keep codecs warm. Each cut requests a keyframe for the next file.
 // Late packets are assigned by timestamp, never by callback arrival order.
 async function replayVideoConfig() {
-  if (hd.nativeMode===2 && nativeReplayAvailable) return {native:true,gpu:true,codec:'vp09.00.40.08'}
+  if (nativeReplayAvailable && [2,3,4].includes(hd.nativeMode)) {
+    const backend=['qsv','nvenc','amf'][hd.nativeMode-2]
+    return {native:true,gpu:true,backend,codec:backend==='qsv'?'vp09.00.40.08':'av01.0.08M.08'}
+  }
   if (hd.nativeMode && nativeReplayAvailable) return {native:true}
   const config={codec:'vp8',width:1920,height:1080,framerate:30,
     bitrate:6500000,latencyMode:'realtime'}
@@ -63,7 +67,7 @@ class ReplayEncoder {
   constructor(config,count,failure) {
     this.health=new ReplayHealth(count,performance.now())
     this.native=!!config.native
-    this.codec=config.codec?.startsWith('vp09')?'V_VP9':'V_VP8'
+    this.codec=config.codec?.startsWith('av01')?'V_AV1':config.codec?.startsWith('vp09')?'V_VP9':'V_VP8'
     this.origin=ctx.currentTime
     this.segments=[]
     this.videos=[]
@@ -75,7 +79,7 @@ class ReplayEncoder {
       this.audio.configure({codec:'opus',sampleRate:48000,numberOfChannels:2,bitrate:160000})
       for (let i=0;i<count;i++) {
         const Codec=this.native?NativeReplayVideo:VideoEncoder
-        const video=new Codec({gpu:!!config.gpu,output:chunk=>{
+        const video=new Codec({gpu:!!config.gpu,backend:config.backend,output:chunk=>{
           this.health.packets[i]++
           this.add(i,chunk)
         },error:failure})
@@ -151,9 +155,9 @@ class ReplayEncoder {
         await new Promise(resolve=>setTimeout(resolve,10))
       if (part.bytes>64*1024*1024*this.videos.length || !this.opus)
         throw Error('Missing audio or excessive segment size')
-      return part.views.map(frames=>{
+      return part.views.map((frames,i)=>{
         if (!frames[0]?.key) throw Error('Missing opening keyframe')
-        return {file:replayWebM([...frames,...part.audio],end-part.begin,this.opus,this.codec),
+        return {file:replayWebM([...frames,...part.audio],end-part.begin,this.opus,this.codec,this.videos[i].av1),
           times:frames.map(f=>f.ms)}
       })
     } finally {
