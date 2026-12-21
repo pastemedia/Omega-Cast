@@ -18,8 +18,9 @@ using namespace Cast;
 // alignment patterns and the emergency latch independent of the UI event loop.
 constexpr char shader[] = R"(
 Texture2D image : register(t0);
+Texture2D incoming : register(t1);
 SamplerState linearClamp : register(s0);
-cbuffer Settings : register(b0) { float mode; float gain; float curve; float unused; };
+cbuffer Settings : register(b0) { float mode; float gain; float curve; float blend; };
 struct V { float4 p : SV_POSITION; float2 uv : TEXCOORD0; };
 V vs(uint id : SV_VertexID) {
     V v;
@@ -40,6 +41,15 @@ float4 ps(V v) : SV_TARGET {
         return min(lines.x,lines.y)<0.012?float4(1,1,1,1):float4(0,0,0,1);
     }
     float3 color=image.Sample(linearClamp,v.uv).rgb;
+    // Integer part selects the transition. Half the fractional range
+    // represents progress, so the endpoint remains in the same mode.
+    if(blend>=1.0){
+        float t=frac(blend)*2.0;
+        float4 layer=incoming.Sample(linearClamp,v.uv);
+        float amount=blend<2.0 ? t : (blend<3.0 ?
+            (v.uv.x<t ? 1.0 : 0.0) : (abs(v.uv.x-0.5)<t*0.5 ? 1.0 : 0.0));
+        color=lerp(color,layer.rgb,amount*layer.a);
+    }
     float3 adjusted=saturate(color*gain);
     if(curve==1.0) return float4(adjusted,1);
     return float4(pow(adjusted,1.0/curve),1);
@@ -57,9 +67,13 @@ struct Pipeline {
     ComPtr<ID3D11PixelShader> pixel;
     ComPtr<ID3D11SamplerState> sampler;
     ComPtr<ID3D11Buffer> params;
-    ComPtr<ID3D11Texture2D> texture;
-    ComPtr<ID3D11ShaderResourceView> view;
-    UINT width=0,height=0;
+    struct Layer {
+        ComPtr<ID3D11Texture2D> texture;
+        ComPtr<ID3D11ShaderResourceView> view;
+        UINT width=0,height=0;
+    } base, incoming;
+    UINT pairId=0;
+    float blend=0,oldBlend=0;
     bool software=false;
     UINT oldMode=~0u,oldGain=0,oldGamma=0;
     void init(HWND hwnd, UINT w, UINT h) {
@@ -119,7 +133,8 @@ struct Pipeline {
         *this=Pipeline{};
         if(oldContext)oldContext->Flush();
     }
-    void upload(UINT w,UINT h,const void* data){
+    void uploadLayer(Layer& layer,UINT w,UINT h,const void* data){
+        auto& [texture,view,width,height]=layer;
         if(!valid(w,h))throw E_INVALIDARG;
         if(w!=width||h!=height){
             D3D11_TEXTURE2D_DESC desc{};
@@ -139,6 +154,26 @@ struct Pipeline {
         Cast::uploadPixels(mapped.pData,mapped.RowPitch,data,w*4,h,!software);
         context->Unmap(texture.Get(),0);
     }
+    void upload(UINT packedWidth,UINT packedHeight,const void* data){
+        const auto f=layout(packedWidth,packedHeight);
+        if(!f.fits())throw HRESULT(E_INVALIDARG);
+        if(!f.effect){
+            blend=0;
+            pairId=0;
+            incoming=Layer{};
+            uploadLayer(base,f.width,f.height,data);
+            return;
+        }
+        const auto* words=static_cast<const UINT*>(data);
+        const UINT id=words[0];
+        if(!id)throw HRESULT(E_INVALIDARG);
+        if(id!=pairId || f.width!=base.width || f.height!=base.height){
+            uploadLayer(base,f.width,f.height,words+1);
+            uploadLayer(incoming,f.width,f.height,words+1+f.width*f.height);
+            pairId=id;
+        }
+        blend=float(f.effect)+float(f.progress)/131070.f;
+    }
     bool draw(Mode mode,UINT gain,UINT gamma){
         if(mode==Black){
             // Discard queued flip frames on entry. Return to paced presents
@@ -151,17 +186,22 @@ struct Pipeline {
             return status==S_OK;
         }
         const bool leavingBlack=oldMode==Black;
-        if(mode!=oldMode || gain!=oldGain || gamma!=oldGamma){
-            float values[]={float(mode),std::min(gain,150u)/100.f,std::clamp(gamma,50u,250u)/100.f,0};
-            context->UpdateSubresource(params.Get(),0,nullptr,values,0,0);
-            oldMode=mode; oldGain=gain; oldGamma=gamma;
-        }
-        context->PSSetShaderResources(0,1,view.GetAddressOf());
-        context->OMSetRenderTargets(1,target.GetAddressOf(),nullptr);
-        context->Draw(3,0);
+        composite(mode,gain,gamma);
         const HRESULT status=swap->Present(leavingBlack ? 0 : 1,0);
         check(status);
         return status==S_OK;
+    }
+    void composite(Mode mode,UINT gain,UINT gamma){
+        if(mode!=oldMode || gain!=oldGain || gamma!=oldGamma || blend!=oldBlend){
+            float values[]={float(mode),std::min(gain,150u)/100.f,std::clamp(gamma,50u,250u)/100.f,blend};
+            oldBlend=blend;
+            context->UpdateSubresource(params.Get(),0,nullptr,values,0,0);
+            oldMode=mode; oldGain=gain; oldGamma=gamma;
+        }
+        ID3D11ShaderResourceView* layers[]={base.view.Get(),incoming.view.Get()};
+        context->PSSetShaderResources(0,2,layers);
+        context->OMSetRenderTargets(1,target.GetAddressOf(),nullptr);
+        context->Draw(3,0);
     }
 };
 struct Display { const wchar_t* name; RECT bounds{}; };

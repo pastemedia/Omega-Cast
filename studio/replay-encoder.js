@@ -10,10 +10,20 @@ function replayWebM(packets, duration, opus, codec='V_VP8',av1=null) {
     data.setFloat64(0,value)
     return data.buffer
   }
+  // Keep encoded payloads as views until the final Blob snapshots them.
+  // No intermediate Blob handles or segment-sized staging buffer.
+  const encoder=new TextEncoder()
   function element(id,...contents) {
-    const body=new Blob(contents)
-    if (body.size>=0x0fffffff) throw Error('Replay segment too large')
-    return new Blob([bytes(id,Math.ceil(Math.log2(id+1)/8)),bytes(0x10000000+body.size,4),body])
+    const parts=contents.map(x=>typeof x==='string'?encoder.encode(x):x)
+    const size=parts.reduce((n,x)=>n+x.byteLength,0)
+    if (!Number.isSafeInteger(size) || size>=0x0fffffff) throw Error('Replay segment too large')
+    const prefix=bytes(id,Math.ceil(Math.log2(id+1)/8))
+    return {byteLength:prefix.length+4+size,parts:[prefix,bytes(0x10000000+size,4),...parts]}
+  }
+  const buffers=[]
+  function append(node) {
+    if (node.parts) node.parts.forEach(append)
+    else buffers.push(node)
   }
   const num=(id,n)=>element(id,bytes(n,Math.max(1,Math.ceil(Math.log2(n+1)/8))))
   const header=element(0x1a45dfa3,num(0x4286,1),num(0x42f7,1),num(0x42f2,4),
@@ -36,10 +46,21 @@ function replayWebM(packets, duration, opus, codec='V_VP8',av1=null) {
   for (const packet of packets.sort((a,b)=>a.ms-b.ms)) {
     if (packet.ms-base>30000) {closeCluster();base=packet.ms}
     const t=packet.ms-base
-    blocks.push(element(0xa3,new Uint8Array([128+packet.track,t>>8,t&255,packet.key?128:0]),packet.data))
+    const size=packet.data.byteLength+4
+    if (size>=0x0fffffff) throw Error('Replay segment too large')
+    const block=new Uint8Array(9)
+    block[0]=0xa3
+    const fields=new DataView(block.buffer)
+    fields.setUint32(1,0x10000000+size)
+    block[5]=128+packet.track
+    fields.setInt16(6,t)
+    block[8]=packet.key?128:0
+    blocks.push(block,packet.data)
   }
   closeCluster()
-  return new Blob([header,element(0x18538067,info,tracks,...clusters)],{type:'video/webm'})
+  append(header)
+  append(element(0x18538067,info,tracks,...clusters))
+  return new Blob(buffers,{type:'video/webm'})
 }
 
 // Keep codecs warm. Each cut requests a keyframe for the next file.

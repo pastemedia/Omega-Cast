@@ -469,12 +469,18 @@ function endDisk(refresh=true) {
   if (refresh) refreshDisk()
   diskStatus()
 }
-// Only reuse a flattened still. Moving sources, keying and timed art
+// Only reuse one unchanged source frame. Keying and timed art
 // must be evaluated for every picture, even if the scene object is unchanged.
 function replayStill(scene) {
   if (!scene || splitScene(scene) || scene.style>=18 || scene.design || scene.green || scene.draftLook ||
       cameraLook(P.sources[scene.src]?.look) || scene.pip>=0 || scene.bg>=0) return null
   const m=media[scene.src]
+  // Reuse a camera angle only while the browser reports the same frame.
+  // Browsers without playback counters continue painting on every tick.
+  if (m instanceof HTMLVideoElement && m.readyState>=2 && !m.seeking) {
+    const frames=m.getVideoPlaybackQuality?.().totalVideoFrames
+    if (frames>0) return JSON.stringify([revision,scene,m.currentSrc,frames,m.videoWidth,m.videoHeight])
+  }
   if (!(m instanceof HTMLImageElement) || !m.complete || !m.naturalWidth) return null
   return JSON.stringify([revision,scene,m.currentSrc,m.naturalWidth,m.naturalHeight])
 }
@@ -497,8 +503,9 @@ function diskFrame(canvas,c,w,h) {
       } else {
         for (const view of cap.views) {
           const signature=cap.black?null:replayStill(view.scene)
-          if (signature && view.still===signature && P.scenes.includes(view.scene) &&
+          if (signature && view.source===media[view.scene.src] && view.still===signature && P.scenes.includes(view.scene) &&
               !missing(P.scenes.indexOf(view.scene))) continue
+          view.source=signature?media[view.scene.src]:null
           view.still=signature
           const context=view.canvas.getContext('2d')
           context.save()
@@ -514,7 +521,8 @@ function diskFrame(canvas,c,w,h) {
             }
           } finally {context.restore()}
         }
-        if (cap.rec.picture(cap.views.map(view=>view.canvas),stamp)) {
+        cap.surfaces ??= cap.views.map(view=>view.canvas)
+        if (cap.rec.picture(cap.surfaces,stamp)) {
           cap.pictures++
           const r=cap.request
           if (r) finishDisk(r.keep,r.stop,false,r.cue,stamp+1)

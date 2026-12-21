@@ -96,7 +96,52 @@ function staticDelivered(port, signature, now = performance.now()) {
     (port.header[11] === port.header[10] || now - port.sentAt < 250)
   )
 }
-function submitFrame(skipPixels = false) {
+// Only the primary, unmapped program wall can bypass the canvas composite.
+// Any downstream canvas consumer, animated layer or route change falls back.
+function wallMix(t) {
+  if (!t || !outputBuffer || stats.backend!=='GPU' || wallMode!=='Live' ||
+      multiview || $('led') || P.wall>=0 || P.maps[0].enabled ||
+      fade || fadeTarget || replay.play || hd.player?.air || presentation.live ||
+      onAir.size || pluginLive || score.live || gfxSlots[2].some(Boolean) ||
+      4+8*led.width*led.height>outputBuffer.pixels.length) return null
+  const effect=['','Fade','Wipe','Barn doors'].indexOf(t.effect)
+  if (effect<1 || !(t.duration>0)) return null
+  const scenes=[P.scenes[P.program],P.scenes[t.target]]
+  if (!scenes.every(s=>media[s?.src] instanceof HTMLImageElement && replayStill(s))) return null
+  // A canvas fade applies opacity separately to art and source. Only
+  // flatten single-image fades. Wipes can include static titles.
+  if (effect===1 && (scenes[1].title || scenes[1].sub)) return null
+  const linear=Math.max(0,Math.min(1,(performance.now()-t.start)/t.duration))
+  const progress=effect===3?linear*linear*(3-2*linear):linear
+  return {t,effect,scenes,progress:Math.round(progress*65535),
+    key:JSON.stringify([P.fit,led.width,led.height,...scenes.map(replayStill)])}
+}
+function submitMix(port,mix) {
+  const {width,height}=led, {pixels,header}=port
+  if (port.mix?.t!==mix.t || port.mix.key!==mix.key) {
+    const c=led.getContext('2d')
+    led.cached=null
+    port.last=null
+    port.mix=null
+    for (let i=0;i<2;i++) {
+      if (i && mix.effect===1) c.clearRect(0,0,width,height)
+      else {
+        c.fillStyle='black'
+        c.fillRect(0,0,width,height)
+      }
+      paint(c,mix.scenes[i],width,height,P.fit)
+      pixels.set(c.getImageData(0,0,width,height).data,4+i*width*height*4)
+    }
+    port.pairId=((port.pairId+1)>>>0)||1
+    new DataView(pixels.buffer,pixels.byteOffset,4).setUint32(0,port.pairId,true)
+    port.mix=mix
+  }
+  // The payload remains intact across progress-only updates and device resets.
+  header[1]=width|(mix.effect<<16)
+  header[2]=height|(mix.progress<<16)
+  stats.mixFrames=(stats.mixFrames||0)+1
+}
+function submitFrame(skipPixels = false, mix = null) {
   if (!outputBuffer) return
   const { header, pixels } = outputBuffer
   if (header[9] && wallMode !== 'Blackout') {
@@ -114,14 +159,18 @@ function submitFrame(skipPixels = false) {
     stats.skipped++
     return
   }
-  if (wallMode === 'Live' && staticDelivered(outputBuffer, led.cached)) return
+  if (!mix && wallMode === 'Live' && staticDelivered(outputBuffer, led.cached)) return
   try {
-    const { width, height } = led
-    const data = led.getContext('2d').getImageData(0, 0, width, height)
-    pixels.set(data.data)
-    header[1] = width
-    header[2] = height
-    outputBuffer.last = wallMode === 'Live' ? led.cached : null
+    if (mix) submitMix(outputBuffer,mix)
+    else {
+      outputBuffer.mix=null
+      const { width, height } = led
+      const data = led.getContext('2d').getImageData(0, 0, width, height)
+      pixels.set(data.data)
+      header[1] = width
+      header[2] = height
+      outputBuffer.last = wallMode === 'Live' ? led.cached : null
+    }
     outputBuffer.sentAt = performance.now()
     header[10] = outputFrameId
     header[0] = 1

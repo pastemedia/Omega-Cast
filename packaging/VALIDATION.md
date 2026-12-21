@@ -1,3 +1,37 @@
+# RC47 validation record
+
+Installer SHA-256
+
+`61b419acad00cc967e50df72f47eac61b42fdbb3f079345eb351c72ec0eef205`
+
+Test certificate
+
+`sha256 Fingerprint=33:D5:31:1A:36:DB:CE:3A:66:CF:97:AE:90:7E:5F:7D:01:CA:6F:56:3A:FD:D2:13:CC:A8:57:BD:02:97:04:A0`
+
+- The test-signed installer passed extraction and payload comparison. Six Authenticode signatures verified against the temporary test certificate. Wine with simulated WebView2 registration installed RC46, upgraded it to RC47 and removed RC47. The native protocol and wire tests ran during the Windows cross-build.
+- The workspace, sports, replay, director, interface, hardware, audio, audio production and performance regression suites passed.
+- The software transport decoded 12 VP9 and 12 AV1 frames. Chromium cued an AV1 clip from the software fixture and FFmpeg decoded the exported 1080p WebM with Opus. The simulated bridge tested NVIDIA mid-recording failure, fresh CPU capture, and Intel and AMD startup rejection. These checks do not establish performance with the physical devices.
+- All 112 texture upload layout cases passed, including alignment, driver padding, software fallback and guard bytes. The native Direct3D renderer cross-compiled. No physical display or GPU timings were available.
+- Wine on a virtual display compiled the shaders and returned the expected colors at all nine sampled pixels. No physical GPU, WebView2 or LED scanout was tested. Chromium with a simulated port submitted distinct images, reused the pair and returned to normal dimensions.
+- For a synthetic 800-packet segment, 13 Node runs per version gave 26.65 ms median assembly time in RC46 and 7.93 ms in RC47. Blob constructions fell from 1,671 to one. VP8 and multi-cluster AV1 outputs matched byte for byte. This measures mux assembly and object count only. Whole-process memory and CPU consumption remain unmeasured.
+- In 180.88 seconds of local Chromium replay capture, one simulated broadcast job advanced through 18 checkpoints. Six retained clips passed coverage checks. Replay averaged 12.56 fps with 533 busy skips. FFmpeg decoded 3,963 H.264 pictures and 2,900 Opus frames without errors. No timestamp reversals were found. Final packet timestamps were 183.641 and 183.644 seconds. Sender feedback was simulated. No live network or platform delivery was tested.
+
+- Chromium kept all three video encoder instances across a cut. The test checked adjacent segment offsets, saved a frame range on an alternate view, reloaded, verified the in point and watched a take return live. FFmpeg decoded six exported files and checked dimensions, opening keyframes, distinct sample pictures, audio and frame timing within each set.
+
+3 unique angles, identical PCM and timestamps, 7 frames, 1.6 fps
+3 unique angles, identical PCM and timestamps, 18 frames, 4.3 fps
+
+Three separate Program-only recordings checked with a synthetic flash and tone. Positive offset means that audio followed the flash.
+
+1920x1080 VP8, stereo 48 kHz Opus. Flash 1.087s, tone 1.125s, audio offset +37.9 ms
+Last packet separation 25.0 ms, 14.4 fps
+1920x1080 VP8, stereo 48 kHz Opus. Flash 0.983s, tone 1.034s, audio offset +51.2 ms
+Last packet separation 49.0 ms, 11.4 fps
+1920x1080 VP8, stereo 48 kHz Opus. Flash 1.034s, tone 1.067s, audio offset +32.6 ms
+Last packet separation 25.0 ms, 15.7 fps
+
+These short tests used sample scenes, Chromium on a virtual Linux host and automatic encoder selection. They cannot verify Windows GPU acceleration, moving camera synchronization, frame-exact playout, uninterrupted long recordings or performance on real broadcast hardware. Use the installer for controlled rehearsals only.
+
 # RC46 validation record
 
 Installer SHA-256

@@ -17,7 +17,7 @@ case "$SIGN_MODE" in
     export SIGN_DIR=$(mktemp -d)
     trap 'unlink "$SIGN_DIR/key.pem" 2>/dev/null || true' EXIT
     openssl req -new -x509 -newkey rsa:3072 -nodes -sha256 -days 90 \
-      -subj '/CN=Omega Cast RC46 TEST ONLY - Unverified Publisher' \
+      -subj '/CN=Omega Cast RC47 TEST ONLY - Unverified Publisher' \
       -addext basicConstraints=critical,CA:FALSE -addext keyUsage=critical,digitalSignature \
       -addext extendedKeyUsage=codeSigning -keyout "$SIGN_DIR/key.pem" -out "$SIGN_DIR/test.pem"
     ;;
@@ -52,9 +52,9 @@ bash packaging/sign.sh "$payload/OmegaReplay.dll"
 cp "$work/vpx-src/LICENSE" "$payload/licenses/libvpx-LICENSE.txt"
 cp "$work/vpx-src/PATENTS" "$payload/licenses/libvpx-PATENTS.txt"
 python3 packaging/manifest.py "$payload" > "$work/remove.nsh"
-makensis -V2 "-DSIGNER=$PWD/packaging/sign.sh" "-DOUTFILE=$PWD/deliverables/Omega-Cast-Setup-RC46-x64.exe" "-DMANIFEST=$work/remove.nsh" "-DPAYLOAD=$payload" "-DRUNTIME=$DEPS/MicrosoftEdgeWebView2RuntimeInstallerX64.exe" packaging/installer.nsi
-bash packaging/sign.sh deliverables/Omega-Cast-Setup-RC46-x64.exe
+makensis -V2 "-DSIGNER=$PWD/packaging/sign.sh" "-DOUTFILE=$PWD/deliverables/Omega-Cast-Setup-RC47-x64.exe" "-DMANIFEST=$work/remove.nsh" "-DPAYLOAD=$payload" "-DRUNTIME=$DEPS/MicrosoftEdgeWebView2RuntimeInstallerX64.exe" packaging/installer.nsi
+bash packaging/sign.sh deliverables/Omega-Cast-Setup-RC47-x64.exe
 if [[ "$SIGN_MODE" == test ]]; then
-  cp "$SIGN_DIR/test.pem" deliverables/RC46-test.pem
+  cp "$SIGN_DIR/test.pem" deliverables/RC47-test.pem
 fi
-sha256sum deliverables/Omega-Cast-Setup-RC46-x64.exe > deliverables/SHA256SUMS-RC46.txt
+sha256sum deliverables/Omega-Cast-Setup-RC47-x64.exe > deliverables/SHA256SUMS-RC47.txt

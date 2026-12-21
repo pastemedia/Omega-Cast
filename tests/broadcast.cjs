@@ -98,12 +98,14 @@ const { chromium } = require('playwright'),
         home();hd.seconds=10;armDisk()`)
       await p.waitForFunction('hd.capture?.pictures>=2')
       let previous=await run('chunks[3].length')
-      for (let i=0;i<9;i++) {
+      const intervals=Number(process.env.REPLAY_STRESS_INTERVALS || 18)
+      assert(Number.isSafeInteger(intervals) && intervals>=9)
+      for (let i=0;i<intervals;i++) {
         await p.waitForTimeout(10000)
         const state=await run(`({active:active.get('3')===window.stressJob,chunks:chunks[3].length,
           clips:hd.clips.length,health:hd.capture?.rec.health.report(performance.now()),error:hd.error})`)
         console.log(JSON.stringify(state))
-        assert(state.active && state.chunks>previous && state.health)
+        assert(state.active && state.chunks>previous && state.health && !state.error)
         previous=state.chunks
       }
       await run('clearInterval(window.stressTimer);stopDisk()')

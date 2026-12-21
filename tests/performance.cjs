@@ -36,6 +36,33 @@ const { chromium } = require('playwright'),
     await p.waitForFunction('media.length===6&&media.every(m=>m.naturalWidth)')
     const click = (name) =>
       p.locator('#content').getByRole('button', { name, exact: true }).click()
+    const mixResult = await run(() => {
+      const original = {scenes:P.scenes,program:P.program,wall:P.wall,width:P.width,height:P.height}
+      const previous = {stats,wallMode,outputBuffer,transition}
+      const header = new Int32Array(16), pixels = new Uint8Array(4+8*320*180)
+      try {
+        Object.assign(P,{scenes:[{src:0},{src:1}],program:0,wall:-1,width:320,height:180})
+        stats={backend:'GPU',skipped:0}
+        wallMode='Live'
+        outputBuffer={header,pixels}
+        transition={target:1,start:performance.now()-500,duration:1000,effect:'Wipe'}
+        drawOutputs(false)
+        const first=header[1]>>>16
+        const different=pixels.slice(4,4+320*180*4).some((v,i)=>v!==pixels[i+4+320*180*4])
+        header[0]=0
+        drawOutputs(false)
+        const pair=outputBuffer.pairId
+        header[0]=0
+        transition=null
+        drawOutputs(false)
+        return [first,different,pair,stats.mixFrames,header[1],header[2]]
+      } finally {
+        Object.assign(P,original)
+        ;({stats,wallMode,outputBuffer,transition}=previous)
+        led.cached=null
+      }
+    })
+    assert.deepEqual(mixResult,[2,true,1,2,320,180])
     const pacing = await run(() => {
       const counts = [24, 25, 30, 50, 60].map((fps) => {
         const clock = new FramePacer()

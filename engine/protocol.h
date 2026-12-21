@@ -22,6 +22,18 @@ static_assert(sizeof(Header)==64 && offsetof(Header,stop)==20 && offsetof(Header
 constexpr bool valid(std::uint32_t width, std::uint32_t height) {
     return width>=64 && width<=maxEdge && height>=64 && height<=maxEdge;
 }
+// In a mixed frame the high halves encode effect and Q16 progress.
+// The payload is a nonzero pair ID followed by two complete RGBA images.
+struct Layout {
+    std::uint32_t width, height, effect, progress;
+    constexpr bool fits() const {
+        return valid(width,height) && (effect==0 ? progress==0 :
+            effect<=3 && 4+8ULL*width*height<=capacity-sizeof(Header));
+    }
+};
+constexpr Layout layout(std::uint32_t w,std::uint32_t h) {
+    return {w&65535,h&65535,w>>16,h>>16};
+}
 constexpr std::uint64_t watchdogMs = 1200;
 constexpr bool expired(std::uint64_t age) { return age >= watchdogMs; }
 constexpr Mode output(std::uint32_t request, std::uint64_t staleMs, bool emergency) {

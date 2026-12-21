@@ -159,6 +159,11 @@ function recordPerformance(fps, now = Date.now(), intervalMs = null) {
   adaptPreviews(outputs, machine)
   const sample = {
     outputs,
+    availableMiB: machine?.availableMiB ?? null,
+    replayFps: hd.capture?.rec?.health?.fps ?? null,
+    replayTarget: hd.capture?.rec?.health?.target ?? null,
+    wallMix: stats.mixFrames || 0,
+    replayViews: hd.capture?.views?.length || 0,
     previewMode,
     pressure: framePacer.pressure,
     time: now,
@@ -242,12 +247,40 @@ function showFrameHealth(s) {
     '</tbody></table><small>Changes since the last sample. Repeats can be intentional. A dash means unavailable or awaiting a baseline.</small>' : ''
 }
 
+// Require a continuous sample window before reporting stable output.
+function productionCheck(data) {
+  const recent=data.slice(-30), last=recent.at(-1)
+  if (!last) return 'Collecting performance samples'
+  if (last.latches) return 'Blackout latched · Check the display before releasing it'
+  if (last.retrying || last.stalled) return 'Output interrupted · Check the broadcast monitor'
+  if (last.availableMiB!=null && last.availableMiB<1024)
+    return 'Low available RAM · Close unused applications and retest'
+  if (last.replayViews && recent.slice(-3).filter(s=>s.replayFps!=null &&
+      s.replayFps<s.replayTarget*.8).length===3)
+    return 'Replay below target · Try fewer angles or a different encoder'
+  if (recent.some(s=>s.outputs.some(o=>o.newDrops || o.newSkips || o.newReplaced)))
+    return 'Recent frame loss · Check output timing and encoder load'
+  if (recent.filter(s=>s.fps<s.target*.9 || s.slowest!=null && s.slowest<.95).length>=3)
+    return 'Sustained load · Reduce preview work or replay angles and retest'
+  if (!last.outputs.length) return 'No active encoder · Rehearse with the intended outputs'
+  const routes=s=>s.outputs.map(o=>o.slot).join(',')
+  if (recent.length<30 || recent.some((s,i)=>s.retrying || s.stalled || s.latches ||
+      s.intervalMs==null || s.intervalMs>2000 || s.intervalMs<500 ||
+      (i && s.time-recent[i-1].time>2000) || routes(s)!==routes(last) ||
+      s.outputs.some(o=>!o.reporting || o.ageMs==null || o.ageMs>5500)))
+    return 'Awaiting 30 consecutive samples with encoder reports'
+  return 'Output reports stable for 30 samples · Verify the receiver separately'
+}
 function refreshPerformance() {
   if (!$('performanceSummary')) return
   showPreviewStatus()
   const data = performanceHistory,
     s = data.at(-1)
   if (!s) return
+  $('productionCheck').textContent = productionCheck(data) +
+    ' · Available RAM ' + (s.availableMiB==null?'—':s.availableMiB+' MiB') +
+    ' · Replay views ' + s.replayViews + (s.replayFps==null?'':' at '+s.replayFps.toFixed(1)+' fps') +
+    ' · Wall A D3D mix submissions ' + s.wallMix
   showFrameHealth(s)
   const pct = (v) => (v == null ? '—' : v + '%')
   const peak = (k) => Math.max(...data.map((x) => x[k]))
@@ -339,6 +372,7 @@ function performancePanel() {
   modal(
     'Performance · Last five minutes',
     '<div class="directorReadout" id="performanceSummary">Collecting samples…</div>' +
+      '<p class="notice" id="productionCheck"></p>' +
       '<section id="frameHealth"><strong id="frameCost"></strong><p id="frameLoss"></p>' +
       '<div id="phaseCosts"></div><small>Bars show average main-thread time. P95 covers 95% of measured frames. Timings exclude GPU completion and platform delivery.</small>' +
       '<p id="frameAdvice" class="notice" hidden></p></section><strong id="recentLoss"></strong><div id="outputLoss"></div>' +

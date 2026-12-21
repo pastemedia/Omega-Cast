@@ -17,11 +17,12 @@ sealed class SystemLoad : IDisposable
     [DllImport("pdh.dll")] static extern uint PdhGetFormattedCounterValue(IntPtr counter, uint format, IntPtr type, out Value value);
     [DllImport("pdh.dll")] static extern uint PdhGetFormattedCounterArrayW(IntPtr counter, uint format, ref uint size, out uint count, IntPtr items);
     [DllImport("pdh.dll")] static extern uint PdhCloseQuery(IntPtr query);
-    IntPtr query, cpu, gpu;
+    IntPtr query, cpu, gpu, memory;
     public SystemLoad()
     {
         if (PdhOpenQueryW(IntPtr.Zero, 0, out query) != 0) return;
         PdhAddEnglishCounterW(query, @"\Processor(_Total)\% Processor Time", 0, out cpu);
+        PdhAddEnglishCounterW(query, @"\Memory\Available MBytes", 0, out memory);
         PdhAddEnglishCounterW(query, @"\GPU Engine(*)\Utilization Percentage", 0, out gpu);
     }
     double? GpuPeak()
@@ -51,14 +52,17 @@ sealed class SystemLoad : IDisposable
     }
     public object Read()
     {
-        double? processor = null, peak = null;
+        double? processor = null, peak = null, availableMiB = null;
         if (query != IntPtr.Zero && PdhCollectQueryData(query) == 0)
         {
             if (cpu != IntPtr.Zero && PdhGetFormattedCounterValue(cpu,FormatDouble,IntPtr.Zero,out var v)==0 && v.Status<=1 && double.IsFinite(v.Number))
                 processor = Math.Round(v.Number);
+            if (memory != IntPtr.Zero && PdhGetFormattedCounterValue(memory,FormatDouble,IntPtr.Zero,out var m)==0 &&
+                m.Status<=1 && double.IsFinite(m.Number) && m.Number>=0)
+                availableMiB = Math.Round(m.Number);
             peak = GpuPeak();
         }
-        return new { type="systemLoad", processor, peak };
+        return new { type="systemLoad", processor, peak, availableMiB };
     }
     public void Dispose() { if (query != IntPtr.Zero) PdhCloseQuery(query); query = IntPtr.Zero; }
 }

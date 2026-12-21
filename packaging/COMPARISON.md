@@ -1,4 +1,4 @@
-# Omega Cast RC46 · Operator workflow comparison
+# Omega Cast RC47 · Operator workflow comparison
 
 This review compares documented features with RC1 source behaviour. It does not benchmark encoding speed or rank competitors by reliability.
 
@@ -397,3 +397,13 @@ These are workflow comparisons. Physical Windows capture, sustained 30 fps and c
 | ProPresenter display isolation | Pitched Direct3D uploads | Streams aligned hardware texture rows, retaining the ordinary copy for software, narrow or unaligned mappings |
 
 The assessment covers operator features. The recovery can leave a recording gap. Hardware throughput, uninterrupted failover and product-to-product performance remain unverified.
+
+## RC47 workflow review
+
+| Reference workflow | RC46 limitation | RC47 change | Remaining verification |
+|---|---|---|---|
+| OBS Studio rendering and encoder statistics | Operators had to correlate separate counters | Performance prioritizes blackout, interrupted jobs, memory pressure, replay cadence and encoder loss | Rehearse with real Windows counters and platform feedback |
+| vMix multicamera replay | Repainted unchanged camera pictures and created nested WebM Blobs | Reuses eligible camera frames and builds one Blob per exported segment | Three-angle software capture remains slow on the test host |
+| ProPresenter audience output | Wall A received a flattened transition every frame | D3D11 retains two eligible stills and mixes them before calibration | Verify physical scanout and failover on the intended display |
+
+Subjective score for the specific rendering, replay and rehearsal workflow rose from 8.4 to 8.5 out of 10. Pixel readback, lower allocation counts and actionable checks improve confidence. The narrow GPU path and low multicamera frame rate limit the gain. These are feature comparisons, without side-by-side performance measurements of competing software.

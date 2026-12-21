@@ -192,6 +192,8 @@ function drawOutputs(tilesDue = true) {
   const c = led.getContext('2d'),
     w = P.width,
     h = P.height
+  const mix=wallMix(transition)
+  if (mix) return submitFrame(false,mix)
   if (wallMode === 'Live') drawWall(led, 0)
   else if (wallMode === 'Stage') stageView(c, w, h)
   else if (wallMode === 'Hold' && hold) c.drawImage(hold, 0, 0, w, h)
@@ -942,7 +944,7 @@ native?.addEventListener('message', ({ data: d }) => {
       toast(d.text)
       break
     case 'systemLoad':
-      systemSample = { time: Date.now(), cpu: d.processor, gpu: d.peak }
+      systemSample = { time: Date.now(), cpu: d.processor, gpu: d.peak, availableMiB: d.availableMiB }
       if ($('machine'))
         $('machine').textContent =
           'System CPU ' +
