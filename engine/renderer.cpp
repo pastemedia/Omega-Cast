@@ -72,7 +72,7 @@ struct Pipeline {
         ComPtr<ID3D11ShaderResourceView> view;
         UINT width=0,height=0;
     } base, incoming;
-    UINT pairId=0;
+    UINT layerIds[2]{};
     float blend=0,oldBlend=0;
     bool software=false;
     UINT oldMode=~0u,oldGain=0,oldGamma=0;
@@ -159,18 +159,22 @@ struct Pipeline {
         if(!f.fits())throw HRESULT(E_INVALIDARG);
         if(!f.effect){
             blend=0;
-            pairId=0;
+            layerIds[0]=layerIds[1]=0;
             incoming=Layer{};
             uploadLayer(base,f.width,f.height,data);
             return;
         }
         const auto* words=static_cast<const UINT*>(data);
-        const UINT id=words[0];
-        if(!id)throw HRESULT(E_INVALIDARG);
-        if(id!=pairId || f.width!=base.width || f.height!=base.height){
-            uploadLayer(base,f.width,f.height,words+1);
-            uploadLayer(incoming,f.width,f.height,words+1+f.width*f.height);
-            pairId=id;
+        // A camera transition can change one layer independently. The
+        // producer retains both images until the renderer releases pending.
+        if(!words[0] || !words[1])throw HRESULT(E_INVALIDARG);
+        for(UINT i=0;i<2;i++){
+            Layer& layer=i?incoming:base;
+            const UINT id=words[i];
+            if(id!=layerIds[i] || layer.width!=f.width || layer.height!=f.height){
+                uploadLayer(layer,f.width,f.height,words+2+i*f.width*f.height);
+                layerIds[i]=id;
+            }
         }
         blend=float(f.effect)+float(f.progress)/131070.f;
     }

@@ -103,39 +103,53 @@ function wallMix(t) {
       multiview || $('led') || P.wall>=0 || P.maps[0].enabled ||
       fade || fadeTarget || replay.play || hd.player?.air || presentation.live ||
       onAir.size || pluginLive || score.live || gfxSlots[2].some(Boolean) ||
-      4+8*led.width*led.height>outputBuffer.pixels.length) return null
+      8+8*led.width*led.height>outputBuffer.pixels.length) return null
   const effect=['','Fade','Wipe','Barn doors'].indexOf(t.effect)
   if (effect<1 || !(t.duration>0)) return null
   const scenes=[P.scenes[P.program],P.scenes[t.target]]
-  if (!scenes.every(s=>media[s?.src] instanceof HTMLImageElement && replayStill(s))) return null
+  const sources=scenes.map(s=>media[s?.src])
+  const keys=scenes.map((s,i)=>{
+    const m=sources[i]
+    if (m instanceof HTMLImageElement) return replayStill(s)
+    if (!(m instanceof HTMLVideoElement) || m.readyState<2 || m.seeking ||
+        !m.videoWidth || !m.videoHeight || splitScene(s) || s.style>=18 ||
+        s.design || s.green || s.draftLook || cameraLook(P.sources[s.src]?.look) ||
+        s.pip>=0 || s.bg>=0) return null
+    // Without frame counters the safe fallback is to refresh every tick.
+    return replayStill(s) || false
+  })
+  if (keys.includes(null)) return null
   // A canvas fade applies opacity separately to art and source. Only
   // flatten single-image fades. Wipes can include static titles.
   if (effect===1 && (scenes[1].title || scenes[1].sub)) return null
   const linear=Math.max(0,Math.min(1,(performance.now()-t.start)/t.duration))
   const progress=effect===3?linear*linear*(3-2*linear):linear
   return {t,effect,scenes,progress:Math.round(progress*65535),
-    key:JSON.stringify([P.fit,led.width,led.height,...scenes.map(replayStill)])}
+    sources,keys,fit:P.fit,width:led.width,height:led.height}
 }
 function submitMix(port,mix) {
   const {width,height}=led, {pixels,header}=port
-  if (port.mix?.t!==mix.t || port.mix.key!==mix.key) {
-    const c=led.getContext('2d')
-    led.cached=null
-    port.last=null
-    port.mix=null
-    for (let i=0;i<2;i++) {
-      if (i && mix.effect===1) c.clearRect(0,0,width,height)
-      else {
-        c.fillStyle='black'
-        c.fillRect(0,0,width,height)
-      }
-      paint(c,mix.scenes[i],width,height,P.fit)
-      pixels.set(c.getImageData(0,0,width,height).data,4+i*width*height*4)
+  const old=port.mix
+  const same=old?.t===mix.t && old.fit===mix.fit && old.width===width && old.height===height
+  const ids=new DataView(pixels.buffer,pixels.byteOffset,8)
+  const c=led.getContext('2d')
+  led.cached=null
+  port.last=null
+  port.mix=null
+  for (let i=0;i<2;i++) {
+    if (same && mix.keys[i] && old.keys[i]===mix.keys[i] && old.sources[i]===mix.sources[i]) continue
+    if (i && mix.effect===1) c.clearRect(0,0,width,height)
+    else {
+      c.fillStyle='black'
+      c.fillRect(0,0,width,height)
     }
-    port.pairId=((port.pairId+1)>>>0)||1
-    new DataView(pixels.buffer,pixels.byteOffset,4).setUint32(0,port.pairId,true)
-    port.mix=mix
+    paint(c,mix.scenes[i],width,height,P.fit)
+    pixels.set(c.getImageData(0,0,width,height).data,8+i*width*height*4)
+    port.layerId=((port.layerId+1)>>>0)||1
+    ids.setUint32(4*i,port.layerId,true)
+    stats.mixUploads=(stats.mixUploads||0)+1
   }
+  port.mix=mix
   // The payload remains intact across progress-only updates and device resets.
   header[1]=width|(mix.effect<<16)
   header[2]=height|(mix.progress<<16)

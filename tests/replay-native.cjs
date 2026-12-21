@@ -15,6 +15,14 @@ const run=s=>vm.runInContext(s,host)
 function message(data) {native.dispatchEvent(new MessageEvent('message',{data}))}
 ;(async()=>{
   assert.equal((await run('replayVideoConfig()')).codec,'vp09.00.40.08')
+  const original=host.VideoEncoder
+  host.VideoEncoder={isConfigSupported:async()=>({supported:true})}
+  host.navigator={mediaCapabilities:{encodingInfo:async({video})=>({
+    supported:true,smooth:true,powerEfficient:video.contentType==='video/VP9'})}}
+  assert.equal((await run('replayVideoConfig()')).codec,'vp09.00.40.08')
+  host.navigator.mediaCapabilities.encodingInfo=async()=>{throw Error('no profile')}
+  assert.equal((await run('replayVideoConfig()')).codec,'vp8')
+  host.VideoEncoder=original
   message({type:'info',replayNative:true})
   assert.equal((await run('hd.nativeMode=true;replayVideoConfig()')).native,true)
   run('let chunks=[],errors=[],slot=new NativeReplayVideo({output:c=>chunks.push(c),error:e=>errors.push(e)})')

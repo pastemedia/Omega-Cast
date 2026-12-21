@@ -39,7 +39,7 @@ const { chromium } = require('playwright'),
     const mixResult = await run(() => {
       const original = {scenes:P.scenes,program:P.program,wall:P.wall,width:P.width,height:P.height}
       const previous = {stats,wallMode,outputBuffer,transition}
-      const header = new Int32Array(16), pixels = new Uint8Array(4+8*320*180)
+      const header = new Int32Array(16), pixels = new Uint8Array(8+8*320*180)
       try {
         Object.assign(P,{scenes:[{src:0},{src:1}],program:0,wall:-1,width:320,height:180})
         stats={backend:'GPU',skipped:0}
@@ -48,10 +48,10 @@ const { chromium } = require('playwright'),
         transition={target:1,start:performance.now()-500,duration:1000,effect:'Wipe'}
         drawOutputs(false)
         const first=header[1]>>>16
-        const different=pixels.slice(4,4+320*180*4).some((v,i)=>v!==pixels[i+4+320*180*4])
+        const different=pixels.slice(8,8+320*180*4).some((v,i)=>v!==pixels[i+8+320*180*4])
         header[0]=0
         drawOutputs(false)
-        const pair=outputBuffer.pairId
+        const pair=outputBuffer.layerId
         header[0]=0
         transition=null
         drawOutputs(false)
@@ -62,7 +62,56 @@ const { chromium } = require('playwright'),
         led.cached=null
       }
     })
-    assert.deepEqual(mixResult,[2,true,1,2,320,180])
+    assert.deepEqual(mixResult,[2,true,2,2,320,180])
+    const cameraResult=await run(async()=>{
+      const frame=surface(1920,1080), c=frame.getContext('2d')
+      c.fillStyle='red'
+      c.fillRect(0,0,1920,1080)
+      const m=document.createElement('video')
+      m.muted=true
+      m.srcObject=frame.captureStream(30)
+      await m.play()
+      const original=media[1], scene={src:1}, view={scene}
+      const cap={rec:{native:false}}
+      const read=input=>{
+        const small=surface(1,1).getContext('2d')
+        small.drawImage(input,0,0,1,1)
+        return small.getImageData(0,0,1,1).data[0]
+      }
+      try {
+        media[1]=m
+        P.scenes.push(scene)
+        const camera=replayInput(cap,view,frame)
+        const direct=camera===m && !view.canvas
+        const program=replayInput(cap,{},frame)===frame
+        const shot=new VideoFrame(camera,{timestamp:1,alpha:'discard'})
+        const red=read(shot)
+        shot.close()
+        const t={target:P.scenes.length-1,start:performance.now(),duration:500,effect:'Wipe'}
+        const old={stats,outputBuffer,wallMode}
+        let mix
+        try {
+          stats={backend:'GPU'}
+          outputBuffer={pixels:new Uint8Array(8+8*led.width*led.height)}
+          wallMode='Live'
+          mix=!!wallMix(t)
+        } finally { ;({stats,outputBuffer,wallMode}=old) }
+        scene.zoom=105
+        const transformed=replayInput(cap,view,frame)===view.canvas
+        scene.zoom=100
+        cap.rec.native=true
+        const nativeCanvas=replayInput(cap,view,frame)===view.canvas
+        cap.black=true
+        const black=replayInput(cap,view,frame)
+        return [direct,program,red>245,mix,transformed,nativeCanvas,
+          read(black)===0 && replayInput(cap,{},frame)===black]
+      } finally {
+        media[1]=original
+        P.scenes.pop()
+        m.srcObject.getTracks().forEach(track=>track.stop())
+      }
+    })
+    assert.deepEqual(cameraResult,Array(7).fill(true))
     const pacing = await run(() => {
       const counts = [24, 25, 30, 50, 60].map((fps) => {
         const clock = new FramePacer()

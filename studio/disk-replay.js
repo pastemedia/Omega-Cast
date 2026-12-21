@@ -206,7 +206,7 @@ async function armDisk(recovery=null) {
   if ((!window.VideoEncoder && !(hd.nativeMode && nativeReplayAvailable)) || !window.AudioEncoder)
     return toast('Full HD replay requires WebCodecs')
   resume()
-  const cap=hd.capture={canvas:surface(1920,1080),show:P.name,start:performance.now()}
+  const cap=hd.capture={show:P.name,start:performance.now()}
   hd.error=''
   hd.notice=recovery?.notice || ''
   try {
@@ -217,8 +217,8 @@ async function armDisk(recovery=null) {
     if (hd.capture!==cap) return
     const scenes=recovery?.scenes ?? (hd.multi?replay.angles.filter(Boolean):[])
     if (hd.multi && !scenes.length) throw Error('Select scenes in Replay angles first')
-    cap.views=[{canvas:cap.canvas,name:'Program'},...scenes.map(scene=>({
-      scene,name:scene.name,canvas:surface(1920,1080)
+    cap.views=[{name:'Program'},...scenes.map(scene=>({
+      scene,name:scene.name
     }))]
     cap.encoderLabel=config.gpu?device+(config.backend==='qsv'?' · VP9':' · AV1'):config.native?'C++ VP8':config.hardwareAcceleration==='prefer-hardware'?
       'GPU preferred · '+(config.codec==='vp8'?'VP8':'VP9'):'Auto · VP8'
@@ -348,11 +348,7 @@ function finishDisk(keep=false,stop=false,discard=false,cue=false,boundary=null)
   if (cue) clip.cueGeneration=++hd.generation
   cap.draining=stop
   const cut=cap.rec.cut(end,stop)
-  const thumbs=cap.views.map(view=>{
-    const thumb=surface(192,108)
-    thumb.getContext('2d').drawImage(view.canvas,0,0,192,108)
-    return thumb.toDataURL('image/jpeg',.75)
-  })
+  const thumbs=cap.views.map(view=>view.thumb.toDataURL('image/jpeg',.75))
   hd.pending++
   storeSegment(cap,clip,cut,thumbs)
   if (stop) releaseDisk(cap)
@@ -484,6 +480,54 @@ function replayStill(scene) {
   if (!(m instanceof HTMLImageElement) || !m.complete || !m.naturalWidth) return null
   return JSON.stringify([revision,scene,m.currentSrc,m.naturalWidth,m.naturalHeight])
 }
+// Borrow Program synchronously. Both encoders snapshot before the next
+// overlay is painted. Never borrow the on-air canvas during a fade to black.
+function replayInput(cap,view,program) {
+  view.direct=false
+  if (cap.black) {
+    if (!cap.blackFrame) {
+      cap.blackFrame=surface(1920,1080)
+      const c=cap.blackFrame.getContext('2d')
+      c.fillStyle='black'
+      c.fillRect(0,0,1920,1080)
+    }
+    return cap.blackFrame
+  }
+  const scene=view.scene
+  if (!scene && program.width===1920 && program.height===1080) {
+    view.direct=true
+    return program
+  }
+  if (scene) {
+    const index=P.scenes.indexOf(scene)
+    if (index<0 || missing(index)) throw Error('Replay angle unavailable · '+view.name)
+    const m=media[scene.src]
+    // Only unchanged, opaque capture tracks can bypass all canvas transforms.
+    if (!cap.rec.native && m instanceof HTMLVideoElement && m.readyState>=2 &&
+        m.videoWidth===1920 && m.videoHeight===1080 && m.srcObject?.active &&
+        !scene.title && !scene.sub && !scene.design && !(scene.style>=18) &&
+        !(scene.bg>=0) && !(scene.pip>=0) && !scene.green && !scene.draftLook &&
+        !cameraLook(P.sources[scene.src]?.look) && !scene.rotation && !scene.x && !scene.y &&
+        (scene.zoom||100)===100 && (scene.opacity??100)===100 && (scene.bright||100)===100) {
+      view.direct=true
+      return m
+    }
+    const signature=replayStill(scene)
+    if (signature && view.source===m && view.still===signature) return view.canvas
+    view.source=signature?m:null
+    view.still=signature
+  }
+  view.canvas ??= surface(1920,1080)
+  const c=view.canvas.getContext('2d')
+  c.save()
+  try {
+    c.fillStyle='black'
+    c.fillRect(0,0,1920,1080)
+    if (scene) paint(c,scene,1920,1080)
+    else c.drawImage(program,0,0,1920,1080)
+  } finally {c.restore()}
+  return view.canvas
+}
 function diskFrame(canvas,c,w,h) {
   const cap=hd.capture, p=hd.player
   const now=performance.now()
@@ -501,27 +545,18 @@ function diskFrame(canvas,c,w,h) {
         cap.gaps++
         cap.rec.health.blocked()
       } else {
-        for (const view of cap.views) {
-          const signature=cap.black?null:replayStill(view.scene)
-          if (signature && view.source===media[view.scene.src] && view.still===signature && P.scenes.includes(view.scene) &&
-              !missing(P.scenes.indexOf(view.scene))) continue
-          view.source=signature?media[view.scene.src]:null
-          view.still=signature
-          const context=view.canvas.getContext('2d')
-          context.save()
-          try {
-            context.fillStyle='black'
-            if (cap.black) context.fillRect(0,0,1920,1080)
-            else if (!view.scene) context.drawImage(canvas,0,0,1920,1080)
-            else {
-              const index=P.scenes.indexOf(view.scene)
-              if (index<0 || missing(index)) throw Error('Replay angle unavailable · '+view.name)
-              context.fillRect(0,0,1920,1080)
-              paint(context,view.scene,1920,1080)
-            }
-          } finally {context.restore()}
+        cap.surfaces ??= Array(cap.views.length)
+        for (let i=0;i<cap.views.length;i++) {
+          const view=cap.views[i]
+          const input=replayInput(cap,view,canvas)
+          cap.surfaces[i]=input
+          // Capture a representative frame before on-air graphics are added.
+          if (!cap.pictures || view.wasBlack!==cap.black) {
+            view.thumb ??= surface(192,108)
+            view.thumb.getContext('2d').drawImage(input,0,0,192,108)
+            view.wasBlack=cap.black
+          }
         }
-        cap.surfaces ??= cap.views.map(view=>view.canvas)
         if (cap.rec.picture(cap.surfaces,stamp)) {
           cap.pictures++
           const r=cap.request

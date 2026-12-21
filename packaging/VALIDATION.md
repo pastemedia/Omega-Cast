@@ -1,3 +1,38 @@
+# RC48 validation record
+
+Installer SHA-256
+
+`d2f0536e20288c51dd7737051d02a91d45fd5a6dc0f1c3cef8f05e0bca31f46e`
+
+Test certificate
+
+`sha256 Fingerprint=22:22:E7:F4:63:CB:3C:A6:12:C5:43:FC:99:F6:EB:6B:6C:6E:93:B5:5D:9E:5C:6C:49:DC:C7:0E:6C:67:8C:3E`
+
+- The test-signed installer passed extraction and payload comparison. Six Authenticode signatures verified against the temporary test certificate. Wine with simulated WebView2 registration installed RC47, upgraded it to RC48 and removed RC48. The native protocol and wire tests ran during the Windows cross-build.
+- The workspace, sports, replay, director, interface, hardware, audio, audio production and performance regression suites passed.
+- The software transport decoded 12 VP9 and 12 AV1 frames. Chromium cued an AV1 clip from the software fixture and FFmpeg decoded the exported 1080p WebM with Opus. The simulated bridge tested NVIDIA mid-recording failure, fresh CPU capture, and Intel and AMD startup rejection. These checks do not establish performance with the physical devices.
+- All 112 texture upload layout cases passed, including alignment, driver padding, software fallback and guard bytes. The native Direct3D renderer cross-compiled. No physical display or GPU timings were available.
+- Ten Direct3D pixel checks passed under Wine on a virtual display, including changing one texture while retaining the other. Chromium checked a live 1080p canvas capture stream, direct WebCodecs input, transforms, shared blackout and native fallback. The direct path avoids an intermediate 1920 × 1080 RGBA canvas per qualifying input. Internal browser and driver copies were not measured. Profile probes were simulated.
+- The same Chromium broadcast job advanced at all 720 checkpoints over 7217.9 seconds. A local FFmpeg process consumed the live Matroska stream and decoded 165,230 video frames over 7221.27 media seconds. All six retained replay clips passed coverage checks. Replay averaged 14.02 fps with 16,199 busy skips. Sender telemetry was simulated. No platform or network delivery was tested. Other tests and the Windows cross-build shared this four-core host during part of the run.
+
+[All 720 ten-second samples](RC48-endurance.csv)
+
+- Chromium kept all three video encoder instances across a cut. The test checked adjacent segment offsets, saved a frame range on an alternate view, reloaded, verified the in point and watched a take return live. FFmpeg decoded six exported files and checked dimensions, opening keyframes, distinct sample pictures, audio and frame timing within each set.
+
+3 unique angles, identical PCM and timestamps, 8 frames, 1.8 fps
+3 unique angles, identical PCM and timestamps, 19 frames, 4.2 fps
+
+Three separate Program-only recordings checked with a synthetic flash and tone. Positive offset means that audio followed the flash.
+
+1920x1080 VP8, stereo 48 kHz Opus. Flash 1.056s, tone 1.066s, audio offset +10.2 ms
+Last packet separation 60.0 ms, 10.0 fps
+1920x1080 VP8, stereo 48 kHz Opus. Flash 1.028s, tone 1.037s, audio offset +8.9 ms
+Last packet separation 58.0 ms, 10.4 fps
+1920x1080 VP8, stereo 48 kHz Opus. Flash 1.247s, tone 1.296s, audio offset +48.6 ms
+Last packet separation 50.0 ms, 5.1 fps
+
+The flash and multicamera tests used sample scenes, Chromium on a virtual Linux host and automatic encoder selection. They cannot verify Windows GPU acceleration, moving camera synchronization, frame-exact playout, uninterrupted long recordings or performance on real broadcast hardware. Use the installer for controlled rehearsals only.
+
 # RC47 validation record
 
 Installer SHA-256

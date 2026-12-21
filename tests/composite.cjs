@@ -27,14 +27,14 @@ const env=vm.createContext({
 const run=code=>vm.runInContext(code,env)
 run(source('native'))
 run(source('disk-replay').split('function replayStill')[1].split('function diskFrame')[0].replace(/^/,'function replayStill'))
-run('stats.backend="GPU";outputBuffer={header:new Int32Array(16),pixels:new Uint8Array(4+8*64*64)}')
+run('stats.backend="GPU";outputBuffer={header:new Int32Array(16),pixels:new Uint8Array(8+8*64*64)}')
 const port=run('outputBuffer'), h=port.header
 const send=()=>run('submitFrame(false,wallMix(transition))')
 send()
 assert.equal(h[1]>>>16,1)
 assert.equal(h[2]>>>16,32768)
-assert.equal(port.pixels[4],1)
-assert.equal(port.pixels[4+64*64*4],2)
+assert.equal(port.pixels[8],1)
+assert.equal(port.pixels[8+64*64*4],2)
 now=750
 send()
 assert.equal(h[2]>>>16,32768) // busy
@@ -46,7 +46,7 @@ env.revision++
 h[0]=0
 send()
 assert.equal(reads,4)
-assert.equal(port.pairId,2)
+assert.equal(port.layerId,4)
 for (const change of ['multiview=true','P.maps[0].enabled=true','score.live=true',
   'stats.backend="WARP"','led.width=4096','transition.effect="Iris"']) {
   const key=change.split('=')[0], old=run(key)
@@ -55,13 +55,25 @@ for (const change of ['multiview=true','P.maps[0].enabled=true','score.live=true
   run(key+'='+JSON.stringify(old))
 }
 env.media[1]=new HTMLVideoElement()
-assert.equal(run('wallMix(transition)'),null)
+env.media[1].videoWidth=1920
+env.media[1].videoHeight=1080
+h[0]=0
+send()
+assert.equal(reads,5)
+h[0]=0
+send()
+assert.equal(reads,5)
 const key=()=>run('replayStill(P.scenes[1])')
 const before=key()
 assert(before && key()===before)
 env.media[1].frames++
+h[0]=0
+send()
+assert.equal(reads,6)
+assert.equal(port.pixels[8],3)
 assert.notEqual(before,key())
 env.media[1].seeking=true
+assert.equal(run('wallMix(transition)'),null)
 assert.equal(key(),null)
 h[0]=0
 send()

@@ -73,15 +73,26 @@ async function replayVideoConfig() {
   if (hd.nativeMode && nativeReplayAvailable) return {native:true}
   const config={codec:'vp8',width:1920,height:1080,framerate:30,
     bitrate:6500000,latencyMode:'realtime'}
+  let fallback
   for (const [codec,hardwareAcceleration] of [
     ['vp8','prefer-hardware'],['vp09.00.40.08','prefer-hardware'],['vp8','no-preference']
   ]) {
     const candidate={...config,codec,hardwareAcceleration}
     try {
-      if ((await VideoEncoder.isConfigSupported(candidate)).supported) return candidate
+      if (!(await VideoEncoder.isConfigSupported(candidate)).supported) continue
+      const probe=globalThis.navigator?.mediaCapabilities
+      if (!probe?.encodingInfo) return candidate
+      fallback ??= candidate
+      // Only advance a supported profile on positive real-time capability
+      // evidence. Keep the original preference if the API gives no answer.
+      const result=await probe.encodingInfo({type:'webrtc',video:{
+        contentType:codec==='vp8'?'video/VP8':'video/VP9',width:1920,height:1080,
+        bitrate:config.bitrate,framerate:config.framerate}})
+      if (result.supported && result.smooth && result.powerEfficient) return candidate
     } catch { /* runtime lacks this codec */ }
   }
-  throw Error('No 1080p VP8 encoder available')
+  if (fallback) return fallback
+  throw Error('No 1080p VP8 or VP9 encoder available')
 }
 
 class ReplayEncoder {

@@ -23,12 +23,12 @@ constexpr bool valid(std::uint32_t width, std::uint32_t height) {
     return width>=64 && width<=maxEdge && height>=64 && height<=maxEdge;
 }
 // In a mixed frame the high halves encode effect and Q16 progress.
-// The payload is a nonzero pair ID followed by two complete RGBA images.
+// The payload is two nonzero layer IDs followed by two complete RGBA images.
 struct Layout {
     std::uint32_t width, height, effect, progress;
     constexpr bool fits() const {
         return valid(width,height) && (effect==0 ? progress==0 :
-            effect<=3 && 4+8ULL*width*height<=capacity-sizeof(Header));
+            effect<=3 && 8+8ULL*width*height<=capacity-sizeof(Header));
     }
 };
 constexpr Layout layout(std::uint32_t w,std::uint32_t h) {

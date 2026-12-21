@@ -40,5 +40,5 @@ function replayMonitor(cap) {
   const direct=cap.rec.native ? (cap.rec.videos.every(v=>v.direct)?' · Direct copy':' · CPU copy'):''
   const latency=Math.max(...cap.rec.videos.map(v=>v.latency||0))
   el.textContent=(h.fps==null?'Measuring':h.fps.toFixed(1)+' fps')+
-    ' · Target '+h.target+' fps · Queue '+queue+' · '+h.skips+' busy skips'+direct+(latency?' · '+Math.round(latency)+' ms last frame':'')
+    ' · Target '+h.target+' fps · Queue '+queue+' · '+h.skips+' busy skips · '+cap.views.filter(v=>v.direct).length+' direct inputs'+direct+(latency?' · '+Math.round(latency)+' ms last frame':'')
 }

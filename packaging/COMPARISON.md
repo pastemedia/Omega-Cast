@@ -1,4 +1,4 @@
-# Omega Cast RC47 · Operator workflow comparison
+# Omega Cast RC48 · Operator workflow comparison
 
 This review compares documented features with RC1 source behaviour. It does not benchmark encoding speed or rank competitors by reliability.
 
@@ -407,3 +407,15 @@ The assessment covers operator features. The recovery can leave a recording gap.
 | ProPresenter audience output | Wall A received a flattened transition every frame | D3D11 retains two eligible stills and mixes them before calibration | Verify physical scanout and failover on the intended display |
 
 Subjective score for the specific rendering, replay and rehearsal workflow rose from 8.4 to 8.5 out of 10. Pixel readback, lower allocation counts and actionable checks improve confidence. The narrow GPU path and low multicamera frame rate limit the gain. These are feature comparisons, without side-by-side performance measurements of competing software.
+
+## RC48 workflow review
+
+| Reference | RC47 limitation | RC48 change | Remaining gap |
+|---|---|---|---|
+| OBS Studio | Auto codec used fixed preference order | WebCodecs support plus browser smoothness and power efficiency estimates | Benchmarks on real adapters and drivers |
+| vMix | Full HD replay staged every input in a separate canvas | Borrowed Program and eligible camera tracks, shared black frame and visible direct-input count | Sustained three-angle 1080p30 remains unverified |
+| ProPresenter | Native Wall A transitions only accepted stills | Unmapped camera and video transitions update each texture independently | Physical display validation, mapping and keyed layers |
+
+The targeted comparison covers operator workflows. No competitor was timed on this host. The three-angle sample results overlap RC47, so the tests support reduced copying but do not establish a frame-rate gain.
+
+Subjective workflow score rose from 8.5 to 8.6 out of 10. The independent layer updates, reduced staging and two-hour local continuity result support a small increase. Physical GPU performance and sustained multicamera cadence remain the main limitations.

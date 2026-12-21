@@ -1,10 +1,10 @@
-# Omega Cast 0.2.0 RC47 · Windows 11 x64
+# Omega Cast 0.2.0 RC48 · Windows 11 x64
 
 Omega Cast is a Windows studio for LED walls, camera switching, recording and simultaneous landscape and portrait live streams.
 
 **Test-signed prerelease. Windows cannot verify the publisher.**
 
-**[Download the RC47 Windows installer](https://github.com/pastemedia/Omega-Cast/releases/download/v0.2.0-rc.47/Omega-Cast-Setup-RC47-x64.exe)** · [Release notes and checksum](https://github.com/pastemedia/Omega-Cast/releases/tag/v0.2.0-rc.47) · [Comparison](packaging/COMPARISON.md) · [Validation](packaging/VALIDATION.md) · [Build guide](packaging/BUILD.md)
+**[Download the RC48 Windows installer](https://github.com/pastemedia/Omega-Cast/releases/download/v0.2.0-rc.48/Omega-Cast-Setup-RC48-x64.exe)** · [Release notes and checksum](https://github.com/pastemedia/Omega-Cast/releases/tag/v0.2.0-rc.48) · [Comparison](packaging/COMPARISON.md) · [Validation](packaging/VALIDATION.md) · [Build guide](packaging/BUILD.md)
 
 ![Omega Cast Studio](docs/studio.png)
 
@@ -12,15 +12,21 @@ This release candidate is for controlled rehearsals. Keep an independent hardwar
 
 ## Install
 
-1. Open Omega-Cast-Setup-RC47-x64.exe on a Windows 11 x64 computer with at least 3 GB free space. Close the old studio first. Setup is per user. It contains the .NET 10 runtime, Microsoft WebView2 x64 offline installer, FFmpeg 9.1, OmegaRenderer and the entire studio. Existing suitable WebView2 installations are reused. Windows provides Direct3D 11 and the graphics drivers. No separate package download is required.
-2. Launch Omega Cast from Start and open Preflight. For the first rehearsal use the sample project, no network, and an extended display without an audience. RC47 uses a self-signed Authenticode test certificate. Windows cannot confirm the publisher. Do not install the test certificate in any trust store. Observe your Windows security policies.
+1. Open Omega-Cast-Setup-RC48-x64.exe on a Windows 11 x64 computer with at least 3 GB free space. Close the old studio first. Setup is per user. It contains the .NET 10 runtime, Microsoft WebView2 x64 offline installer, FFmpeg 9.1, OmegaRenderer and the entire studio. Existing suitable WebView2 installations are reused. Windows provides Direct3D 11 and the graphics drivers. No separate package download is required.
+2. Launch Omega Cast from Start and open Preflight. For the first rehearsal use the sample project, no network, and an extended display without an audience. RC48 uses a self-signed Authenticode test certificate. Windows cannot confirm the publisher. Do not install the test certificate in any trust store. Observe your Windows security policies.
 3. Uninstall via Settings → Apps. The previous portable preview, if present, is a separate copy. Uninstall keeps project state in %LOCALAPPDATA%\OmegaCast, your recordings, Windows credentials and the shared Microsoft WebView2 runtime. Forget saved keys in Go Live or Windows Credential Manager before decommissioning a machine.
 
-## RC47 rehearsal checks
+## RC48 rehearsal checks
 
-Connect Wall A to an extended monitor and follow Program with mapping off. Take two still images with Fade, Wipe or Barn doors. On a hardware Direct3D device, the renderer can keep both images in textures and change only the transition progress. Check the **Wall A D3D mix submissions** counter in Performance. It counts submissions, not confirmed presents. Live layers, video, open LED previews, multiview, software rendering and pairs exceeding the shared buffer use the canvas path. Single-image fades require an untitled incoming image.
+Connect Wall A to an extended monitor and follow Program with mapping off. Switch between images, videos or cameras with Fade, Wipe or Barn doors. On a hardware Direct3D device, the renderer can retain both textures and refresh only layers that change. Check the **Wall A D3D mix submissions** counter in Performance. It counts submissions, not confirmed presents. Keying, live graphics, open LED previews, multiview, software rendering and pairs exceeding the shared buffer use the canvas path. Single-image fades require an untitled incoming source.
 
 Rehearse the intended streams and replay angles together. Performance highlights latched blackouts, interrupted senders, low available system RAM, slow replay and recent frame loss. Stable reports require 30 consecutive samples. Check audio, image quality and sync at the receiver independently.
+
+## Direct replay inputs
+
+The replay monitor counts direct inputs. At 1920 × 1080, Program can feed the encoder before on-air graphics. An unmodified live camera at the same size can go directly to WebCodecs. Changing the framing or adding effects restores canvas rendering. Native replay still copies pixels into shared memory. During a fade to black, every angle uses the same opaque black frame.
+
+Auto codec checks WebCodecs support and prefers a profile the browser reports as smooth and power efficient. These are estimates. Check measured cadence after arming the actual number of cameras. The adaptive target starts at 30 fps and can drop to 15 fps under load.
 
 ## Multicamera Full HD replay
 

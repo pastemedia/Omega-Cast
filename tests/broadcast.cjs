@@ -10,6 +10,8 @@ const { chromium } = require('playwright'),
       '--use-fake-ui-for-media-stream',
     ],
   })
+  const soak=process.env.BROADCAST_SOAK==='1'
+  let decoder,done,seconds=0,frames=0,failure=null
   try {
     let p = await b.newPage({
       viewport: { width: 1440, height: 960 },
@@ -31,6 +33,26 @@ const { chromium } = require('playwright'),
         ),
       }),
     )
+    if (soak) {
+      // Keep the live test bounded. Drain the actual Matroska stream into
+      // FFmpeg as the bridge receives it, without accumulating the show.
+      decoder=require('node:child_process').spawn('ffmpeg',[
+        '-v','error','-xerror','-progress','pipe:1','-threads','2','-i','pipe:0',
+        '-map','0:v:0','-map','0:a:0','-f','null','-'])
+      done=new Promise(resolve=>decoder.once('close',resolve))
+      decoder.on('error',e=>{failure=e})
+      decoder.stdin.on('error',e=>{failure=e})
+      decoder.stderr.on('data',data=>{failure=Error(data.toString())})
+      require('node:readline').createInterface({input:decoder.stdout}).on('line',line=>{
+        if (line.startsWith('out_time_us=')) seconds=Number(line.slice(12))/1e6
+        if (line.startsWith('frame=')) frames=Number(line.slice(6))
+      })
+      await p.exposeFunction('consumeChunk',data=>{
+        if (failure) throw failure
+        return new Promise((resolve,reject)=>decoder.stdin.write(Buffer.from(data,'base64'),
+          err=>err?reject(err):resolve()))
+      })
+    }
     await p.addInitScript(() => {
       const bridge = (window.chrome.webview = new EventTarget())
       window.calls = []
@@ -57,7 +79,10 @@ const { chromium } = require('playwright'),
         const {id,action,data}=msg
         if(action!=='chunk')calls.push(msg)
         if(action==='start')setTimeout(()=>reply('ready',{id}),5)
-        if(action==='chunk'){(chunks[id]??=[]).push(data);setTimeout(()=>reply('ack',{id}),5)}
+        if(action==='chunk' && id==='3' && window.consumeChunk){
+          ;(chunks[id]??={length:0}).length++
+          window.drain=(window.drain||Promise.resolve()).then(()=>consumeChunk(data)).then(()=>reply('ack',{id}))
+        } else if(action==='chunk'){(chunks[id]??=[]).push(data);setTimeout(()=>reply('ack',{id}),5)}
         if(action==='stop')setTimeout(()=>reply('stopped',{id}),5)
       }
       P.codec=5
@@ -88,7 +113,7 @@ const { chromium } = require('playwright'),
     await run("reply('systemLoad',{processor:26,peak:49})")
     assert.match(await run("$('machine').textContent"), /26%.*49%/)
     await p.screenshot({ path: '/tmp/monitor7.png' })
-    if (process.env.REPLAY_STRESS==='1') {
+    if (soak || process.env.REPLAY_STRESS==='1') {
       // The simulated sender must supply progress like FFmpeg. With no
       // reports the real 30-second watchdog intentionally replaces the job.
       await run(`window.stressJob=active.get('3')
@@ -98,12 +123,19 @@ const { chromium } = require('playwright'),
         home();hd.seconds=10;armDisk()`)
       await p.waitForFunction('hd.capture?.pictures>=2')
       let previous=await run('chunks[3].length')
-      const intervals=Number(process.env.REPLAY_STRESS_INTERVALS || 18)
+      const intervals=Number(process.env.REPLAY_STRESS_INTERVALS || (soak?720:18))
       assert(Number.isSafeInteger(intervals) && intervals>=9)
+      let decoded=0
       for (let i=0;i<intervals;i++) {
         await p.waitForTimeout(10000)
         const state=await run(`({active:active.get('3')===window.stressJob,chunks:chunks[3].length,
           clips:hd.clips.length,health:hd.capture?.rec.health.report(performance.now()),error:hd.error})`)
+        if (soak) {
+          if (failure) throw failure
+          assert(frames>decoded,'No decoded video progress')
+          decoded=frames
+          Object.assign(state,{frames,seconds})
+        }
         console.log(JSON.stringify(state))
         assert(state.active && state.chunks>previous && state.health && !state.error)
         previous=state.chunks
@@ -125,6 +157,16 @@ const { chromium } = require('playwright'),
           ),
         ),
       )
+    if (soak) {
+      await run('window.drain')
+      decoder.stdin.end()
+      assert.equal(await done,0)
+      if (failure) throw failure
+      assert(seconds>=Number(process.env.REPLAY_STRESS_INTERVALS||720)*10-3)
+      assert.equal(errors.length,0)
+      console.log('Continuous decode passed',frames,seconds)
+      return
+    }
     await save(3, '/tmp/direct7.mkv')
     assert.equal(fs.readFileSync('/tmp/direct7.mkv').readUInt32BE(), 0x1a45dfa3)
     await run('home();capture(false)')
@@ -152,6 +194,7 @@ const { chromium } = require('playwright'),
     assert.equal(errors.length, 0)
     console.log('Direct video, ISO, telemetry and SRT bridge passed')
   } finally {
+    if (decoder && decoder.exitCode==null) decoder.kill()
     await b.close()
   }
 })()
