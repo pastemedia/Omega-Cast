@@ -31,11 +31,17 @@ int wmain(int argc,wchar_t**argv){
     }
    }
  };
- auto sample=[](){
+ auto sample=[&](){
+   const auto begin=GetTickCount64();
    HDC dc=GetDC(nullptr);auto color=GetPixel(dc,64,70);ReleaseDC(nullptr,dc);
-   printf("Pixel %06lx\n",color);return color;
+   printf("Pixel %06lx mode %u latch %d sample %llu ms presents %u\n",color,
+          unsigned(h->mode),int(h->emergency),GetTickCount64()-begin,unsigned(h->presents));
+   std::fflush(stdout);
+   return color;
  };
- paint(Picture,4000);
+ for(int n=0;n<400 && !h->completedId;++n)paint(Picture,50);
+ if(!h->completedId)return 23;
+ paint(Picture,1000);
  if(std::getenv("OMEGA_SOAK")){
    for(int i=0;i<12;++i){
      auto before=h->completedId;
@@ -43,6 +49,7 @@ int wmain(int argc,wchar_t**argv){
      if(!h->presents||h->completedId==before||!h->completedMs)return 10;
    }
  }
+ printf("Startup mode %u latch %d uploads %d presents %u\n",unsigned(h->mode),int(h->emergency),int(h->presented),unsigned(h->presents));
  auto red=sample();paint(Hold,500);auto held=sample();
  paint(Bars,500);auto bars=sample();paint(Black,500);auto black=sample();
  paint(Picture,500);h->emergency=1;paint(Picture,500);auto latch=sample();
@@ -75,6 +82,31 @@ int wmain(int argc,wchar_t**argv){
  if(sample()!=0)return 15;
  paint(Picture,500);
  if(sample()!=red)return 16;
+ // Stop only the Direct3D thread while the producer remains healthy.
+ // The independent watchdog must black out a frozen red picture.
+ if(SuspendThread(pi.hThread)==DWORD(-1))return 17;
+ if(!h->pending){++h->frameId;h->pending=1;}
+ const auto queued=h->frameId;
+ const auto hung=GetTickCount64();
+ while(!h->emergency && GetTickCount64()-hung<1600){++h->heartbeat;Sleep(10);}
+ const auto stallLatch=GetTickCount64()-hung;
+ auto covered=sample();
+ while(covered!=0 && GetTickCount64()-hung<1800){++h->heartbeat;Sleep(20);covered=sample();}
+ const auto stallBlack=GetTickCount64()-hung;
+ const auto reason=h->emergency;
+ if(ResumeThread(pi.hThread)==DWORD(-1))return 18;
+ printf("Render stall latch %llu ms, black %llu ms, reason %d\n",stallLatch,stallBlack,int(reason));
+ if(reason!=4||covered!=0||stallLatch>1500||stallBlack>1800)return 19;
+ for(int i=0;i<6;++i){++h->heartbeat;Sleep(50);}
+ if(sample()!=0 || h->completedId==queued)return 20;
+ h->emergency=0;
+ paint(Picture,600);
+ if(sample()!=red)return 21;
+ // Resize to a non-aligned pitch, checking a pixel beyond row zero.
+ h->width=641;
+ std::fill_n(reinterpret_cast<unsigned*>(h+1),641*360,0xff00ff00u);
+ paint(Picture,500);
+ if(sample()!=RGB(0,255,0))return 22;
  h->stop=1;
  if(WaitForSingleObject(pi.hProcess,3000)!=WAIT_OBJECT_0)return 6;
  printf("Uploads %d presents %u last picture %u interval %u ms\n",int(h->presented),unsigned(h->presents),unsigned(h->completedId),unsigned(h->intervalMs));

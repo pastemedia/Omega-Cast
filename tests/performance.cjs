@@ -36,6 +36,24 @@ const { chromium } = require('playwright'),
     await p.waitForFunction('media.length===6&&media.every(m=>m.naturalWidth)')
     const click = (name) =>
       p.locator('#content').getByRole('button', { name, exact: true }).click()
+    const budget = await run(() => {
+      const original = draw,
+        seen = new Set(),
+        n = P.scenes.length + P.sources.length
+      const before = deferredThumbnails
+      try {
+        draw = (tile) => seen.add(tile.id)
+        const tiles = [
+          ...P.sources.map((_, i) => $('src' + i)),
+          ...P.scenes.map((_, i) => $('scene' + i)),
+        ].filter((el) => el && !el.offscreen)
+        for (let i = 0; i < n; i++) drawThumbnails(0)
+        return [seen.size, tiles.length, deferredThumbnails > before]
+      } finally {
+        draw = original
+      }
+    })
+    assert(budget[0] > 1 && budget[0] === budget[1] && budget[2])
     const result = await run(() => {
       performanceHistory.length = 0
       const end = Date.now()
@@ -51,6 +69,11 @@ const { chromium } = require('playwright'),
         wallMode === 'Blackout' && h[3] === 1 && outputBuffer.last === null
       setMode('Live')
       const released = h[9] === 0
+      h[9] = 4
+      submitFrame(true)
+      updateHealth()
+      const stalled = $('health').textContent
+      setMode('Live')
       active.set('0', {
         policy: { usingBackup: true, key: 'secret' },
         reportTime: end - 7500,
@@ -71,8 +94,9 @@ const { chromium } = require('playwright'),
       outputBuffer = null
       stats = { backend: 'Disconnected', skipped: 0 }
       const stale = recordPerformance(P.fps, end + 5000)
-      return { report, latch, blocked, released, stale }
+      return { report, latch, blocked, released, stale, stalled }
     })
+    assert.match(result.stalled, /Renderer stalled/)
     assert(result.blocked && result.released)
     assert.match(result.latch, /Heartbeat lost/)
     const history = result.report.performance
@@ -88,7 +112,7 @@ const { chromium } = require('playwright'),
     await click('Performance')
     assert.equal(history.filter((s) => s.fps < s.target * 0.9).length, 19)
     assert.match(await p.innerText('#performancePeak'), /below 90% of target/)
-    await p.locator('#panel').screenshot({ path: '/tmp/performance20.png' })
+    await p.locator('#panel').screenshot({ path: '/tmp/performance22.png' })
     assert.deepEqual(errors, [])
     console.log('Performance history, latch, release and redaction passed')
   } finally {

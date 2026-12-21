@@ -1,3 +1,23 @@
+# RC22 validation record
+
+Installer SHA-256
+
+`49a985a429197c0e90a60e0d725f3366405eea1932f554bdbd55bb3766573194`
+
+Test certificate
+
+`sha256 Fingerprint=9B:67:C8:3E:E4:FD:1A:B7:58:C5:F7:77:12:BA:C4:0A:08:36:CA:90:86:AB:0E:9F:37:FB:51:B9:53:17:66:95`
+
+- This is a test-signed prerelease. SHA-256 Authenticode signatures were verified against the temporary self-signed certificate for the host, Direct3D renderer, installer and installed uninstaller. The certificate has no public trust chain or timestamp. Do not install it in a trust store. Trusted publisher signing is untested.
+- The C++ protocol test, Windows cross-build and staged installer payload comparison passed. Under Wine with simulated WebView2 registration, RC21 installed and upgraded to RC22. The installed files matched the staged payload and removal passed. Native Windows setup and WebView2 installation still require testing.
+- Earlier development trials left the virtual display black on startup or after release. The final guard starts hidden and shrinks and demotes its cover on release. The fixture waits for the first acknowledged picture before starting its timed checks.
+- During simultaneous installer packaging and browser tests, the first one-minute renderer run missed the color bars, remained black at the static red check and stopped before timing the failure modes. Under this load, camera-test navigation timed out and the studio smoke test logged 4 fps on startup. The precise cause of the black output under contention remains unresolved.
+- While synthetic RTMP was running, the packaged renderer measured heartbeat latch at 1,150 ms and visible black at 1,239 ms. With the main thread suspended and heartbeat active, the renderer latch was observed at 1,165 ms and black at 1,188 ms. Both checks stayed within the 1,500 and 1,800 ms limits. The fixture verified a queued frame was not acknowledged and a fresh picture restored output. The one-minute repeat passed, measuring 1,172 ms to the heartbeat latch and 1,224 ms to black. With the render thread stopped, the latch and black were observed at 1,159 ms and 1,182 ms. The camera test passed separately with its original timeout.
+- The test suspends only the Direct3D thread in a dedicated test process and continues sending studio heartbeats. It checks the separate stalled renderer alarm, the visible output before and after recovery, and a texture width of 641 pixels. The timing windows start after the heartbeat loop returns or the render thread is suspended. Windows scheduling and synchronous pixel sampling contribute to the measurements.
+- Chromium tests covered the separate renderer alarm, thumbnail rotation under an exhausted budget, WebGL green and blue keying at the same dimensions and after a resize, workspace persistence, switching, replay highlights, three simulated outputs, mapping, camera controls, clean and processed input recording, and studio smoke checks. No GPU throughput improvement is inferred from these functional tests.
+- A three-minute Linux FFmpeg loopback at 640 × 360 and 30 fps decoded 5,400 H.264 video packets and 8,439 AAC packets with ordered timestamps. The last timestamps differed by 22 ms. The RTMP listener reported an input and output error on peer disconnect. This synthetic test did not use a public streaming platform.
+- These checks do not establish a guaranteed emergency response. Physical output latency, hotkey registration, compositor and driver failures, Windows hardware encoding and real platform delivery remain unverified. Use an independent hardware blackout.
+
 # RC21 validation record
 
 Installer SHA-256

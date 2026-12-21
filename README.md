@@ -1,10 +1,10 @@
-# Omega Cast 0.2.0 RC21 · Windows 11 x64
+# Omega Cast 0.2.0 RC22 · Windows 11 x64
 
 Omega Cast is a Windows studio for LED walls, camera switching, recording and simultaneous landscape and portrait live streams.
 
 **Test-signed prerelease. Windows cannot verify the publisher.**
 
-**[Download the RC21 Windows installer](https://github.com/pastemedia/Omega-Cast/releases/download/v0.2.0-rc.21/Omega-Cast-Setup-RC21-x64.exe)** · [Release notes and checksum](https://github.com/pastemedia/Omega-Cast/releases/tag/v0.2.0-rc.21) · [Comparison](packaging/COMPARISON.md) · [Validation](packaging/VALIDATION.md) · [Build guide](packaging/BUILD.md)
+**[Download the RC22 Windows installer](https://github.com/pastemedia/Omega-Cast/releases/download/v0.2.0-rc.22/Omega-Cast-Setup-RC22-x64.exe)** · [Release notes and checksum](https://github.com/pastemedia/Omega-Cast/releases/tag/v0.2.0-rc.22) · [Comparison](packaging/COMPARISON.md) · [Validation](packaging/VALIDATION.md) · [Build guide](packaging/BUILD.md)
 
 ![Omega Cast Studio](docs/studio.png)
 
@@ -12,9 +12,16 @@ This release candidate is for controlled rehearsals. Keep an independent hardwar
 
 ## Install
 
-1. Open Omega-Cast-Setup-RC21-x64.exe on a Windows 11 x64 computer with at least 3 GB free space. Close the old studio first. Setup is per user. It contains the .NET 10 runtime, Microsoft WebView2 x64 offline installer, FFmpeg 9.1, OmegaRenderer and the entire studio. Existing suitable WebView2 installations are reused. Windows provides Direct3D 11 and the graphics drivers. No separate package download is required.
-2. Launch Omega Cast from Start and open Preflight. For the first rehearsal use the sample project, no network, and an extended display without an audience. RC21 uses a self-signed Authenticode test certificate. Windows cannot confirm the publisher. Do not install the test certificate in any trust store. Observe your Windows security policies.
+1. Open Omega-Cast-Setup-RC22-x64.exe on a Windows 11 x64 computer with at least 3 GB free space. Close the old studio first. Setup is per user. It contains the .NET 10 runtime, Microsoft WebView2 x64 offline installer, FFmpeg 9.1, OmegaRenderer and the entire studio. Existing suitable WebView2 installations are reused. Windows provides Direct3D 11 and the graphics drivers. No separate package download is required.
+2. Launch Omega Cast from Start and open Preflight. For the first rehearsal use the sample project, no network, and an extended display without an audience. RC22 uses a self-signed Authenticode test certificate. Windows cannot confirm the publisher. Do not install the test certificate in any trust store. Observe your Windows security policies.
 3. Uninstall via Settings → Apps. The previous portable preview, if present, is a separate copy. Uninstall keeps project state in %LOCALAPPDATA%\OmegaCast, your recordings, Windows credentials and the shared Microsoft WebView2 runtime. Forget saved keys in Go Live or Windows Credential Manager before decommissioning a machine.
+
+## Output safety and rendering
+
+- Each native output has a separate Windows thread for its emergency shortcut and watchdog. It can place a black window over the output while Direct3D is blocked. Missing studio heartbeat and missing successful screen presentations each have a 1.2-second threshold. This is a software trigger, not a physical blackout deadline.
+- Check **Broadcast monitor → Performance** for **Heartbeat lost**, **Renderer stalled** or **Emergency blackout**. Verify that the studio and output are responding before choosing Live on a wall or Show stage on the confidence display. A restored heartbeat alone does not reveal the old picture.
+- Direct3D uploads use reusable dynamic textures. The WebGL camera color and keying pass updates same-size textures in place. Program draws before Preview. When time is short, thumbnail updates continue from the next tile on a later pass. Performance reports count these shortened passes.
+- Use an independent hardware blackout. A blocked Windows compositor, GPU driver, operating system or application can prevent a software blackout. Rehearse under full production load with no audience present.
 
 ## Multicamera replay
 

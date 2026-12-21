@@ -5,9 +5,13 @@ const performanceHistory = []
 let systemSample = null
 function blackoutReason(h) {
   return (
-    ['', 'Emergency blackout', 'Heartbeat lost', 'Studio interrupted'][
-      h?.[9]
-    ] || ''
+    [
+      '',
+      'Emergency blackout',
+      'Heartbeat lost',
+      'Studio interrupted',
+      'Renderer stalled',
+    ][h?.[9]] || ''
   )
 }
 function displayHealth() {
@@ -40,6 +44,7 @@ function recordPerformance(fps, now = Date.now()) {
     time: now,
     fps,
     target: P.fps,
+    deferredThumbnails,
     cpu: machine?.cpu ?? null,
     gpu: machine?.gpu ?? null,
     queue: jobs.reduce((n, j) => n + (j.bytes || 0), 0),
@@ -94,7 +99,9 @@ function refreshPerformance() {
     data.filter((x) => x.fps < x.target * 0.9).length +
     ' below 90% of target · ' +
     (peak('queue') / 1048576).toFixed(2) +
-    ' MiB peak queue'
+    ' MiB peak queue · ' +
+    s.deferredThumbnails +
+    ' thumbnail passes shortened this session'
   $('displayHealth').innerHTML = displayHealth()
     .map(
       (d) =>

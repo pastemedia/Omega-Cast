@@ -1,4 +1,4 @@
-# Omega Cast RC21 · Operator workflow comparison
+# Omega Cast RC22 · Operator workflow comparison
 
 This review compares documented features with RC1 source behaviour. It does not benchmark encoding speed or rank competitors by reliability.
 
@@ -176,3 +176,11 @@ These comparisons describe workflow coverage. They do not measure relative uptim
 | [OBS Studio](https://obsproject.com/kb/) replay buffer | Keep the last two, four or six seconds, cut a highlight by frame and export a silent VP8 WebM. | Session memory only. Export runs in real time. Record Program or individual inputs for archive quality and sound. |
 | [vMix](https://www.vmix.com/help/) instant replay | Sample Program and two scenes together, switch views while paused or playing and change playback speed. Group camera tiles and opt in to single-click cuts. | No camera timecode alignment or continuous recording during replay. Up to 15 capture ticks per second. Missing angles show Program. |
 | [ProPresenter](https://support.renewedvision.com/) output routing | Replay feeds Program and following outputs. Presentation layers and the dedicated stage view continue independently. | Check current graphics and stage cues before taking a replay. Pinned scenes keep their own picture. |
+
+## RC22 rendering and safety workflows
+
+| Reference workflow | Omega Cast RC22 | What remains to verify |
+| --- | --- | --- |
+| [OBS Studio](https://obsproject.com/kb/) GPU composition and performance monitoring | Reuse camera textures at fixed dimensions, schedule Program before Preview and spread optional thumbnail work across updates. Performance reports shortened thumbnail passes. | WebView2 may use software rendering. Verify throughput and actual GPU use on the production machine. |
+| [vMix](https://www.vmix.com/help/) output monitoring | Check the studio heartbeat separately from successful Direct3D presentation. A dedicated thread can display a black window even when the rendering thread stalls. | The watchdog shares the Windows session, desktop and hardware. It cannot guarantee blackout during a system failure. |
+| [ProPresenter](https://support.renewedvision.com/) independent audience and stage operation | Each output has its own emergency shortcut, watchdog and release. An on-air picture must be refreshed after a latch. | Test each extended display at venue resolution and refresh rate, including hotkey conflicts and physical signal loss. |

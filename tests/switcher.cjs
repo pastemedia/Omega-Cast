@@ -120,11 +120,19 @@ const { chromium } = require('playwright'),
           const data = result.getImageData(0, 0, 4, 1).data
           return [data[3], data[15]]
         }
-        return [alpha(false), alpha(true)]
+        const green = alpha(false),
+          blue = alpha(true)
+        input.width = 8
+        c.fillStyle = 'red'
+        c.fillRect(0, 0, 8, 2)
+        result.clearRect(0, 0, 4, 2)
+        result.drawImage(render(input, 8, 2), 0, 0, 4, 2)
+        return [green, blue, Array.from(result.getImageData(2, 1, 1, 1).data)]
       }),
       [
         [0, 255],
         [255, 0],
+        [255, 0, 0, 255],
       ],
     )
     assert(

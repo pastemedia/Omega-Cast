@@ -83,8 +83,16 @@ function createKeyer() {
   const grade = gl.getUniformLocation(program, 'grade')
   const custom = gl.getUniformLocation(program, 'customKey')
   const matte = gl.getUniformLocation(program, 'matte')
-  let previous, signature
-  return (source, w, h, scene = {}) => {
+  let previous,
+    signature,
+    uploadWidth = 0,
+    uploadHeight = 0
+  // A restored context has lost its linked program, buffers and texture.
+  canvas.addEventListener('webglcontextlost', (e) => e.preventDefault())
+  canvas.addEventListener('webglcontextrestored', () => {
+    if (applyKey === processFrame) applyKey = undefined
+  })
+  function processFrame(source, w, h, scene = {}) {
     if (gl.isContextLost()) return source
     const params = [
       scene.green === false ? -1 : scene.blueKey ? 1 : 0,
@@ -128,10 +136,33 @@ function createKeyer() {
       canvas.height = h
       gl.viewport(0, 0, w, h)
     }
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, source)
+    // Keep the same GPU allocation for successive frames of the same size.
+    if (uploadWidth === w && uploadHeight === h)
+      gl.texSubImage2D(
+        gl.TEXTURE_2D,
+        0,
+        0,
+        0,
+        gl.RGBA,
+        gl.UNSIGNED_BYTE,
+        source,
+      )
+    else {
+      gl.texImage2D(
+        gl.TEXTURE_2D,
+        0,
+        gl.RGBA,
+        gl.RGBA,
+        gl.UNSIGNED_BYTE,
+        source,
+      )
+      uploadWidth = w
+      uploadHeight = h
+    }
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4)
     signature = key
     previous = source
     return canvas
   }
+  return processFrame
 }

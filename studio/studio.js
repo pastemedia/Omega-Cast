@@ -844,6 +844,27 @@ function draw(canvas, s, program = false, fit) {
     c.fillRect(0, 0, w, h)
   }
 }
+// Spread optional thumbnail work across ticks when the frame budget is tight.
+// Program, stage, recording and output cadence never depend on this cursor.
+let thumbnailCursor = 0,
+  deferredThumbnails = 0
+function drawThumbnails(budgetMs) {
+  const count = P.sources.length + P.scenes.length
+  const until = performance.now() + budgetMs
+  for (let n = 0; n < count; n++) {
+    const k = thumbnailCursor % count
+    thumbnailCursor = (k + 1) % count
+    const source = k < P.sources.length,
+      i = source ? k : k - P.sources.length
+    const tile = $((source ? 'src' : 'scene') + i)
+    if (!tile || tile.offscreen) continue
+    draw(tile, source ? { src: i } : P.scenes[i])
+    if (n + 1 < count && performance.now() >= until) {
+      deferredThumbnails++
+      break
+    }
+  }
+}
 function frame(now) {
   requestAnimationFrame(frame)
   if (now - last < 1000 / P.fps - 2) return
@@ -855,8 +876,8 @@ function frame(now) {
     commitTake(transition)
   }
   fade = Math.min(1, Math.max(0, fade + ((fadeTarget ? 1 : -1) * delta) / 500))
-  draw($('preview'), previewScene())
   draw($('program'), P.scenes[P.program], true)
+  draw($('preview'), previewScene())
   if ($('inspect')) draw($('inspect'), draft())
   ingestFrame()
   pluginFrame(now)
@@ -866,15 +887,9 @@ function frame(now) {
   if ($('graphicPreview')) previewGraphic(now)
   if (frames % 4 === 1) {
     if (!multiview)
-      P.sources.forEach((s, i) => {
-        const tile = $('src' + i)
-        if (tile && !tile.offscreen) draw(tile, { src: i })
-      })
-    if (!multiview)
-      P.scenes.forEach((s, i) => {
-        const tile = $('scene' + i)
-        if (tile && !tile.offscreen) draw(tile, s)
-      })
+      drawThumbnails(
+        Math.max(1, Math.min(5, 1000 / P.fps - (performance.now() - now))),
+      )
     meters()
     bankFrames()
     boardFrames()

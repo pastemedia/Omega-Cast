@@ -9,6 +9,7 @@
 #include <cstdlib>
 #include <cstring>
 #include "protocol.h"
+#include "safety.h"
 using Microsoft::WRL::ComPtr;
 using namespace Cast;
 
@@ -116,11 +117,22 @@ struct Pipeline {
             desc.Width=w;desc.Height=h;desc.MipLevels=desc.ArraySize=desc.SampleDesc.Count=1;
             desc.Format=DXGI_FORMAT_R8G8B8A8_UNORM;
             desc.BindFlags=D3D11_BIND_SHADER_RESOURCE;
+            // Reuse the allocation across frames. Let the driver rename busy
+            // dynamic textures, avoiding UpdateSubresource's staging copy.
+            desc.Usage=D3D11_USAGE_DYNAMIC;
+            desc.CPUAccessFlags=D3D11_CPU_ACCESS_WRITE;
             check(device->CreateTexture2D(&desc,nullptr,&texture));
             check(device->CreateShaderResourceView(texture.Get(),nullptr,&view));
             width=w;height=h;
         }
-        context->UpdateSubresource(texture.Get(),0,nullptr,data,w*4,0);
+        D3D11_MAPPED_SUBRESOURCE mapped{};
+        check(context->Map(texture.Get(),0,D3D11_MAP_WRITE_DISCARD,0,&mapped));
+        const auto bytes=w*4;
+        if(mapped.RowPitch==bytes)std::memcpy(mapped.pData,data,bytes*h);
+        else for(UINT y=0;y<h;++y)
+            std::memcpy(static_cast<BYTE*>(mapped.pData)+y*mapped.RowPitch,
+                        static_cast<const BYTE*>(data)+y*bytes,bytes);
+        context->Unmap(texture.Get(),0);
     }
     bool draw(Mode mode,UINT gain,UINT gamma){
         if(mode==Black){
@@ -198,7 +210,11 @@ int wmain(int argc,wchar_t** argv){
         engine.init(window,width,height);
         engine.draw(Black,100,100);
         ShowWindow(window,SW_SHOWNOACTIVATE);
-        bool hotkey=RegisterHotKey(window,1,MOD_CONTROL|MOD_SHIFT|MOD_NOREPEAT,stage?VK_F10:second?VK_F9:VK_F11);
+        OutputSafety safety(header,r,stage?VK_F10:second?VK_F9:VK_F11);
+        const auto status=safety.startStatus();
+        if(status<0)return 10;
+        const bool hotkey=status==2;
+        auto epoch=safety.epoch();
         std::printf("READY %s %d\n",engine.software?"WARP":"GPU",hotkey);std::fflush(stdout);
         auto beat=header->heartbeat;
         auto last=GetTickCount64();
@@ -216,9 +232,10 @@ int wmain(int argc,wchar_t** argv){
             MSG msg;
             while(PeekMessageW(&msg,nullptr,0,0,PM_REMOVE)){
                 if(msg.message==WM_QUIT)return 0;
-                if(msg.message==WM_HOTKEY)header->emergency=1;
                 TranslateMessage(&msg);DispatchMessageW(&msg);
             }
+            const auto current=safety.epoch();
+            if(current!=epoch){epoch=current;fresh=false;submitted=0;}
             if(beat!=header->heartbeat){beat=header->heartbeat;last=GetTickCount64();}
             const auto age=GetTickCount64()-last;
             // A late heartbeat must never restore a stale picture automatically.
@@ -228,7 +245,7 @@ int wmain(int argc,wchar_t** argv){
             if(header->emergency || expired(age))fresh=false;
             bool changed=false;
             if(InterlockedCompareExchange(reinterpret_cast<volatile LONG*>(&header->pending),1,1)==1){
-                if(mode==Picture){
+                if(mode==Picture && !safety.queuedBeforeLatch(header->frameId)){
                     submitted=header->frameId;
                     engine.upload(header->width,header->height,header+1);
                     ++header->presented;
@@ -252,6 +269,7 @@ int wmain(int argc,wchar_t** argv){
                 continue;
             }
             if(engine.draw(mode,nextGain,nextGamma)){
+                safety.presented(epoch,mode);
                 displayed=mode;
                 gain=nextGain;
                 gamma=nextGamma;
@@ -274,7 +292,7 @@ int wmain(int argc,wchar_t** argv){
             }else Sleep(16);
             if(IsIconic(window))Sleep(16);
         }
-    }catch(HRESULT hr){std::fprintf(stderr,"Direct3D error %08lx\n",static_cast<unsigned long>(hr));return 8;}
+    }catch(const std::system_error&){return 10;}catch(HRESULT hr){std::fprintf(stderr,"Direct3D error %08lx\n",static_cast<unsigned long>(hr));return 8;}
     UnmapViewOfFile(header);CloseHandle(file);CloseHandle(parent);
     DestroyWindow(window);
     return 0;
