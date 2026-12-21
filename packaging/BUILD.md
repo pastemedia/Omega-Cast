@@ -23,7 +23,7 @@ The build publishes the .NET host, native renderer and hardware worker, stages t
 
 ## Authenticode
 
-Install OpenSSL and osslsigncode 2.9. The default build creates a temporary self-signed test certificate valid for 90 days, uses SHA-256 Authenticode on the host, renderer, hardware worker, NSIS uninstaller and final installer, and verifies each against that certificate. The private key is discarded on exit. The public certificate is copied to deliverables/RC41-test.pem. Test signatures lack a trusted chain and timestamp. Never install this certificate as a trust anchor. Use the release checksum to check a downloaded installer.
+Install OpenSSL and osslsigncode 2.9. The default build creates a temporary self-signed test certificate valid for 90 days, uses SHA-256 Authenticode on the host, renderer, hardware worker, NSIS uninstaller and final installer, and verifies each against that certificate. The private key is discarded on exit. The public certificate is copied to deliverables/RC42-test.pem. Test signatures lack a trusted chain and timestamp. Never install this certificate as a trust anchor. Use the release checksum to check a downloaded installer.
 
 For a publisher build set SIGN_MODE=publisher, SIGN_PFX to a protected certificate bundle with chain, SIGN_PASSWORD_FILE to a protected password file, and SIGN_TSA to an HTTPS RFC 3161 timestamp service. Use a secured build environment with a CA store suitable for verifying the signer and timestamp. The script stops if signing or verification fails. Do not commit credentials or put secrets in shell arguments. Hardware or cloud signing providers that require their own signing tool need a provider-specific adapter in sign.sh. Verify on clean Windows with SignTool verify /pa /all /v on each first-party binary. Confirm the intended publisher and timestamp before publishing. This branch has only been exercised with a test certificate.
 
@@ -169,3 +169,9 @@ On the target Windows system, send distinct left and right tones and a flash wit
 ## RC41 sports checks
 
 Run `node tests/sports.cjs`, `node tests/replay.cjs`, `node tests/director.cjs` and `node tests/operator.cjs` with Chromium and Playwright. Decode the speed export with `ffmpeg -v error -i /tmp/sports41.webm -f null -`. On the Windows production machine, rehearse three moving views, continuous recording and the intended outputs. Confirm that a second event captured during replay contains the live picture. Monitor memory, render misses, actual capture cadence and the scoreboard on each receiver.
+
+## RC42 Full HD replay
+
+Full HD capture requires WebCodecs VP8 and Opus encoding and AudioWorklet. Studio blocks playout when either track is missing or final packet timestamps differ by more than 250 ms. Export the clip to inspect it.
+
+Run `node tests/disk-replay.cjs`, then `python3 tests/replay-sync.py` with FFmpeg and ffprobe on PATH. The browser records a green flash and a tone into the same WebM. The decode test checks both streams, compares onset timestamps and fails at an absolute offset of 150 ms or more. This is a coarse regression guard. Check a sync slate and the actual receiver on the intended Windows workstation. Test low storage and profile persistence, master mute, recorded versus live commentary, continued live capture, closing during a save, and an interrupted playback. Check for missing action at recording boundaries before relying on a segmented recorder.

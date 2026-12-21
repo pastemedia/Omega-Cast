@@ -52,7 +52,7 @@ async function installBusProcessors() {
         ...stereo,
         numberOfOutputs: 0,
       })
-      m.ceiling.connect(meter)
+      m.air.connect(meter)
       meter.onprocessorerror = () => {
         m.reading = null
         toast(m.name + ' meter unavailable')

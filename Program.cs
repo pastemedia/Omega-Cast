@@ -24,6 +24,7 @@ sealed partial class Studio : Form
     readonly Dictionary<string, Sink> sinks = new();
 
     bool recoveringStudio;
+    bool diskReplayBusy;
     bool probing;
     string? encoder;
     string? recent;
@@ -58,6 +59,7 @@ sealed partial class Studio : Form
                     if (shuttingDown || recoveringStudio || args.ProcessFailedKind is not
                         (CoreWebView2ProcessFailedKind.RenderProcessExited or CoreWebView2ProcessFailedKind.BrowserProcessExited)) return;
                     recoveringStudio = true;
+                    diskReplayBusy = false;
                     // Keep native black windows covering the outputs until the operator is ready.
                     foreach (var port in new[] { audience, second, stage })
                         if (port.Frames != null)
@@ -91,6 +93,14 @@ sealed partial class Studio : Form
         };
         FormClosing += (_, e) =>
         {
+            if (diskReplayBusy && e.CloseReason == CloseReason.UserClosing)
+            {
+                e.Cancel = true;
+                Send(new { type = "finishDiskReplay" });
+                MessageBox.Show(this, "Full HD replay is finishing. Wait for the HD saving indicator to clear, then close Studio again.",
+                    "Omega Cast · Replay", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                return;
+            }
             if ((sinks.Count > 0 || hardware.Count > 0 || DisplayActive) && MessageBox.Show("Stop active outputs and exit? Stop recording first to finalize files.", "Omega Cast", MessageBoxButtons.YesNo) != DialogResult.Yes) { e.Cancel = true; return; }
             SystemEvents.DisplaySettingsChanged -= DisplaysChanged;
             foreach (var sink in sinks.Values) sink.Abort();
@@ -152,6 +162,7 @@ sealed partial class Studio : Form
                     if (System.Text.RegularExpressions.Regex.IsMatch(id, @"\A[a-f0-9]{32}\z"))
                         Process.Start(new ProcessStartInfo("https://vdo.ninja/?view=" + id + "&cleanoutput") { UseShellExecute = true });
                     break;
+                case "diskReplayBusy": diskReplayBusy = id == "busy"; break;
                 case "info": Info(); break;
                 case "hardwareScan": await ScanHardware(); break;
                 case "hardwareOpen": await OpenHardware(id, msg); break;

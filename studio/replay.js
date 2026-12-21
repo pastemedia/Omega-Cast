@@ -122,7 +122,7 @@ function refreshReplayViews() {
   }
 }
 function beginReplay(frames, names, angle, reel = null) {
-  if (replay.play || frames.length < 2 || fade || fadeTarget || transition)
+  if (hd.player?.air || hd.player?.starting || replay.play || frames.length < 2 || fade || fadeTarget || transition)
     return toast('Finish the transition or blackout and check the clip')
   stopCycle()
   stopSchedule()

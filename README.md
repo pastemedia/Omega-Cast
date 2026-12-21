@@ -1,10 +1,10 @@
-# Omega Cast 0.2.0 RC41 · Windows 11 x64
+# Omega Cast 0.2.0 RC42 · Windows 11 x64
 
 Omega Cast is a Windows studio for LED walls, camera switching, recording and simultaneous landscape and portrait live streams.
 
 **Test-signed prerelease. Windows cannot verify the publisher.**
 
-**[Download the RC41 Windows installer](https://github.com/pastemedia/Omega-Cast/releases/download/v0.2.0-rc.41/Omega-Cast-Setup-RC41-x64.exe)** · [Release notes and checksum](https://github.com/pastemedia/Omega-Cast/releases/tag/v0.2.0-rc.41) · [Comparison](packaging/COMPARISON.md) · [Validation](packaging/VALIDATION.md) · [Build guide](packaging/BUILD.md)
+**[Download the RC42 Windows installer](https://github.com/pastemedia/Omega-Cast/releases/download/v0.2.0-rc.42/Omega-Cast-Setup-RC42-x64.exe)** · [Release notes and checksum](https://github.com/pastemedia/Omega-Cast/releases/tag/v0.2.0-rc.42) · [Comparison](packaging/COMPARISON.md) · [Validation](packaging/VALIDATION.md) · [Build guide](packaging/BUILD.md)
 
 ![Omega Cast Studio](docs/studio.png)
 
@@ -12,9 +12,22 @@ This release candidate is for controlled rehearsals. Keep an independent hardwar
 
 ## Install
 
-1. Open Omega-Cast-Setup-RC41-x64.exe on a Windows 11 x64 computer with at least 3 GB free space. Close the old studio first. Setup is per user. It contains the .NET 10 runtime, Microsoft WebView2 x64 offline installer, FFmpeg 9.1, OmegaRenderer and the entire studio. Existing suitable WebView2 installations are reused. Windows provides Direct3D 11 and the graphics drivers. No separate package download is required.
-2. Launch Omega Cast from Start and open Preflight. For the first rehearsal use the sample project, no network, and an extended display without an audience. RC41 uses a self-signed Authenticode test certificate. Windows cannot confirm the publisher. Do not install the test certificate in any trust store. Observe your Windows security policies.
+1. Open Omega-Cast-Setup-RC42-x64.exe on a Windows 11 x64 computer with at least 3 GB free space. Close the old studio first. Setup is per user. It contains the .NET 10 runtime, Microsoft WebView2 x64 offline installer, FFmpeg 9.1, OmegaRenderer and the entire studio. Existing suitable WebView2 installations are reused. Windows provides Direct3D 11 and the graphics drivers. No separate package download is required.
+2. Launch Omega Cast from Start and open Preflight. For the first rehearsal use the sample project, no network, and an extended display without an audience. RC42 uses a self-signed Authenticode test certificate. Windows cannot confirm the publisher. Do not install the test certificate in any trust store. Observe your Windows security policies.
 3. Uninstall via Settings → Apps. The previous portable preview, if present, is a separate copy. Uninstall keeps project state in %LOCALAPPDATA%\OmegaCast, your recordings, Windows credentials and the shared Microsoft WebView2 runtime. Forget saved keys in Go Live or Windows Credential Manager before decommissioning a machine.
+
+## Full HD replay with audio
+
+Open **Live tools → Replay → Full HD library**. Select 5, 10 or 20 second segments and **Arm Full HD**. The HD REC indicator opens the library while recording. Capture uses the clean Program mix at 1920 × 1080, up to 30 fps, before replay and live graphics. It records the Live A mix, including routed microphones. Check permissions before recording.
+
+- **Save & cue** ends the current segment, protects it from rotation and opens a silent preview. **Save segment** protects the segment without changing the cue. Capture continues. Segment boundaries can have gaps. A save covers the current segment only.
+- The library retains six rolling segments plus protected clips, up to 100 total clips or 2 GiB. **Keep** protects a rolling clip. Rename protected clips and export originals as VP8 and stereo Opus WebM files. Clips stay in the local WebView2 profile across restarts and are shared across projects. Export important clips before clearing app data or changing workstations. They are separate from project backups.
+- Choose **Cue** to preview a clip. Select ½×, ¾× or 1×. The audio button shows the current choice. **Recorded audio** replaces Live A, Live B and Record with the captured Live A soundtrack during playback. **Live audio** keeps commentary live. Venue, Monitor and isolated stems remain live. Check the destination mix before taking a replay.
+- **Take replay** starts from the beginning on Program and following outputs. Return live, a take, blackout, playback failure or clip end restores live routing. The HD recorder continues capturing the underlying mix. **Stop capture** closes the current segment. Wait for saving to finish before closing Studio.
+
+A slow capture warning means Studio observed a render interval above 150 ms or capture backpressure. Check actual exported footage and receiver sync. An encoder may also drop frames. Use the shorter multicamera buffer for synchronized alternate pictures, frame stepping and trimmed reels.
+
+[Full HD library screenshot](docs/replay42.png)
 
 ## Sports replay and scoring
 

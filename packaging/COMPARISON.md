@@ -1,4 +1,4 @@
-# Omega Cast RC41 · Operator workflow comparison
+# Omega Cast RC42 · Operator workflow comparison
 
 This review compares documented features with RC1 source behaviour. It does not benchmark encoding speed or rank competitors by reliability.
 
@@ -344,3 +344,16 @@ RC40 adds stereo hardware audio and per-route sync adjustments to the RC39 video
 ## RC41 sports workflows
 
 The rolling capture supports an OBS-style save of recent action. The live desk adds vMix-style angle changes, immediate speed changes and an ordered reel of trimmed plays. The score graphic combines game and shot countdowns with possession and score correction. Replays are short in-memory pictures, with Program at 640 × 360 and two optional angles at 320 × 180. Audio remains live. Export is silent VP8. There is no full-resolution multichannel replay recording, frame interpolation or external scoreboard feed.
+
+## RC42 replay workflow review
+
+The benchmarks are the [OBS Studio replay buffer](https://obsproject.com/kb/) for preserving recent action, [vMix Instant Replay](https://www.vmix.com/help28/InstantReplay.html) for cueing and replaying a play, and [ProPresenter](https://support.renewedvision.com/) for keeping preview separate from live output. This is an engineering assessment of the workflow, without side-by-side performance testing.
+
+| Operator task | RC41 | RC42 |
+| --- | --- | --- |
+| Capture an incident | 640 × 360 Program plus two lower-resolution angles | Adds 1920 × 1080 Program segments with Live A sound |
+| Protect and review | 90 session-only highlight frames | Save & cue, silent preview and a local library with protected clips |
+| Take a replay | Live audio continues | Choice of recorded sound or live commentary on HD replay |
+| Recover from interruption | Manual return to live | Adds stall detection, save-before-close handling and transactional clip rotation |
+
+The HD library uses discrete segments. A play crossing a boundary can span two files. It does not offer continuous multi-angle HD capture, timecode lock, seamless stitching or frame-accurate HD trimming. The earlier three-angle desk remains available for short trimmed replays.

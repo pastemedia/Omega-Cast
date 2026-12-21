@@ -249,7 +249,7 @@ const actions = [
   ['Previous replay frame', 'Off', () => stepReplay(-1), 'replay'],
   ['Next replay frame', 'Off', () => stepReplay(1), 'replay'],
   ['Next replay angle', 'Off', () => nextReplayAngle(), 'replay'],
-  ['Return live', 'Off', () => { if (replay.play) returnLive() }, 'replay'],
+  ['Return live', 'Off', () => { if (replay.play || hd.player?.air) returnLive() }, 'replay'],
 ]
 
 const letters = ['Off', ...'ABCDEFGHIJKLMNOPQRSTUVWXYZ']

@@ -181,7 +181,7 @@ function valid(p) {
 async function load(p) {
   if (!valid(p)) return toast('Invalid project or unsupported version')
   if (
-    active.size ||
+    active.size || hd.capture || hd.pending || hd.player?.air ||
     inputSrt ||
     hardwareRoutes.size ||
     wallWindow ||
@@ -191,7 +191,8 @@ async function load(p) {
     confidence.pending ||
     confidence.buffer
   )
-    return toast('Stop recording, streams, hardware and LED output first')
+    return toast('Stop replay, recording, streams, hardware and LED output first')
+  endDisk(false)
   media.forEach((m) => {
     m?.pause?.()
     m?.srcObject?.getTracks().forEach((t) => t.stop())
@@ -366,6 +367,7 @@ function take(effect = $('effect').value, cue = null, automated = false) {
     syncAudio()
     return
   }
+  if (hd.player?.air || hd.player?.starting) endDisk()
   if (replay.play) returnLive()
   if (!cue && show) stopSchedule()
   const target = P.preview
@@ -411,6 +413,7 @@ function commitTake(job) {
 function black() {
   stopSlideClock()
   stopCycle()
+  endDisk()
   returnLive()
   replay.frames.length = 0
   fadeTarget = 1 - fadeTarget
@@ -812,7 +815,7 @@ function draw(canvas, s, program = false, fit) {
   const force =
     (program && slideProgress() < 1) ||
     movingGraphics(feed) ||
-    (program && (replay.armed || replay.play)) ||
+    (program && (replay.armed || replay.play || hd.capture || hd.player?.air)) ||
     canvas.id === 'inspect' ||
     ((canvas.isWall ||
       canvas === led ||
@@ -890,7 +893,12 @@ function draw(canvas, s, program = false, fit) {
     paint(c, P.scenes[t.target], w, h, fit)
     c.restore()
   }
-  if (program) replayFrame(canvas, c, w, h)
+  if (program) {
+    if (hd.player?.air && replay.armed && canvas===$('program') && !fade && !fadeTarget)
+      bufferLiveFrame(canvas,performance.now())
+    if (hd.capture || hd.player?.air) diskFrame(canvas,c,w,h)
+    if (!hd.player?.air) replayFrame(canvas,c,w,h)
+  }
   if (program && presentation.live)
     renderLiveSlide(
       c,
@@ -1537,6 +1545,7 @@ function volume(i, v) {
   }
   ch.gain.gain.value = ch.muted ? 0 : v
   if (i === 3) {
+    diskMix()
     for (const r of hardwareRoutes.values())
       if (r.flag && !r.canvas) r.flag[15]=Number(ch.muted || !v)
     mixes.slice(1).forEach((m) => (m.fader.gain.value = ch.gain.gain.value))

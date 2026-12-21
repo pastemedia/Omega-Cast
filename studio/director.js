@@ -71,6 +71,7 @@ function directorPanel(tab = 0) {
   directorStatus()
 }
 function returnLive() {
+  if (hd.player?.air || hd.player?.starting) endDisk()
   const playing = replay.play
   if (!playing) replay.frames.length = 0
   replay.play = null
@@ -139,6 +140,7 @@ function replayPanel() {
             btn('Return live', 'returnLive()', 'danger'),
           ]
         : [
+            btn('Full HD library','diskPanel()'),
             btn('Choose angles', 'replaySetup()'),
             btn(
               replay.armed ? 'Disarm' : 'Arm buffer',

@@ -162,3 +162,17 @@ dialog:has(#hardwareDesk) {width:min(790px,94vw)}
 #content #scoreDemo {aspect-ratio:690/80;background:transparent}
 #content .speedPads {display:flex;gap:5px;align-items:center;flex-wrap:wrap}
 .speedPads button {font-variant-numeric:tabular-nums;min-width:53px}
+dialog:has(#diskDesk) {width:min(920px,95vw)}
+#diskDesk {display:grid;gap:10px}
+#diskDesk .row {margin:0}
+#diskDesk small,#diskPosition {color:var(--dim)}
+#diskError:empty {display:none}
+#diskStatus {color:var(--tint);font-variant-numeric:tabular-nums}
+.diskList {max-height:35vh;overflow:auto;display:grid;gap:6px}
+.diskPreview,.diskItem {display:flex;align-items:center;gap:10px;background:var(--bg);padding:10px;border:1px solid var(--line);border-radius:12px}
+#content #diskVideo {width:42%;border-radius:8px}
+.diskItem img {width:104px;border-radius:6px;aspect-ratio:16/9}
+.diskItem div,.diskPreview div {min-width:0;flex:1}
+.diskItem strong,.diskItem small,.diskPreview strong {display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.diskItem small {margin-top:6px}
+.diskDelete {color:var(--red)}

@@ -26,6 +26,9 @@
     <script defer src="mapping.js"></script>
     <script defer src="director.js"></script>
     <script defer src="replay.js"></script>
+    <script defer src="replay-encoder.js"></script>
+    <script defer src="replay-check.js"></script>
+    <script defer src="disk-replay.js"></script>
     <script defer src="sports.js"></script>
     <script defer src="jszip.min.js"></script>
     <script defer src="present.js"></script>
@@ -235,6 +238,7 @@
       </section>
     </main>
     <footer>
+      <button id="diskTally" hidden onclick="diskPanel()" title="Full HD replay library"></button>
       <button id="hardwareTally" hidden onclick="hardwarePanel()" title="Native video routes"></button>
       <button id="stopCycle" hidden class="danger" onclick="stopCycle()">Stop rotation</button>
       <button id="schedule" class="danger" hidden onclick="stopSchedule()">

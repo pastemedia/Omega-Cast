@@ -15,6 +15,16 @@ function sendEmbedded(r, data) {
   if (part<data.length) r.sound.set(data.subarray(part))
   h[6] = (w+count) & 32767
 }
+async function loadEmbeddedTap() {
+    embeddedModule ??= (async () => {
+      const response = await fetch('embedded-processor.js')
+      if (!response.ok) throw Error('Missing embedded audio processor')
+      const url=URL.createObjectURL(new Blob([await response.text()],{type:'text/javascript'}))
+      try { await ctx.audioWorklet.addModule(url) }
+      finally { URL.revokeObjectURL(url) }
+    })()
+    await embeddedModule
+}
 async function startEmbedded(r) {
   resume()
   r.sound = new Float32Array(r.memory,64+1920*1080*4,audioRingSize*2)
@@ -28,14 +38,7 @@ async function startEmbedded(r) {
   }
   r.flag[15] = Number(channels[3].muted || !channels[3].value)
   try {
-    embeddedModule ??= (async () => {
-      const response = await fetch('embedded-processor.js')
-      if (!response.ok) throw Error('Missing embedded audio processor')
-      const url=URL.createObjectURL(new Blob([await response.text()],{type:'text/javascript'}))
-      try { await ctx.audioWorklet.addModule(url) }
-      finally { URL.revokeObjectURL(url) }
-    })()
-    await embeddedModule
+    await loadEmbeddedTap()
     if (r.closed || r.stopping) return
     const tap = r.tap = new AudioWorkletNode(ctx,'embedded-tap',{
       numberOfOutputs:0,channelCount:2,channelCountMode:'explicit',
@@ -47,7 +50,7 @@ async function startEmbedded(r) {
       tap.port.postMessage(samples,[samples.buffer])
     }
     tap.onprocessorerror = () => { r.audioFailed=true }
-    mixes[0].ceiling.connect(tap)
+    mixes[0].air.connect(tap)
   } catch {
     embeddedModule = null
     r.audioFailed = true
@@ -95,7 +98,7 @@ function closeEmbedded(r) {
   flushEmbedded(r)
   r.m?.node?.disconnect()
   if (r.tap) {
-    mixes[0].ceiling.disconnect(r.tap)
+    mixes[0].air.disconnect(r.tap)
     r.tap.port.onmessage=null
     r.tap.port.postMessage('close')
   }

@@ -1,3 +1,32 @@
+# RC42 validation record
+
+Installer SHA-256
+
+`7001179664fdffe4d94f05745384a43103050079d8e67171e6e1a3acc022ade2`
+
+Test certificate
+
+`sha256 Fingerprint=82:07:EB:AE:84:66:D1:A9:C6:11:E8:3C:9D:14:F7:63:1B:6B:9B:4A:C3:C0:4F:9A:B3:32:B9:BE:77:7D:B1:B5`
+
+- This is a test-signed prerelease. SHA-256 Authenticode signatures were verified against the temporary self-signed certificate for the host, Direct3D renderer, hardware worker, installer and installed uninstaller. The certificate has no public trust chain or timestamp. Do not install it in a trust store. Trusted publisher signing is untested.
+- The C++ protocol test and Windows cross-build passed. Installer extraction matched the staged payload. Under Wine with simulated WebView2 registration, RC41 installed, upgraded to RC42 and matched both staged payloads. Removal passed.
+- Chromium saved 1080p clips, reopened the library after reload, switched Live A/B and Record between commentary and replay, and exercised a simulated close request, master mute, blackout and storage rollback. The original timer-based prototype had one flash-to-tone offset of −284 ms during a 511 ms frame gap. A later prototype lost 1.6 seconds of picture. RC42 now uses explicit WebCodecs timestamps, flushes both encoders and blocks playout when final packet timestamps differ by more than 250 ms. Three separate exported files were decoded with FFmpeg. Positive values indicate audio after video.
+
+1920x1080 VP8, stereo 48 kHz Opus. Flash 1.140s, tone 1.112s, audio offset -28.3 ms
+Last packet separation 93.0 ms, 7.9 fps
+1920x1080 VP8, stereo 48 kHz Opus. Flash 1.113s, tone 1.096s, audio offset -17.4 ms
+Last packet separation 124.0 ms, 10.9 fps
+1920x1080 VP8, stereo 48 kHz Opus. Flash 1.151s, tone 1.197s, audio offset +46.0 ms
+Last packet separation 62.0 ms, 10.2 fps
+
+- The coarse 150 ms onset test is a regression guard. It does not certify receiver lip sync or sustained frame rate. The native close dialog, actual WebView2 persistence, disk pressure and capture during a real show still need Windows validation.
+- Portable tests covered Rec.709 YUV conversion, channel order and input stride. Chromium exercised simulated hardware routes and audio. No physical NDI or DeckLink equipment was available.
+- The sports test checked buffer rollover with an on-air frame held, speed changes while paused, ordered playback of two trimmed clips, return to live, shot-clock pause and expiry, possession, score undo and blackout. FFmpeg decoded a silent 640 × 360 VP8 half-speed WebM. Actual capture rate and memory use need measurement on target hardware.
+- Replay tests covered multiple angles, fallback, trim and highlight export. Director controls and score graphics were exercised in the sample show.
+- Chromium checked the Studio layout at 1024×768, 1280×720, 1366×768, 1440×960 and 1920×1080. With sample images loaded, toggling framing guides left the Preview and Program canvas pixels identical. Search, type filtering, empty results, shortcut handling, filter reset and selection of a filtered shot passed.
+- The hardware, audio, audio production, sports, replay, director and interface suites ran again after the encoder change. The wider regression run preceded that change. Regression suites passed for workspace, smoke, multiview, readiness, operator controls, camera, switcher, graphics, performance, render load, composition, show runner, playlists, pipeline, broadcast, audio, audio production and reliability.
+- This run used simulated sources and browser events. It did not verify a real WebView2 installation, GPU encoding, physical LED or stage screens, platform delivery or long-duration stability. Rehearse on the intended hardware and keep independent blackout available.
+
 # RC41 validation record
 
 Installer SHA-256

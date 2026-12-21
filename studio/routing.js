@@ -52,14 +52,16 @@ function buildBuses() {
           ? monitorGain
           : ctx.createMediaStreamDestination()
     const ceiling = ctx.createWaveShaper()
-    compressor.connect(ceiling).connect(dest)
+    // Take the archive feed before switching so replay cannot record itself.
+    const liveGate = ctx.createGain(), air = ctx.createGain()
+    compressor.connect(ceiling).connect(liveGate).connect(air).connect(dest)
     return {
       name,
       fader,
       stems,
       dest,
       compressor,
-      ceiling,
+      ceiling, liveGate, air,
       trim,
       sync,
       duck: true,
