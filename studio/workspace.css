@@ -1,0 +1,141 @@
+/* Studio chrome stays outside every broadcast and projection canvas. */
+body:not(.light) {
+  --bg:#0d0e12; --panel:#1b1c22; --line:#34353e; --button:#2a2c35;
+  --hover:#373a46; --sel:#233e62; --dim:#b0b4c3; --text:#f5f6fb;
+  --blue:#408fff; --green:#48dfa1; --red:#ff626e; --tint:#86baff;
+}
+body.light {
+  --bg:#e9ecf3; --panel:#fff; --line:#d2d8e3; --button:#edf0f7;
+  --sel:#dceaff; --green:#087553; --red:#c52643; --tint:#145ebe;
+}
+body {
+  --hairline:inset 0 1px 0 #ffffff09;
+  --shadow:0 3px 10px #0000000c, 0 1px 3px #00000012;
+  --rowH:clamp(29px,3.8vh,44px);
+  --barH:clamp(50px,6vh,68px);
+  --footH:clamp(31px,3.6vh,40px);
+  --shelfH:clamp(86px,12.7vh,195px);
+  background:radial-gradient(ellipse at 50% -20%,color-mix(in srgb,var(--tint) 9%,transparent),transparent 70%),var(--bg);
+  font-family:"Segoe UI Variable Text","Segoe UI",Arial,sans-serif;
+}
+header,footer {background:color-mix(in srgb,var(--panel) 92%,var(--bg));box-shadow:none}
+header {height:var(--barH);gap:8px}
+header strong {letter-spacing:-.65px;font-weight:650}
+header img {width:34px}
+header button, .switch button, .switch select, nav {border-radius:10px}
+header nav {background:color-mix(in srgb,var(--bg) 79%,var(--panel));border:1px solid var(--line);padding:3px}
+header nav .tab {background:var(--hover);box-shadow:var(--hairline),0 1px 4px #0002}
+header nav .tab svg {color:var(--tint)}
+header #rec:not(.danger) {border-color:var(--line);background:transparent}
+.blue,.blue:hover {background:linear-gradient(180deg,#368bff,#1966e4);box-shadow:inset 0 1px #ffffff35,0 2px 5px #075aca22}
+button:focus-visible,input:focus-visible,select:focus-visible {outline:2px solid var(--tint);outline-offset:1px}
+button:active:not(:disabled) {filter:brightness(.92)}
+.panel,dialog {border-radius:15px;box-shadow:var(--hairline),var(--shadow)}
+dialog {box-shadow:0 24px 90px #0005}
+dialog::backdrop {background:#04071070;backdrop-filter:blur(8px)}
+.light .directorReadout {color:#f6f7ff}
+.light .notice {color:#934800}
+.light .add {color:#145ebe}
+h2 {letter-spacing:-.15px}
+.panel h2>svg {color:var(--tint)}
+.bottom h2>svg,.sources h2>svg {background:color-mix(in srgb,currentColor 14%,transparent);width:24px;height:24px;padding:4px;border-radius:7px}
+.bottom .panel:nth-child(2) h2>svg {color:#bb95ff}
+.bottom .panel:nth-child(3) h2>svg {color:var(--green)}
+.light .bottom .panel:nth-child(2) h2>svg {color:#7848c5}
+.monitors h3 {font-weight:600}
+.monitors article h3 label {border-radius:7px;padding:4px 8px;letter-spacing:.9px}
+.monitors article h3 label em {height:6px;width:6px}
+#pvName,#pgName {font-size:14px;letter-spacing:-.2px;color:var(--text);max-width:45%}
+#time {background:var(--button);font:12px Consolas,monospace;padding:3px 7px;border-radius:5px;color:var(--text)}
+#guideToggle[aria-pressed=true] {background:var(--sel);color:var(--tint)}
+.previewFrame {position:relative}
+#safeAreas {position:absolute;inset:0;pointer-events:none}
+#safeAreas::before,#safeAreas::after {content:"";position:absolute;inset:5%;border:1px dashed #ffffffdc;box-shadow:0 0 1px #000,inset 0 0 1px #000}
+#safeAreas::after {inset:10%;border-style:solid}
+#program,#preview {border-radius:12px}
+#program {box-shadow:0 0 0 2px #ff505e,0 5px 18px #0002}
+#preview {box-shadow:0 0 0 2px #28cd89,0 5px 18px #0002}
+.switch {gap:7px}
+.switch button {font-weight:600}
+.switch button[data-key] {padding:0 14px}
+.switch button[data-key]::after {content:attr(data-key);margin-left:5px;padding:2px 5px;font:10px "Segoe UI",sans-serif;border-radius:4px;background:#ffffff1c;border:1px solid #ffffff22}
+.switch button[data-key="↵"]::after {font-size:13px;line-height:12px}
+.switch select {font-size:12px;font-weight:500}
+#black:not(.danger) {background:var(--panel);border:1px solid var(--line)}
+#black svg {fill:#06070a;color:#858c9e}
+.sources h2 {gap:6px}
+.sourceFind {margin-left:10px;background:var(--bg);border:1px solid var(--line);border-radius:8px;height:27px;padding:0 8px;gap:6px}
+.sourceFind:focus-within {border-color:var(--blue)}
+.sourceFind svg {width:14px;color:var(--dim)}
+#sourceFind {background:none;border:none;height:24px;padding:0;width:clamp(92px,10vw,175px);font-size:12px;outline:none}
+#sourceFind::placeholder {color:var(--dim)}
+#sourceGroup {height:27px;font-size:12px;padding:0 6px}
+#noSources {display:flex;align-items:center;justify-content:center;gap:16px;height:calc(var(--shelfH) + 40px);color:var(--dim)}
+#cards {padding:3px 12px 9px;scroll-snap-type:x proximity}
+#cards .card {scroll-snap-align:start;min-width:0;align-self:start}
+#cards .card canvas {border-radius:9px}
+#cards .card small,#cards .badge {top:9px;letter-spacing:0;padding:3px 6px}
+#cards .card small {left:9px;background:#080911c9;border:1px solid #ffffff30}
+#cards .badge {right:9px;letter-spacing:.6px}
+#cards .card div {padding:6px 2px 0;font-weight:600}
+#cards .card div svg {color:var(--dim)}
+#cards .card.next div svg {color:var(--green)}
+#cards .card.now div svg {color:var(--red)}
+#cards .sourceKind {padding:2px 5px;background:var(--button);border-radius:5px}
+.bottom {gap:10px}
+.bottom .panel>div {padding:4px 8px}
+.bottom .route,.bottom .cue,.bottom .track {height:var(--rowH);font-weight:500;font-size:13px}
+.cue small:first-child {font-variant-numeric:tabular-nums;color:var(--dim)}
+.cue.active {background:color-mix(in srgb,var(--green) 12%,transparent)}
+.sceneState,.route small {padding:3px 7px;background:color-mix(in srgb,currentColor 10%,transparent);border-radius:6px;font-weight:600}
+.sceneState {font-size:10px;letter-spacing:.5px}
+.track>svg {color:var(--dim)}
+.track:last-child {border-top:1px solid var(--line)}
+.track:last-child span {font-weight:650}
+.track:has([aria-pressed=true])>span {color:var(--red)}
+.track span {font-size:13px}
+.track input[type=range] {appearance:none;height:18px;background:none;padding:0;border:0}
+.track input::-webkit-slider-runnable-track {height:4px;border-radius:9px;background:linear-gradient(to right,var(--blue) var(--level),var(--hover) var(--level))}
+.track input::-webkit-slider-thumb {appearance:none;width:13px;height:13px;margin-top:-4.5px;border-radius:100%;background:#fff;box-shadow:0 1px 4px #0006,0 0 0 1px #0002}
+.track .meter {height:7px;border-radius:3px;overflow:hidden}
+.route span:first-child {border-radius:7px;background:color-mix(in srgb,currentColor 13%,transparent);padding:4px}
+.route span:first-child svg {width:17px;height:17px}
+.route small {font-weight:500;font-size:11px}
+.route>svg:last-child {color:var(--dim);width:14px}
+footer {height:var(--footH);font-size:12px;gap:7px}
+footer button {font-size:12px}
+#clock {font-weight:600;color:var(--text)}
+#health.pg::before {background:var(--red)}
+
+/* Size the monitor pair from the space left after the source shelf and mixer. */
+body:not(.multi):not(.simple) main {
+  height:calc(100dvh - var(--barH) - var(--footH));
+  min-height:590px;grid-template-rows:minmax(0,1fr) auto auto auto;
+  gap:clamp(7px,1vh,13px);padding-bottom:clamp(7px,1vh,13px)
+}
+body[data-mode='1']:not(.multi):not(.simple) main {grid-template-rows:minmax(0,1fr) auto auto}
+body:not(.multi):not(.simple) .monitors {container-type:size;min-height:0}
+body[data-mode]:not(.multi):not(.simple) .monitors article {
+  width:min(100%,calc((100cqh - clamp(34px,4.6vh,48px) - 3px)*16/9))
+}
+body:not(.multi):not(.simple) .monitors h3 {height:clamp(34px,4.6vh,48px)}
+body:not(.multi):not(.simple) .bottom .panel>div {height:calc(4 * var(--rowH) + 8px)}
+body[data-mode='2'] {--rowH:29px;--shelfH:clamp(75px,10vh,125px)}
+#cards .card canvas {max-height:var(--shelfH);object-fit:cover}
+#cards .audioMark {height:var(--shelfH);max-height:calc(100% - 28px);aspect-ratio:auto}
+@media(max-width:1210px) {
+  footer {gap:4px;padding-inline:10px}
+  footer button {gap:4px;padding-inline:4px}
+  #save,footer i {display:none}
+  .sources h2 button {font-size:12px;padding-inline:5px;gap:5px}
+  .sources h2 {gap:4px}
+  .sourceFind {margin-left:3px}
+  .track span {width:25%;font-size:12px}
+}
+@media(max-height:800px) {
+  .switch button,.switch select {height:30px}
+  .sources h2 {height:36px}
+  #cards {padding-bottom:5px}
+  #cards .card div {padding-top:4px}
+  .bottom .track button {height:26px}
+}

@@ -207,6 +207,8 @@ async function load(p) {
   scenePage = 0
   media = []
   P = p
+  $('sourceFind').value = $('sourceGroup').value = ''
+  $('cards').scrollLeft = 0
   normalizeMaps()
   transition = null
   fade = fadeTarget = 0
@@ -276,7 +278,6 @@ function render() {
   document.body.className =
     (P.light ? 'light ' : '') + (P.simple && !multiview ? 'simple' : '')
   $('name').textContent = P.name
-  $('count').textContent = P.sources.length
   $('pvName').textContent = P.scenes[P.preview]?.name || 'No scene'
   $('pgName').textContent = P.scenes[P.program]?.name || 'No scene'
   $('cards').innerHTML =
@@ -327,9 +328,9 @@ function render() {
           esc(s.name) +
           '</span><div class="grow"></div>' +
           (i === P.program
-            ? '<em></em>'
+            ? '<small class="sceneState pg">PGM</small>'
             : i === P.preview
-              ? '<em style="background:var(--green)"></em>'
+              ? '<small class="sceneState pv">PVW</small>'
               : '') +
           '</button>',
       )
@@ -1504,7 +1505,7 @@ function mixer() {
         i +
         '"></div></div><input aria-label="' +
         name +
-        '" type="range" min="0" max="150" value="100" oninput="volume(' +
+        '" type="range" min="0" max="150" value="100" style="--level:66.67%" oninput="volume(' +
         i +
         ',this.value/100)"><small id="db' +
         i +
@@ -1526,7 +1527,10 @@ function volume(i, v) {
   let ch = channels[i]
   ch.value = v
   const slider = document.querySelectorAll('#mixer input')[i]
-  if (slider) slider.value = Math.round(v * 100)
+  if (slider) {
+    slider.value = Math.round(v * 100)
+    slider.style.setProperty('--level', (slider.value / slider.max) * 100 + '%')
+  }
   ch.gain.gain.value = ch.muted ? 0 : v
   if (i === 3) {
     mixes.slice(1).forEach((m) => (m.fader.gain.value = ch.gain.gain.value))
@@ -1539,6 +1543,7 @@ function mute(i) {
   let ch = channels[i]
   ch.muted = !ch.muted
   volume(i, ch.value)
+  $('mute' + i).setAttribute('aria-pressed',String(ch.muted))
   $('mute' + i).innerHTML = icon(ch.muted ? 'volume-x' : 'volume-2')
   $('mute' + i).style.color = ch.muted ? 'var(--red)' : ''
   boardAudio()
@@ -1598,7 +1603,8 @@ document.onkeydown = (e) => {
   if (/^[1-9]$/.test(e.key)) {
     if (multiview) {
       if (+e.key <= 8) cue(scenePage * 8 + Number(e.key) - 1)
-    } else choose(+e.key - 1)
+    } else if (!$('src' + (+e.key - 1))?.closest('.card')?.hidden)
+      choose(+e.key - 1)
   }
   const action = shortcuts.indexOf(e.key.toUpperCase())
   if (action >= 0) {

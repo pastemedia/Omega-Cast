@@ -1,3 +1,19 @@
+# RC38 validation record
+
+Installer SHA-256
+
+`cff461bff3fad2578f3d4746c6c3715170fe3db0426beee607c7f0565f4ed15b`
+
+Test certificate
+
+`sha256 Fingerprint=3D:A1:E6:DE:1C:EF:F1:47:1D:5A:CD:1B:3F:43:AE:D7:74:F8:D2:E8:AF:71:46:D3:68:2C:CD:7E:61:C5:8A:B8`
+
+- This is a test-signed prerelease. SHA-256 Authenticode signatures were verified against the temporary self-signed certificate for the host, Direct3D renderer, installer and installed uninstaller. The certificate has no public trust chain or timestamp. Do not install it in a trust store. Trusted publisher signing is untested.
+- The C++ protocol test and Windows cross-build passed. Installer extraction matched the staged payload. Under Wine with simulated WebView2 registration, RC37 installed, upgraded to RC38 and matched both staged payloads. Removal passed.
+- Chromium checked the Studio layout at 1024×768, 1280×720, 1366×768, 1440×960 and 1920×1080. With sample images loaded, toggling framing guides left the Preview and Program canvas pixels identical. Search, type filtering, empty results, shortcut handling, filter reset and selection of a filtered shot passed.
+- Regression suites passed for workspace, smoke, multiview, readiness, operator controls, camera, switcher, graphics, performance, render load, composition, show runner, playlists, pipeline and broadcast.
+- This run used simulated sources and browser events. It did not verify a real WebView2 installation, GPU encoding, physical LED or stage screens, platform delivery or long-duration stability. Rehearse on the intended hardware and keep independent blackout available.
+
 # RC37 validation record
 
 Installer SHA-256

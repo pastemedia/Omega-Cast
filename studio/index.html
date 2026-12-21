@@ -6,6 +6,7 @@
     <title>Omega Cast</title>
     <link rel="icon" href="assets/cast.svg" />
     <link rel="stylesheet" href="studio.css" />
+    <link rel="stylesheet" href="workspace.css" />
     <script defer src="lucide.min.js"></script>
     <script defer src="keyer.js"></script>
     <script defer src="live.js"></script>
@@ -75,13 +76,15 @@
           <h3>
             <label class="pv"><em></em>PREVIEW</label><span id="pvName"></span
             ><span class="grow"></span
+            ><button id="guideToggle" aria-pressed="false" title="Preview safe areas · 5% and 10%" onclick="toggleGuides()">
+              <b data-lucide="scan"></b></button
             ><button onclick="edit()" title="Edit preview">
               <b data-lucide="sliders-horizontal"></b></button
             ><button onclick="expand('preview')" title="Expand preview">
               <b data-lucide="maximize"></b>
             </button>
           </h3>
-          <canvas title="Drop a source here to compose in Preview" id="preview" width="1920" height="1080"></canvas>
+          <div class="previewFrame"><canvas title="Drop a source here to compose in Preview" id="preview" width="1920" height="1080"></canvas><div id="safeAreas" hidden aria-hidden="true"></div></div>
         </article>
         <article>
           <h3>
@@ -110,10 +113,10 @@
         </div>
       </section>
       <section class="switch">
-        <button onclick="take('Cut')" title="Enter">
+        <button onclick="take('Cut')" title="Cut · Enter" data-key="↵">
           <b data-lucide="scissors"></b>Cut
         </button>
-        <button class="blue" onclick="take()" title="Space">
+        <button class="blue" onclick="take()" title="Auto · Space" data-key="Space">
           <b data-lucide="arrow-right-left"></b>Auto
         </button>
         <i></i
@@ -171,8 +174,14 @@
       </section>
       <section class="panel sources">
         <h2>
-          <b data-lucide="gallery-horizontal-end"></b>Sources <small id="count"></small
-          ><span class="grow"></span
+          <b data-lucide="gallery-horizontal-end"></b>Sources <small id="count"></small>
+          <label class="sourceFind"><b data-lucide="search"></b><input id="sourceFind" aria-label="Search sources" placeholder="Search sources" type="search" autocomplete="off" oninput="filterShelf(true)"></label>
+          <select id="sourceGroup" aria-label="Filter sources" onchange="filterShelf(true)">
+            <option value="">All types</option><option value="live">Live inputs</option>
+            <option value="film">Clips</option><option value="image">Stills</option><option value="music">Audio</option>
+          </select>
+          <button title="Clear source filters" id="clearShelf" onclick="resetShelf()" hidden><b data-lucide="x"></b></button>
+          <span class="grow"></span
           ><button id="layers" onclick="layerPanel()" title="Live overlays"><b data-lucide="captions"></b>Overlays</button
           ><button onclick="graphics()">
             <b data-lucide="pen-tool"></b>Graphics</button
@@ -183,6 +192,7 @@
           </button>
         </h2>
         <div id="cards"></div>
+        <div id="noSources" hidden>No matching sources <button onclick="resetShelf()">Show all</button></div>
       </section>
       <section class="bottom">
         <div class="panel">

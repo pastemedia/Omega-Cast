@@ -71,10 +71,47 @@ function sourceIcon(s, i) {
             ? 'image'
             : 'film'
 }
+function toggleGuides() {
+  const guide = $('safeAreas')
+  guide.hidden = !guide.hidden
+  $('guideToggle').setAttribute('aria-pressed', String(!guide.hidden))
+}
+function resetShelf() {
+  $('sourceFind').value = $('sourceGroup').value = ''
+  filterShelf(true)
+}
+function filterShelf(resetScroll = false) {
+  const search = $('sourceFind').value.trim().toLocaleLowerCase()
+  const group = $('sourceGroup').value
+  const filtering = !!(search || group)
+  const cards = $('cards')
+  let matches = 0
+  for (const card of cards.querySelectorAll('[data-source]')) {
+    const kind = card.dataset.kind
+    const type = ['network','screen-share','video'].includes(kind) ? 'live' : kind
+    card.hidden = (!!group && group !== type) ||
+      (!!search && !card.title.toLocaleLowerCase().includes(search))
+    if (!card.hidden) matches++
+  }
+  $('count').textContent = (filtering ? matches + ' / ' : '') + P.sources.length
+  $('noSources').hidden = !filtering || !!matches
+  $('clearShelf').hidden = !filtering
+  cards.hidden = !$('noSources').hidden
+  if (resetScroll) cards.scrollLeft = 0
+}
+$('sourceFind').addEventListener('keydown', e => {
+  if (e.key === 'Escape') {
+    e.preventDefault()
+    e.stopPropagation()
+    resetShelf()
+    e.target.blur()
+  }
+})
 function decorateCards() {
   document.querySelectorAll('#cards .card').forEach((card, i) => {
     card.draggable = !P.sources[i].audio
     card.dataset.source = i
+    card.dataset.kind = sourceIcon(P.sources[i], i)
     if (P.sources[i].audio && media[i]) {
       const mark = document.createElement('span')
       mark.className = 'audioMark'
@@ -93,6 +130,7 @@ function decorateCards() {
     }[sourceIcon(P.sources[i], i)]
     card.querySelector('div').append(info)
   })
+  filterShelf()
 }
 let draggingSource = null
 $('cards').addEventListener('dragstart', (e) => {
@@ -291,7 +329,7 @@ window.addEventListener('error', () => faultCount++)
 window.addEventListener('unhandledrejection', () => faultCount++)
 function diagnosticReport() {
   return {
-    release: 'RC37',
+    release: 'RC38',
     displays: displayHealth(),
     performance: performanceHistory.slice(),
     time: new Date().toISOString(),

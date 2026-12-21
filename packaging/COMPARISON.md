@@ -1,4 +1,4 @@
-# Omega Cast RC37 · Operator workflow comparison
+# Omega Cast RC38 · Operator workflow comparison
 
 This review compares documented features with RC1 source behaviour. It does not benchmark encoding speed or rank competitors by reliability.
 
@@ -328,3 +328,7 @@ The wall clock controls a single run. File lengths are a starting point for cue 
 | ProPresenter screen monitoring | Verify that connected walls and stage remain responsive while reducing operator previews. |
 
 These checks describe workflows. They are not cross-product speed measurements.
+
+## RC38 studio controls
+
+For a switching workflow like OBS Studio Mode or vMix Preview and Output, green and red labels now distinguish the two buses on both monitors and source tiles. Use the local 5% and 10% guides to check a lower third before taking it live. For a ProPresenter-style cue list, search the source shelf by name or type while preserving scene order and source numbers. The filter applies to Studio sources only. It does not search slide text or change Multiview assignments.
