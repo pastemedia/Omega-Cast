@@ -1231,3 +1231,14 @@ dialog:has(.designDesk) {width:min(1090px,94vw)}
 #cards .card small,#cards .card .badge {z-index:1}
 #layoutTools {display:grid;gap:10px;padding:12px;border:1px solid var(--line);border-radius:12px}
 #timingReport {font-variant-numeric:tabular-nums}
+
+dialog:has(.shelfTools) {width:min(1060px,95vw)}
+.shelfTools {display:grid;grid-template-columns:2fr 1fr auto;gap:14px;align-items:end}
+#results:has(.shelfCard) {display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,290px),1fr));gap:14px;margin-bottom:16px}
+.shelfCard {display:grid;gap:9px;background:var(--bg);border:1px solid var(--line);border-radius:13px;padding:11px;min-width:0}
+.shelfCard strong {white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.shelfCard canvas,#clipInspector {width:100%;aspect-ratio:16/9;background:#08090b;border-radius:8px}
+.shelfCard small {color:var(--dim)}
+.shelfCard .offline {color:var(--red)}
+.shelfCard div {display:flex;gap:5px;flex-wrap:wrap}
+.shelfCard button {font-size:12px;padding:5px 8px}

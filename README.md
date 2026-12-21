@@ -1,10 +1,10 @@
-# Omega Cast 0.2.0 RC14 · Windows 11 x64
+# Omega Cast 0.2.0 RC15 · Windows 11 x64
 
 Omega Cast is a Windows studio for LED walls, camera switching, recording and simultaneous landscape and portrait live streams.
 
 **Test-signed prerelease. Windows cannot verify the publisher.**
 
-**[Download the RC14 Windows installer](https://github.com/pastemedia/Omega-Cast/releases/download/v0.2.0-rc.14/Omega-Cast-Setup-RC14-x64.exe)** · [Release notes and checksum](https://github.com/pastemedia/Omega-Cast/releases/tag/v0.2.0-rc.14) · [Comparison](packaging/COMPARISON.md) · [Validation](packaging/VALIDATION.md) · [Build guide](packaging/BUILD.md)
+**[Download the RC15 Windows installer](https://github.com/pastemedia/Omega-Cast/releases/download/v0.2.0-rc.15/Omega-Cast-Setup-RC15-x64.exe)** · [Release notes and checksum](https://github.com/pastemedia/Omega-Cast/releases/tag/v0.2.0-rc.15) · [Comparison](packaging/COMPARISON.md) · [Validation](packaging/VALIDATION.md) · [Build guide](packaging/BUILD.md)
 
 ![Omega Cast Studio](docs/studio.png)
 
@@ -12,9 +12,19 @@ This release candidate is for controlled rehearsals. Keep an independent hardwar
 
 ## Install
 
-1. Open Omega-Cast-Setup-RC14-x64.exe on a Windows 11 x64 computer with at least 3 GB free space. Close the old studio first. Setup is per user. It contains the .NET 10 runtime, Microsoft WebView2 x64 offline installer, FFmpeg 9.1, OmegaRenderer and the entire studio. Existing suitable WebView2 installations are reused. Windows provides Direct3D 11 and the graphics drivers. No separate package download is required.
-2. Launch Omega Cast from Start and open Preflight. For the first rehearsal use the sample project, no network, and an extended display without an audience. RC14 uses a self-signed Authenticode test certificate. Windows cannot confirm the publisher. Do not install the test certificate in any trust store. Observe your Windows security policies.
+1. Open Omega-Cast-Setup-RC15-x64.exe on a Windows 11 x64 computer with at least 3 GB free space. Close the old studio first. Setup is per user. It contains the .NET 10 runtime, Microsoft WebView2 x64 offline installer, FFmpeg 9.1, OmegaRenderer and the entire studio. Existing suitable WebView2 installations are reused. Windows provides Direct3D 11 and the graphics drivers. No separate package download is required.
+2. Launch Omega Cast from Start and open Preflight. For the first rehearsal use the sample project, no network, and an extended display without an audience. RC15 uses a self-signed Authenticode test certificate. Windows cannot confirm the publisher. Do not install the test certificate in any trust store. Observe your Windows security policies.
 3. Uninstall via Settings → Apps. The previous portable preview, if present, is a separate copy. Uninstall keeps project state in %LOCALAPPDATA%\OmegaCast, your recordings, Windows credentials and the shared Microsoft WebView2 runtime. Forget saved keys in Go Live or Windows Credential Manager before decommissioning a machine.
+
+## Media library and portable shows
+
+Search by source name, scene name or media type. Use Missing to find unavailable or unreadable imports and Unused to find sources outside scene foregrounds, backgrounds and insets. Relink replaces the source everywhere, so do this off air. A show opens while up to three cached files are retrieved at a time. Allow time for decoding.
+
+Choose **Inspect** on an imported video to scrub a separate muted copy. **Create proxy** records a local VP8 review copy in real time at up to 640 × 360 and 15 fps. Use a clip up to ten minutes long and keep the inspector open. Closing it cancels creation. Review proxies omit audio and may drop frames. The mixer and Program always use the original. Playback controls affect the actual source.
+
+Use **Project → Export portable show** to save an .ocpack containing the project and cached original source files, including rendered PDF slides and unused files. Check the contents before sharing. Open it with **Open show or package** or drop it into the studio. Each media chunk is checked for accidental corruption before import. Only open trusted projects. Leave space for another copy in local storage. The manifest limit is 16 MiB. Large shows depend on WebView2 storage and download limits. Reconnect devices and configure local plugins, credentials and session overlays separately. The smaller .ocast format still uses local references.
+
+![Media library](docs/library.png)
 
 ## Projection layouts and output timing
 

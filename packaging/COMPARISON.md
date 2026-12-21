@@ -1,4 +1,4 @@
-# Omega Cast RC14 · Operator workflow comparison
+# Omega Cast RC15 · Operator workflow comparison
 
 This review compares documented features with RC1 source behaviour. It does not benchmark encoding speed or rank competitors by reliability.
 
@@ -120,3 +120,11 @@ These comparisons describe workflow coverage. They do not measure relative uptim
 | [ProPresenter](https://www.renewedvision.com/propresenter) multi-screen layouts | Save six projection layouts per show. Recall cabinet order, geometry, edge fades and color independently on two mapped walls. | Apply each wall separately. Check screen identities, cable order and the independent stage feed. |
 | [vMix](https://www.vmix.com/software/) color and production monitoring | Per-wall lift, contrast, saturation and warmth supplement RGB gain and gamma. Compare A/B Direct3D Present completion times on matching studio frames. | The chart is preview-only. Use a meter and actual test content to match panels. The software timing comparison cannot measure light output. |
 | [OBS Studio](https://obsproject.com/) projector and performance workflows | Compare native present rates with uploaded picture rates. Reuse constant settings and texture storage on repeated draws. | No hardware synchronization or 4K throughput claim. Measure the complete production workload under sustained load. |
+
+## RC15 media management
+
+| Reference workflow | Omega Cast workflow | Remaining check |
+|---|---|---|
+| [OBS Studio](https://obsproject.com/kb/media-sources) media sources and missing file recovery | Filter missing or unreadable sources and relink a source across scenes. | Relink files individually. Verify every replacement before enabling outputs. |
+| [vMix](https://www.vmix.com/help28/) input previews and video controls | Scrub a separate video decoder or generate a low-resolution muted review copy. | Proxies are local, limited to ten minutes and used for review only. Verify original playback under show load. |
+| [ProPresenter](https://support.renewedvision.com/) bundled presentations and media organization | Search by scene or source and package cached originals with the project for another workstation. | Reconnect devices, install local plugins and test storage capacity on the destination. Packages are specific to Omega Cast. |

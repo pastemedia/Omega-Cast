@@ -126,11 +126,11 @@ const database = new Promise((resolve) => {
 async function blob(key, file) {
   if (!(await database)) return
   return new Promise((resolve) => {
-    const store = db
-      .transaction('files', file ? 'readwrite' : 'readonly')
-      .objectStore('files')
+    const tx = db.transaction('files', file ? 'readwrite' : 'readonly')
+    const store = tx.objectStore('files')
     const req = file ? store.put(file, key) : store.get(key)
-    req.onsuccess = () => resolve(req.result)
+    tx.oncomplete = () => resolve(req.result)
+    tx.onabort = () => resolve(null)
     req.onerror = () => resolve(null)
   })
 }
@@ -206,17 +206,30 @@ async function load(p) {
   fade = fadeTarget = 0
   wallMode = 'Live'
   home()
+  const pending = []
   for (let [i, s] of p.sources.entries()) {
     if (s.asset) {
       let m = (media[i] = new Image())
       m.src = 'assets/' + s.asset + '.jpg'
     }
     if (s.key) {
-      let file = await blob(s.key)
-      if (file) attach(file, i)
+      pending.push([i, s])
     }
   }
   render()
+  if (!pending.length) return
+  async function restore() {
+    while (pending.length && P === p) {
+      const [i, s] = pending.shift()
+      const file = await blob(s.key)
+      if (P === p && P.sources[i] === s && file) attach(file, i)
+    }
+  }
+  await Promise.all([restore(), restore(), restore()])
+  if (P === p && p.sources.length) {
+    render()
+    refreshShelf()
+  }
 }
 function project() {
   modal(
@@ -225,8 +238,9 @@ function project() {
       btn('Checkpoints and recovery', 'recoveryPanel()') +
       '<div class="grid">' +
       btn(icon('file-plus') + 'New show', 'newShow(false)') +
-      btn(icon('folder-open') + 'Open .ocast', 'pick()') +
+      btn(icon('folder-open') + 'Open show or package', 'pick()') +
       btn(icon('download') + 'Export project', 'exportShow()') +
+      btn('Export portable show', 'packShow()') +
       btn(icon('music') + 'Festival demo', 'newShow(true)') +
       '</div>' +
       '<p>Changes save locally. Export a project before replacing it. Media is cached on this computer and can be relinked. Reconnect live devices after opening.</p>' +
@@ -836,6 +850,7 @@ function frame(now) {
 let relink = -1
 function pick(i = -1) {
   relink = i
+  $('files').multiple = i < 0
   $('files').value = ''
   $('files').click()
 }
@@ -850,7 +865,14 @@ document.ondrop = (e) => {
 async function importFiles(files) {
   home()
   resume()
+  const projectAtStart = P
+  let target = relink
+  relink = -1
   for (const file of files) {
+    if (P !== projectAtStart) return
+    if (target >= 0 && !/^(video|image|audio)\//.test(file.type))
+      return toast('Choose a media file')
+    if (/\.ocpack$/i.test(file.name)) return unpackShow(file)
     if (/\.pdf$/i.test(file.name)) {
       try {
         await importDeck(file)
@@ -871,17 +893,43 @@ async function importFiles(files) {
       toast('Unsupported file format')
       continue
     }
-    let key = crypto.randomUUID(),
-      s = { name: file.name, key, audio: file.type.startsWith('audio') }
-    if (!(await blob(key, file)))
-      toast('Could not cache media. Relink after opening.')
-    let i = relink < 0 ? append(s) : relink
-    if (relink >= 0) {
-      media[i]?.pause?.()
-      P.sources[i] = s
-      relink = -1
+    const old = P.sources[target]
+    const key = crypto.randomUUID()
+    const s = {
+      ...old,
+      name: file.name,
+      key,
+      kind: file.type.split('/')[0],
+      audio: file.type.startsWith('audio'),
     }
-    attach(file, i)
+    // Cache independent bytes so moving the source file cannot break a show.
+    const chunks = []
+    try {
+      const step = 4 * 1024 * 1024
+      for (let start = 0; start < file.size; start += step)
+        chunks.push(
+          new Blob([await file.slice(start, start + step).arrayBuffer()]),
+        )
+    } catch {
+      toast('Could not read ' + file.name)
+      continue
+    }
+    const copy = new File(chunks, file.name, { type: file.type })
+    const cached = await blob(key, copy)
+    if (P !== projectAtStart || (target >= 0 && P.sources[target] !== old))
+      return
+    if (!cached && old) return toast('Cache full. Original link retained.')
+    if (!cached) toast('Could not cache media. Relink after opening.')
+    const i = target < 0 ? append(s) : target
+    if (old) {
+      const m = media[i]
+      m?.pause?.()
+      m?.node?.disconnect()
+      if (m?.src?.startsWith('blob:')) URL.revokeObjectURL(m.src)
+      P.sources[i] = s
+      target = -1
+    }
+    attach(copy, i)
     render()
   }
 }
@@ -895,8 +943,15 @@ function attach(file, i) {
     m = (media[i] = document.createElement(
       image ? 'img' : file.type.startsWith('audio') ? 'audio' : 'video',
     ))
-  m.onerror = () =>
+  m.onerror = () => {
+    if (media[i] !== m) return
+    m.dataset.failed = 'true'
+    refreshShelf()
     toast('Cannot decode ' + file.name + '. Try another format.')
+  }
+  m.addEventListener(image ? 'load' : 'loadeddata', refreshShelf, {
+    once: true,
+  })
   m.src = URL.createObjectURL(file)
   if (!image) {
     m.loop = P.sources[i].loop ?? true
@@ -905,41 +960,6 @@ function attach(file, i) {
     m.onloadeddata = () => syncAudio()
     connectMedia(m)
   }
-}
-function library() {
-  modal(
-    'Media library',
-    field('Search', 'search', '', 'search', 'oninput="filterMedia()"') +
-      '<div id="results"></div>' +
-      btn('Import media', 'pick()', 'blue'),
-  )
-  filterMedia()
-}
-function filterMedia() {
-  $('results').innerHTML = P.sources
-    .map((s, i) =>
-      s.name.toLowerCase().includes($('search').value.toLowerCase())
-        ? '<div class="row" style="margin:8px 0"><span style="max-width:45%;overflow:hidden">' +
-          esc(s.name) +
-          '</span><div class="grow"></div>' +
-          btn('Preview', 'choose(' + i + ');home()') +
-          (s.key
-            ? btn('Relink', 'pick(' + i + ')')
-            : s.live
-              ? btn(
-                  'Reconnect',
-                  s.ndi
-                    ? 'ndiPanel(' + i + ')'
-                    : 'capture(' + !!s.screen + ',' + i + ')',
-                )
-              : '') +
-          (s.key && media[i]?.play
-            ? btn('Playback', 'player(' + i + ')')
-            : '') +
-          '</div>'
-        : '',
-    )
-    .join('')
 }
 function player(i) {
   let m = media[i]
