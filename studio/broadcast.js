@@ -167,6 +167,7 @@ function monitorPanel() {
     'Broadcast monitor',
     btn('Readiness and recording', 'reliabilityPanel()') +
       btn('Performance', 'performancePanel()') +
+      btn('Audience recovery', 'audienceRecoveryPanel()') +
       '<p id="machine">System CPU — · Busiest GPU engine —</p><div id="outputStats"></div>' +
       '<h3>Individual recordings</h3><p>Up to four inputs with Record mix audio. Clean keeps the input video. Processed includes Camera Studio corrections and background at the initial input size. Scene titles and overlays are excluded.</p>' +
       (native

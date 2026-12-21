@@ -208,7 +208,7 @@ async function load(p) {
   normalizeMaps()
   transition = null
   fade = fadeTarget = 0
-  wallMode = 'Live'
+  wallMode = roomLocks[0] ? 'Blackout' : 'Live'
   home()
   const pending = []
   for (let [i, s] of p.sources.entries()) {
@@ -1486,6 +1486,11 @@ function meters() {
   })
 }
 document.onkeydown = (e) => {
+  if (e.ctrlKey && e.shiftKey && !e.altKey && e.code === 'KeyB') {
+    e.preventDefault()
+    if (!e.repeat) blackoutRoom()
+    return
+  }
   if (
     $('panel').open &&
     $('runList') &&

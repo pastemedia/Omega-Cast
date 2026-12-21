@@ -89,10 +89,10 @@ const { chromium } = require('playwright'),
     await p.check('#nativeStreams')
     await p.getByRole('button', { name: 'Apply settings', exact: true }).click()
     await run(
-      "record();targets[2].audioBus=4;targets[2].audioDelayMs=120;start('2','cpu',null,newPolicy(targets[2]))",
+      "record();start('0','cpu',null,newPolicy(targets[0]));targets[2].audioBus=4;targets[2].audioDelayMs=120;start('2','cpu',null,newPolicy(targets[2]))",
     )
     await p.waitForFunction(
-      "['record','2'].every(i=>counts[i]>=2 && audioPackets[i].length>=2)",
+      "['record','0','2'].every(i=>counts[i]>=2 && audioPackets[i].length>=2)",
     )
     assert(
       await run(
@@ -108,9 +108,36 @@ const { chromium } = require('playwright'),
       "reply('sending',{id:'record',fps:30,frames:30,kbps:3500,speed:1,dropped:0,repeats:3,replaced:1});monitorPanel()",
     )
     assert.match(await p.innerText('#outputStats'), /3 repeated/)
-    await run("stop('record');stop('2')")
+    await run(() => {
+      const port = () => ({ buffer:{}, header:new Int32Array(16), pixels:new Uint8Array(1920*1080*4) })
+      outputBuffer = port()
+      wallWindow = { native:true }
+      Object.assign(wallB,port(),{mode:'Live'})
+      Object.assign(confidence,port(),{blank:false})
+      window.beforeBlack = { ...counts }
+    })
+    await p.keyboard.press('Control+Shift+b')
+    assert.deepEqual(await run('[wallMode,wallB.mode,confidence.blank,active.size]'),
+      ['Blackout','Blackout',false,3])
+    await run("setMode('Live');setSecond('Live')")
+    assert.deepEqual(await run('[outputBuffer.header[3],wallB.header[3]]'),[1,1])
+    await p.waitForFunction("['record','0','2'].every(i=>counts[i]>beforeBlack[i])")
+    await run("armWall(0);restoreWall()")
+    assert.equal(await run('roomLocks[0]'),true)
+    await run("armWall(0);outputBuffer.header[13]++;outputBuffer.header[9]=5;restoreWall();refreshRecovery()")
+    assert.equal(await run("$('armWall0').disabled"),true)
+    await run("outputBuffer.header[9]=6;outputBuffer.header[0]=0;refreshRecovery()")
+    await p.click('#armWall0')
+    await run("outputBuffer.header[13]++;refreshRecovery()")
+    await p.click('#restoreActions .blue')
+    assert.deepEqual(await run('[wallMode,wallB.mode,confidence.blank,stats.backend]'),['Live','Blackout',false,'GPU'])
+    await run("armWall(1);wallB.header[13]++;restoreRequest.until=0;restoreWall()")
+    assert.equal(await run('roomLocks[1]'),true)
+    await run("armWall(1);wallB.header[0]=0;wallB.header[13]++;restoreWall()")
+    assert.deepEqual(await run('[wallMode,wallB.mode,confidence.blank,active.size]'),['Live','Live',false,3])
+    await run("home();outputBuffer=null;wallWindow=null;wallB.buffer=confidence.buffer=null;stop('record');stop('0');stop('2')")
     await p.waitForFunction('!active.size')
-    assert.equal(await run('releases'), 2)
+    assert.equal(await run('releases'), 3)
     const packets = await run('audioPackets.record')
     require('node:child_process').execFileSync(
       'ffmpeg',

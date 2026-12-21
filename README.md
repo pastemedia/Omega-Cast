@@ -1,10 +1,10 @@
-# Omega Cast 0.2.0 RC30 · Windows 11 x64
+# Omega Cast 0.2.0 RC31 · Windows 11 x64
 
 Omega Cast is a Windows studio for LED walls, camera switching, recording and simultaneous landscape and portrait live streams.
 
 **Test-signed prerelease. Windows cannot verify the publisher.**
 
-**[Download the RC30 Windows installer](https://github.com/pastemedia/Omega-Cast/releases/download/v0.2.0-rc.30/Omega-Cast-Setup-RC30-x64.exe)** · [Release notes and checksum](https://github.com/pastemedia/Omega-Cast/releases/tag/v0.2.0-rc.30) · [Comparison](packaging/COMPARISON.md) · [Validation](packaging/VALIDATION.md) · [Build guide](packaging/BUILD.md)
+**[Download the RC31 Windows installer](https://github.com/pastemedia/Omega-Cast/releases/download/v0.2.0-rc.31/Omega-Cast-Setup-RC31-x64.exe)** · [Release notes and checksum](https://github.com/pastemedia/Omega-Cast/releases/tag/v0.2.0-rc.31) · [Comparison](packaging/COMPARISON.md) · [Validation](packaging/VALIDATION.md) · [Build guide](packaging/BUILD.md)
 
 ![Omega Cast Studio](docs/studio.png)
 
@@ -12,9 +12,18 @@ This release candidate is for controlled rehearsals. Keep an independent hardwar
 
 ## Install
 
-1. Open Omega-Cast-Setup-RC30-x64.exe on a Windows 11 x64 computer with at least 3 GB free space. Close the old studio first. Setup is per user. It contains the .NET 10 runtime, Microsoft WebView2 x64 offline installer, FFmpeg 9.1, OmegaRenderer and the entire studio. Existing suitable WebView2 installations are reused. Windows provides Direct3D 11 and the graphics drivers. No separate package download is required.
-2. Launch Omega Cast from Start and open Preflight. For the first rehearsal use the sample project, no network, and an extended display without an audience. RC30 uses a self-signed Authenticode test certificate. Windows cannot confirm the publisher. Do not install the test certificate in any trust store. Observe your Windows security policies.
+1. Open Omega-Cast-Setup-RC31-x64.exe on a Windows 11 x64 computer with at least 3 GB free space. Close the old studio first. Setup is per user. It contains the .NET 10 runtime, Microsoft WebView2 x64 offline installer, FFmpeg 9.1, OmegaRenderer and the entire studio. Existing suitable WebView2 installations are reused. Windows provides Direct3D 11 and the graphics drivers. No separate package download is required.
+2. Launch Omega Cast from Start and open Preflight. For the first rehearsal use the sample project, no network, and an extended display without an audience. RC31 uses a self-signed Authenticode test certificate. Windows cannot confirm the publisher. Do not install the test certificate in any trust store. Observe your Windows security policies.
 3. Uninstall via Settings → Apps. The previous portable preview, if present, is a separate copy. Uninstall keeps project state in %LOCALAPPDATA%\OmegaCast, your recordings, Windows credentials and the shared Microsoft WebView2 runtime. Forget saved keys in Go Live or Windows Credential Manager before decommissioning a machine.
+
+## Audience blackout and recovery
+
+Open **Walls** in the footer or **Audience recovery** in Broadcast monitor. Use **Black out audience walls** to lock both connected or connecting audience outputs. **Ctrl+Shift+B** does the same while Studio has focus. The command leaves stage, Program, audio, recording and streams running. Use the independent stage blackout if needed.
+
+- Check the physical displays. The panel reports software state. A lock remains on that wall slot through a reconnect during this session. Resume and pattern controls cannot bypass it.
+- Choose **Prepare Live** for one blacked-out wall. On native displays wait for a renderer refresh and a free frame buffer. Check the assigned source, then choose **Restore selected wall** within eight seconds. Cancel or let the request expire to stay black. Repeat for the other wall only when ready.
+- A changed emergency code or display connection cancels preparation. Wait for device rebuilding to finish. The renderer requires a fresh picture after black before showing video again.
+- The Studio shortcut requires a responsive app. Keep an independent hardware blackout available and test the individual global shortcuts for Wall A, Wall B and stage on the venue equipment.
 
 ## Destination timing and readiness
 
@@ -39,7 +48,7 @@ Open **Studio settings** and enable native processing separately for **Program r
 - Start with a single 1080p output at 24 fps, using Software or a GPU profile that passed Test encoders. Auto uses the existing probe results. WebView2 Direct H.264 mode is incompatible with this pipeline. Disable direct Program capture and MKV segmentation before switching Program to native.
 - Program records continuous H.264 and AAC in one MKV at a target video bitrate of 10 Mbps. Live outputs retain their configured bitrates, aspect ratios, audio buses and retry policies. The native mode does not change camera ISO or audio stem capture.
 - A browser worker creates 92% quality JPEG pictures. Outputs showing the same canvas share each snapshot. Native workers use private local pipes and bundled FFmpeg to encode H.264. JPEG compression can soften text and fine detail. Audio still uses browser Opus capture.
-- Capture begins after FFmpeg connects. RC30 assigns each picture a timestamp. If a write stalls, the next picture uses the current time. This produces variable frame rate video under load. Verify that the receiver accepts variable frame rate before using native mode.
+- Capture begins after FFmpeg connects. RC31 assigns each picture a timestamp. If a write stalls, the next picture uses the current time. This produces variable frame rate video under load. Verify that the receiver accepts variable frame rate before using native mode.
 - **Broadcast monitor** shows three counters. Repeats reuse the last picture, including static slides. Replacements count waiting pictures superseded by newer ones. Skips count elapsed frame slots omitted from the output. Watch a moving shot at the receiver and check sound sync.
 - A five-second write timeout or five seconds without a picture can interrupt output. Live destinations can retry. Keep native Live off for important broadcasts until tested on your Windows system.
 

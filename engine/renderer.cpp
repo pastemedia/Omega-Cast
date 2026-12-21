@@ -278,7 +278,7 @@ int wmain(int argc,wchar_t** argv){
                 if(expired(age))
                     InterlockedCompareExchange(reinterpret_cast<volatile LONG*>(&header->emergency),2,0);
                 auto mode=output(header->mode,age,header->emergency!=0);
-                if(header->emergency || expired(age))fresh=false;
+                if(mode==Black || header->emergency || expired(age))fresh=false;
                 bool changed=false;
                 if(InterlockedCompareExchange(reinterpret_cast<volatile LONG*>(&header->pending),1,1)==1){
                     // Acquire the publication flag before sampling mode. A release

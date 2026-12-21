@@ -71,6 +71,10 @@ function initRenderer() {
       hotkey: event.additionalData.hotkey,
       skipped: 0,
     }
+    if (roomLocks[0]) {
+      wallMode = 'Blackout'
+      outputBuffer.header[3] = 1
+    }
     wallWindow = { native: true }
     home()
     routes()

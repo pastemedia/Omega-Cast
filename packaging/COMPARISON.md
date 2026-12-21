@@ -1,4 +1,4 @@
-# Omega Cast RC30 · Operator workflow comparison
+# Omega Cast RC31 · Operator workflow comparison
 
 This review compares documented features with RC1 source behaviour. It does not benchmark encoding speed or rank competitors by reliability.
 
@@ -258,3 +258,13 @@ The Windows benchmark uses separate synthetic sources on a single machine. It do
 | [ProPresenter displays](https://www.renewedvision.com/propresenter) | Verify the local presentation screens and stage timing independently. The stream delay applies only in each destination encoder. |
 
 RC30 supports positive audio delay. It does not automatically measure lip sync or advance late audio. The Windows test measures the start of a synthetic tone in a received stream.
+
+## RC31 · Rehearsal and audience recovery
+
+| Workflow reference | Operator exercise |
+|---|---|
+| [OBS Studio](https://obsproject.com/) | Watch Program and recording while blanking both audience displays. Confirm the transmitted picture and sound at the receiver. |
+| [vMix production](https://www.vmix.com/) | Run the recording and both landscape and portrait streams at once. Compare timestamps, motion and encoder load at each output. |
+| [ProPresenter output routing](https://www.renewedvision.com/propresenter) | Keep stage information live during audience blackout. Restore Wall A and Wall B separately with an operator watching each physical screen. |
+
+The slot lock is an operator control within the Studio session. It does not replace the renderer watchdog, the individual global shortcuts or an independent hardware blackout.

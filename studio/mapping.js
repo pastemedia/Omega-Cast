@@ -346,6 +346,7 @@ function secondReady(memory, data) {
   )
 }
 function setSecond(mode) {
+  if (mode !== 'Blackout' && roomLocks[1]) return audienceRecoveryPanel()
   const b = wallB
   if (!b.buffer) return
   if (mode === 'Hold' && b.mode !== 'Live')

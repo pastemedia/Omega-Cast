@@ -1,3 +1,20 @@
+# RC31 validation record
+
+Installer SHA-256
+
+`a0cf167c33a1f1653bde677e6b4768051f075a0783ad4b93d05635ac45451133`
+
+Test certificate
+
+`sha256 Fingerprint=DA:3F:B2:A7:B8:26:3D:EE:21:6E:3F:44:CB:95:88:1F:38:A0:3E:CB:DF:55:D2:B6:DD:1D:B2:D9:E1:53:19:F3`
+
+- This is a test-signed prerelease. SHA-256 Authenticode signatures were verified against the temporary self-signed certificate for the host, Direct3D renderer, installer and installed uninstaller. The certificate has no public trust chain or timestamp. Do not install it in a trust store. Trusted publisher signing is untested.
+- The C++ protocol test and Windows cross-build passed. The installer matched the staging directory. With WebView2 registration simulated under Wine, RC30 installed, upgraded to RC31 and matched the staged files. Removal passed.
+- Chromium exercised three concurrent jobs with simulated display and WebView2 buffers. During the audience lock, all three jobs continued submitting images. The test checked stage isolation, blocked resume, a changed emergency code, expiry and independent restore. Performance, projection, mapping, workspace, broadcast, production and retry checks passed.
+- The packaged Direct3D renderer ran on an isolated Wine virtual desktop. The pixel check verified that returning from manual black to Picture without an upload stayed black and a fresh picture restored the test color. Visible blackout was observed at 1,196 ms after the final heartbeat loop and 1,165 ms after a simulated render stall. These are virtual desktop measurements.
+- [Windows rehearsal](https://github.com/pastemedia/Omega-Cast/actions/runs/50794379910) used synthetic sources, three independent .NET workers and the packaged FFmpeg 9.1 binary on one host. Program recording, landscape RTMP and portrait RTMP ran together for three minutes at 24 fps on a Windows runner. All three files decoded with zero skipped slots. The workers reported 614, 615 and 603 repeated pictures respectively. The recording contained 4,321 video packets, and each stream contained 4,322. The three start times matched to the reported millisecond. Timestamps increased within each track. Portrait tone onset was 141.2 ms with 120 ms of configured delay. The RTMP listeners logged I/O errors at disconnect and both received files passed full decode. An initial naming collision prevented the checkpoint panel from opening. The two panels now have distinct handlers, and both workflows passed on retest.
+- The browser, renderer and standalone encoder tests ran separately. Rehearse actual WebView2 capture, camera motion, platform ingest, GPU load, physical blackout and recovery on the intended system. Keep independent hardware blackout available.
+
 # RC30 validation record
 
 Installer SHA-256

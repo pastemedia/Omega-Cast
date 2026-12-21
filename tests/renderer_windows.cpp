@@ -68,7 +68,12 @@ int wmain(int argc,wchar_t**argv){
  printf("Startup mode %u latch %d uploads %d presents %u\n",unsigned(h->mode),int(h->emergency),int(h->presented),unsigned(h->presents));
  auto red=sample();paint(Hold,500);auto held=sample();
  paint(Bars,500);auto bars=sample();paint(Black,500);auto black=sample();
- paint(Picture,500);h->emergency=1;paint(Picture,500);auto latch=sample();
+ // Returning to Picture after manual black must await a fresh upload.
+ h->mode=Picture;
+ for(int i=0;i<10;++i){++h->heartbeat;Sleep(50);}
+ if(sample()!=0)return 21;
+ paint(Picture,500);if(sample()!=red)return 22;
+ h->emergency=1;paint(Picture,500);auto latch=sample();
  h->emergency=0;paint(Picture,500);
  // Healthy static frames should not require full-rate GPU presents.
  auto startCount=h->presents;

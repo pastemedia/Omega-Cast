@@ -238,6 +238,7 @@ function drawOutputs() {
   }
 }
 function setMode(mode) {
+  if (mode !== 'Blackout' && roomLocks[0]) return audienceRecoveryPanel()
   if (mode === 'Hold') {
     hold = surface(led.width, led.height)
     hold.getContext('2d').drawImage(led, 0, 0)

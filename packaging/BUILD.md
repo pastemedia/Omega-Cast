@@ -23,7 +23,7 @@ The build publishes the .NET host and native renderer, stages the FFmpeg executa
 
 ## Authenticode
 
-Install OpenSSL and osslsigncode 2.9. The default build creates a temporary self-signed test certificate valid for 90 days, uses SHA-256 Authenticode on the host, renderer, NSIS uninstaller and final installer, and verifies each against that certificate. The private key is discarded on exit. The public certificate is copied to deliverables/RC30-test.pem. Test signatures lack a trusted chain and timestamp. Never install this certificate as a trust anchor. Use the release checksum to check a downloaded installer.
+Install OpenSSL and osslsigncode 2.9. The default build creates a temporary self-signed test certificate valid for 90 days, uses SHA-256 Authenticode on the host, renderer, NSIS uninstaller and final installer, and verifies each against that certificate. The private key is discarded on exit. The public certificate is copied to deliverables/RC31-test.pem. Test signatures lack a trusted chain and timestamp. Never install this certificate as a trust anchor. Use the release checksum to check a downloaded installer.
 
 For a publisher build set SIGN_MODE=publisher, SIGN_PFX to a protected certificate bundle with chain, SIGN_PASSWORD_FILE to a protected password file, and SIGN_TSA to an HTTPS RFC 3161 timestamp service. Use a secured build environment with a CA store suitable for verifying the signer and timestamp. The script stops if signing or verification fails. Do not commit credentials or put secrets in shell arguments. Hardware or cloud signing providers that require their own signing tool need a provider-specific adapter in sign.sh. Verify on clean Windows with SignTool verify /pa /all /v on each first-party binary. Confirm the intended publisher and timestamp before publishing. This branch has only been exercised with a test certificate.
 
@@ -54,7 +54,7 @@ Run `node tests/reliability.cjs` with Playwright, Chromium, FFmpeg and ffprobe. 
 
 Run `node tests/projection.cjs` with Chromium and Playwright for color pixels, layout persistence, timing and mapping stress tests. On a dedicated Windows test desktop, compile tests/renderer_windows.cpp as a Unicode console executable linked with GDI32. Pass the full OmegaRenderer.exe path as its one argument. Set OMEGA_SOAK=1 to require continued progress over twelve five-second windows. This test covers the primary monitor and temporarily displays test colors and blackout. Keep it off production displays.
 
-## RC30 rehearsal
+## RC31 rehearsal
 
 Run `node tests/performance.cjs` for the sample window, sensitive field exclusion and heartbeat alarm. Run `bash tests/soak.sh` with FFmpeg and ffprobe on Linux for a 120-second synthetic local RTMP session. Set SOAK_SECONDS for 10–86400 seconds. Port 19376 must be free. The capture stays in a temporary directory. Allow roughly 650 MB per hour.
 
@@ -62,7 +62,7 @@ On a dedicated virtual desktop, the renderer test checks static redraws, the tim
 
 Run `node tests/replay.cjs` for camera group filtering, direct cuts, angle switching at a shared playback time, unavailable-angle fallback, trimming, buffer isolation, playback after trimming, blackout and session cleanup. Decode the downloaded clip with `ffmpeg -v error -xerror -i /tmp/rc21clip.webm -f null -`. Check physical camera latency against a shared time reference and confirm live audio and graphics remain appropriate during replay.
 
-The RC30 renderer test waits for an acknowledged startup picture before measuring. Run it only on an isolated test desktop. It temporarily suspends the main thread of the test renderer it launches, keeps the producer heartbeat active and checks the separate blackout window and reason 4. It then verifies recovery and a 641-pixel texture with padded row pitch. The 1,500 ms latch and 1,800 ms black limits apply to both heartbeat and render failures. Rehearse with physical displays before use.
+The RC31 renderer test waits for an acknowledged startup picture before measuring. Run it only on an isolated test desktop. It temporarily suspends the main thread of the test renderer it launches, keeps the producer heartbeat active and checks the separate blackout window and reason 4. It then verifies recovery and a 641-pixel texture with padded row pitch. The 1,500 ms latch and 1,800 ms black limits apply to both heartbeat and render failures. Rehearse with physical displays before use.
 
 Run `node tests/switcher.cjs` to check WebGL keying across same-size updates and a dimension change. Run `node tests/performance.cjs` to verify deferred thumbnail progress and the separate renderer alarm. Use `SOAK_SECONDS=180 bash tests/soak.sh` for three minutes of synthetic RTMP on loopback.
 
@@ -82,20 +82,26 @@ Run `node tests/pipeline.cjs` with Playwright and Chromium to simulate frame ack
 
 Use Git Bash with the .NET 10 SDK, FFmpeg and ffprobe on PATH. Put the bundled ffmpeg.exe first. Run `LIVE=1 DURATION=15 FPS=24 bash tests/native-video.sh` and then `FPS=30 bash tests/native-video.sh`. Set a job timeout if running on CI. Check the decoded receiver file and the audio and video end timestamps. A clean packet count can still include repeated frames.
 
-### RC30 rehearsal
+### RC31 rehearsal
 
 Run `PROBE=1 DURATION=1 FPS=30 bash tests/native-video.sh` with the same Windows setup. The test requires a working x264 encode and decode, and prints each successful profile. Verify NVENC, Quick Sync and AMF separately on machines with the corresponding hardware and drivers. Repeat at the intended frame rate. Run `LIVE=1 DURATION=180 FPS=24 bash tests/native-video.sh` for the local stream. Check the final timestamps and repeat counts. A passing software test does not establish hardware availability.
 
 Run `node tests/production.cjs` for simulated Auto startup and established-stream recovery, manual pinning, backup progression and the case where software did not pass its probe. Run `node tests/reliability.cjs` for a local RTMP interruption and backup decode.
 
-### RC30 simultaneous output rehearsal
+### RC31 simultaneous output rehearsal
 
 With the same Windows prerequisites, run `bash tests/concurrent.sh` from Git Bash. Allow at least 1 GB of temporary storage and use a job timeout. The default run launches a 180-second Program recording and local RTMP sender at 1080p24 in separate working directories. Set FPS and DURATION to change the target. Both workers have to pass the packet, timing and decode checks, and their start times must be within 10% of the capture duration. This is a standalone software encoding test.
 
 Run `node tests/performance.cjs` to exercise pressure thresholds, recovery, manual preview control, counter reset and diagnostics redaction. On venue equipment compare both receivers with the control preview during a moving shot. Check display hotkeys and audio sync independently.
 
-### RC30 multi-destination test
+### RC31 multi-destination test
 
 With the RC29 prerequisites, run `DUAL_LIVE=1 bash tests/concurrent.sh`. Reserve local ports 19391 and 19392. The first worker encodes a 720×1280 portrait stream with 120 ms of audio delay. The other encodes a 1920×1080 stream with no delay. The test checks receiver dimensions, monotonic track timestamps, packet counts, end timing, overlap and full decode. Silence detection expects the portrait tone to start between 100 and 170 ms, allowing for AAC priming. Check physical lip sync separately.
 
 Run `node tests/reliability.cjs` for duplicate primary and backup route warnings, delay validation and local failover, `node tests/pipeline.cjs` for native stream and recording isolation, and `node tests/broadcast.cjs` for SRT configuration.
+
+### RC31 integrated rehearsal
+
+With the same Windows prerequisites, run `REHEARSAL=1 bash tests/concurrent.sh`. Reserve local ports 19391 and 19392 and allow 2 GB of temporary space. This starts three independent .NET workers on one host for native Program recording, landscape RTMP and portrait RTMP. Each file must pass full decode, packet timing and dimension checks. The test checks capture start times and the portrait tone offset.
+
+Run `node tests/pipeline.cjs` with Chromium. The test simulates display buffers while a recording and two stream jobs deliver pictures. Check the lock, expired request, changed device state and independent restore. On an isolated Windows desktop, run the packaged renderer harness in `tests/renderer_windows.cpp`. After manual blackout it should remain black when Picture is selected without a new upload. Then verify a fresh red frame appears. Never run this harness on an audience display.
