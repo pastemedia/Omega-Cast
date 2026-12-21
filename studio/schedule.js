@@ -1,7 +1,8 @@
 'use strict'
 let show = null,
   deadline = 0,
-  cueTimer
+  cueTimer,
+  stopTimer
 const cueEffects = [
   'Cut',
   'Fade',
@@ -22,9 +23,11 @@ function nextIndex(step = 1) {
   const count = show?.count ?? P.scenes.length
   if (!count) return -1
   if (show?.phase === 'waiting' || show?.prior === 'waiting') return show.index
-  const i = P.program + step
-  if (show && !show.loop && (i >= count || i < 0)) return -1
-  return (i + count) % count
+  if (!show) return (P.program + step + count) % count
+  const position = show.order.indexOf(show.index) + step
+  const length = show.order.length
+  if (!show.loop && (position >= length || position < 0)) return -1
+  return show.order[(position + length) % length]
 }
 function stepCue(step) {
   if (transition) return
@@ -36,6 +39,7 @@ function stepCue(step) {
   runCue(index, false)
 }
 function stopSchedule() {
+  clearTimeout(stopTimer)
   clearTimeout(cueTimer)
   deadline = 0
   show = null
@@ -46,12 +50,20 @@ function refreshRunner() {
   if ($('runList') && $('panel').open) runner()
   if (multiview) boardLabels()
 }
+// A wall-clock cutoff survives pauses and manual holds. Also check on
+// dispatch in case Windows wakes with both timers overdue.
+function scheduleExpired() {
+  if (!show?.until || Date.now() < show.until) return false
+  stopSchedule()
+  toast('Scheduled stop reached · automatic cues ended')
+  return true
+}
 function arm(delay) {
   clearTimeout(cueTimer)
   deadline = Date.now() + delay
   const expected = show
   cueTimer = setTimeout(() => {
-    if (!show || show !== expected) return
+    if (!show || show !== expected || scheduleExpired()) return
     stepCue(1)
   }, delay)
 }
@@ -78,15 +90,26 @@ function startSchedule() {
     return toast('Pick a future time or leave the start blank')
   if (at - Date.now() > 2147483647)
     return toast('Choose a start within 24 days')
-  const index = Number($('fromCue').value)
-  const durations = P.scenes.map((_, i) => Number($('duration' + i)?.value))
-  if (durations.some((d) => !Number.isFinite(d) || d < 1 || d > 86400))
-    return toast('Enter 1–86400 seconds for each cue.')
+  const until = $('until').value ? new Date($('until').value).getTime() : null
+  if (until !== null && (!Number.isFinite(until) || until <= Math.max(at, Date.now()) ||
+      until - Date.now() > 2147483647))
+    return toast('Choose a stop after the start and within 24 days.')
+  const plan = readPlaylist()
+  if (!plan) return
+  const { index, order } = plan
   const loop = $('repeat').checked
   stopCycle()
   stopSchedule()
-  P.scenes.forEach((s, i) => (s.duration = durations[i]))
-  show = { phase: 'waiting', index, count: P.scenes.length, loop }
+  storePlaylist(plan)
+  show = { phase: 'waiting', index, count: P.scenes.length, loop, order, until }
+  if (until) {
+    const expected = show
+    const checkStop = () => {
+      if (show !== expected || scheduleExpired()) return
+      stopTimer = setTimeout(checkStop, Math.min(2147483647, until - Date.now()))
+    }
+    stopTimer = setTimeout(checkStop, until - Date.now())
+  }
   save()
   home()
   arm(Math.max(0, at - Date.now()))
@@ -94,8 +117,9 @@ function startSchedule() {
 }
 function runCue(i, showRunner = true) {
   if (transition || !P.scenes[i]) return
-  if (show && i >= show.count)
-    return toast('Stop playback before taking a newly added cue.')
+  if (scheduleExpired()) return
+  if (show && !show.order.includes(i))
+    return toast('Stop playback before taking a cue outside this playlist.')
   if (!canTake(i, true)) {
     stopSchedule()
     return
@@ -146,12 +170,15 @@ function cueClock() {
   return { remaining, label, time }
 }
 function updateClock() {
+  if (scheduleExpired()) return
   const { remaining, label, time } = cueClock()
   $('schedule').hidden = !show
   if (show) $('schedule').textContent = 'Stop show · ' + (time || label)
   if ($('runTime')) {
     $('runTime').textContent = time || '—'
     $('runPhase').textContent = label
+    if ($('runStop')) $('runStop').textContent = show?.until
+      ? 'Stop · ' + new Date(show.until).toLocaleString() : ''
     $('runTime').classList.toggle(
       'pg',
       show?.phase === 'running' && remaining <= 5000,
@@ -172,6 +199,7 @@ function runner() {
     : btn(icon('timer') + 'Timed playback', 'playlist()')
   const list = P.scenes
     .map((s, i) => {
+      const skipped = show && !show.order.includes(i)
       const state = i === P.program ? 'onAir' : i === next ? 'queued' : ''
       return (
         '<div class="cueRow ' +
@@ -189,11 +217,11 @@ function runner() {
         '</small><small>' +
         (s.manual ? 'Hold' : timer(cueDuration(s) * 1000)) +
         '</small>' +
-        btn(
+        (skipped ? '<button disabled>Skipped</button>' : btn(
           i === P.program ? 'Program' : i === next ? 'Take next' : 'Take',
           'runCue(' + i + ')',
           i === next ? 'blue' : '',
-        ) +
+        )) +
         '<button title="Edit cue" onclick="cueSettings(' +
         i +
         ')">' +
@@ -216,7 +244,7 @@ function runner() {
       esc(current?.name || 'No scene') +
       '</strong></div><div><small class="pv">UP NEXT</small><strong>' +
       esc(upcoming?.name || 'End of show') +
-      '</strong></div><div><small id="runPhase"></small><strong id="runTime"></strong></div></div>' +
+      '</strong></div><div><small id="runPhase"></small><strong id="runTime"></strong><span id="runStop"></span></div></div>' +
       '<div id="runList">' +
       (list || '<p>Add media to build your show.</p>') +
       '</div>' +
@@ -317,35 +345,94 @@ function saveCue(i) {
   save()
   runner()
 }
+function playlistOrder() {
+  return P.scenes.flatMap((_, i) => $('include' + i)?.checked ? [i] : [])
+}
+function readPlaylist() {
+  const order = playlistOrder()
+  const index = Number($('fromCue').value)
+  const durations = P.scenes.map((_, i) => Number($('duration' + i)?.value))
+  if (!order.length || !order.includes(index)) {
+    toast('Select at least one cue and an included starting cue.')
+    return
+  }
+  if (order.some(i => !Number.isFinite(durations[i]) || durations[i] < 1 || durations[i] > 86400)) {
+    toast('Enter 1–86400 seconds for each selected cue.')
+    return
+  }
+  return { order, index, durations }
+}
+function storePlaylist({ order, durations }) {
+  const selected = new Set(order)
+  P.scenes.forEach((s, i) => {
+    s.skipTimed = !selected.has(i)
+    if (!s.skipTimed) s.duration = durations[i]
+  })
+}
+function savePlaylist() {
+  const plan = readPlaylist()
+  if (!plan) return
+  storePlaylist(plan)
+  save()
+  runner()
+  toast('Cue selection and durations saved')
+}
+function updatePlaylist() {
+  const order = playlistOrder()
+  const from = $('fromCue')
+  let seconds = 0, holds = 0, unavailable = 0
+  P.scenes.forEach((s, i) => {
+    const enabled = $('include' + i).checked
+    from.options[i].disabled = !enabled
+    const duration = $('duration' + i)
+    duration.disabled = !enabled || !!s.manual
+    if (!enabled) return
+    if (s.manual) holds++
+    else seconds += Number(duration.value)
+    if (missing(i) || ['wall','wallB','vertical'].some(k => s[k] >= 0 && missing(s[k]))) unavailable++
+  })
+  if (!from.value || !order.includes(+from.value)) from.value = order[0] ?? ''
+  $('listTotal').textContent = order.length + ' selected · ' + timer(seconds * 1000) +
+    ' timed · ' + holds + (holds === 1 ? ' hold' : ' holds') + (unavailable ? ' · ' + unavailable + ' unavailable' : '')
+  $('listTotal').classList.toggle('notice', !!unavailable)
+}
+function choosePlaylist(all) {
+  P.scenes.forEach((_, i) => { $('include' + i).checked = all })
+  updatePlaylist()
+}
+function matchMediaTimes() {
+  let count = 0
+  P.scenes.forEach((s, i) => {
+    const source = media[s.src]
+    if ($('duration' + i).disabled || !source || source.srcObject ||
+        !Number.isFinite(source.duration) || source.duration <= 0 || source.duration > 86400) return
+    $('duration' + i).value = Math.ceil(source.duration)
+    count++
+  })
+  updatePlaylist()
+  toast(count ? 'Matched ' + count + ' media durations' : 'No selected files with a known duration')
+}
 function playlist() {
-  const html = P.scenes
-    .map((s, i) =>
-      field(
-        pad(i + 1) +
-          ' · ' +
-          esc(s.name) +
-          (s.manual ? ' · Hold' : ' · seconds'),
-        'duration' + i,
-        cueDuration(s),
-        'number',
-        'min="1" max="86400"' + (s.manual ? ' disabled' : ''),
-      ),
-    )
-    .join('')
+  const html = P.scenes.map((s, i) =>
+    '<div class="timedCue"><label><input type="checkbox" id="include' + i + '"' +
+    (s.skipTimed ? '' : ' checked') + '><span>' + pad(i + 1) + ' · ' + esc(s.name) +
+    '</span></label><small>' + (s.manual ? 'Hold' : 'Seconds') + '</small>' +
+    '<input type="number" min="1" max="86400" aria-label="Cue ' + (i + 1) +
+    ' seconds" id="duration' + i + '" value="' + cueDuration(s) + '"></div>',
+  ).join('')
   modal(
     'Timed playback',
-    select(
-      'Start with',
-      'fromCue',
-      P.scenes.map((s, i) => pad(i + 1) + ' · ' + s.name),
-      0,
-    ) +
-      field('Start · blank for now', 'at', '', 'datetime-local') +
-      check('Loop show', 'repeat', false) +
-      html +
-      '<p>Manual holds wait for Next cue. Loop returns to cue 01. Playback never starts streaming or recording.</p>' +
-      btn('Start playback', 'startSchedule()', 'blue') +
-      btn('Back', 'runner()'),
+    select('Start with', 'fromCue', P.scenes.map((s, i) => pad(i + 1) + ' · ' + s.name), 0) +
+      field('Start · blank for now', 'at', '', 'datetime-local', 'step="1"') +
+      field('Stop · optional', 'until', '', 'datetime-local', 'step="1"') +
+      check('Loop selected cues', 'repeat', false) +
+      row(btn('All', 'choosePlaylist(true)'), btn('None', 'choosePlaylist(false)'),
+        btn('Match media lengths', 'matchMediaTimes()')) +
+      '<strong id="listTotal"></strong><div id="timedList" oninput="updatePlaylist()">' + html + '</div>' +
+      '<p>Times use this PC’s local clock. Timed total excludes holds and transitions. Loop returns to the first selected cue. Stop ends automation, including during a hold or pause. The last picture stays on air.</p>' +
+      row(btn('Back', 'runner()'), btn('Save selection', 'savePlaylist()'),
+        btn('Start playback', 'startSchedule()', 'blue')),
   )
+  updatePlaylist()
 }
 setInterval(updateClock, 250)

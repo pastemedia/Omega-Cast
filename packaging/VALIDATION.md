@@ -1,3 +1,20 @@
+# RC36 validation record
+
+Installer SHA-256
+
+`e5b4e2c0209f7951a0d2994bf1388bd41c0f4ca4345868e9cf03e3a744815162`
+
+Test certificate
+
+`sha256 Fingerprint=D5:9E:22:57:A2:06:5F:C4:C4:52:F5:03:DB:74:34:A1:D9:DA:B2:B7:57:7C:EE:78:8A:7A:DB:9E:57:6F:9F:AA`
+
+- This is a test-signed prerelease. SHA-256 Authenticode signatures were verified against the temporary self-signed certificate for the host, Direct3D renderer, installer and installed uninstaller. The certificate has no public trust chain or timestamp. Do not install it in a trust store. Trusted publisher signing is untested.
+- The C++ protocol test and Windows cross-build passed. Installer extraction matched the staged payload. Under Wine with simulated WebView2 registration, RC35 installed, upgraded to RC36 and matched both staged payloads. Removal passed.
+- Chromium tested an empty selection, saved cue selection, simulated file duration rounding, loop navigation, excluded cues, invalid start and stop order, and wall-clock cutoffs during a pause and manual hold. The last Program scene stayed selected.
+- Clicker tests verified that preview navigation paused the timed slide while the original live text stayed on air. Resuming advanced the live slide and Clear disarmed the clicker. Show Runner, presentation and presentation design tests passed.
+- Library, operator, replay, camera, switcher, multiview, workspace, composition, graphics, readiness, pipeline and broadcast checks passed. Library checks included a fresh profile import, reload and relinking.
+- This run used simulated sources and browser events. It did not verify a real WebView2 installation, GPU encoding, physical LED or stage screens, platform delivery or long-duration stability. Rehearse on the intended hardware and keep independent blackout available.
+
 # RC35 validation record
 
 Installer SHA-256

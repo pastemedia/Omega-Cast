@@ -1,10 +1,10 @@
-# Omega Cast 0.2.0 RC35 · Windows 11 x64
+# Omega Cast 0.2.0 RC36 · Windows 11 x64
 
 Omega Cast is a Windows studio for LED walls, camera switching, recording and simultaneous landscape and portrait live streams.
 
 **Test-signed prerelease. Windows cannot verify the publisher.**
 
-**[Download the RC35 Windows installer](https://github.com/pastemedia/Omega-Cast/releases/download/v0.2.0-rc.35/Omega-Cast-Setup-RC35-x64.exe)** · [Release notes and checksum](https://github.com/pastemedia/Omega-Cast/releases/tag/v0.2.0-rc.35) · [Comparison](packaging/COMPARISON.md) · [Validation](packaging/VALIDATION.md) · [Build guide](packaging/BUILD.md)
+**[Download the RC36 Windows installer](https://github.com/pastemedia/Omega-Cast/releases/download/v0.2.0-rc.36/Omega-Cast-Setup-RC36-x64.exe)** · [Release notes and checksum](https://github.com/pastemedia/Omega-Cast/releases/tag/v0.2.0-rc.36) · [Comparison](packaging/COMPARISON.md) · [Validation](packaging/VALIDATION.md) · [Build guide](packaging/BUILD.md)
 
 ![Omega Cast Studio](docs/studio.png)
 
@@ -12,9 +12,32 @@ This release candidate is for controlled rehearsals. Keep an independent hardwar
 
 ## Install
 
-1. Open Omega-Cast-Setup-RC35-x64.exe on a Windows 11 x64 computer with at least 3 GB free space. Close the old studio first. Setup is per user. It contains the .NET 10 runtime, Microsoft WebView2 x64 offline installer, FFmpeg 9.1, OmegaRenderer and the entire studio. Existing suitable WebView2 installations are reused. Windows provides Direct3D 11 and the graphics drivers. No separate package download is required.
-2. Launch Omega Cast from Start and open Preflight. For the first rehearsal use the sample project, no network, and an extended display without an audience. RC35 uses a self-signed Authenticode test certificate. Windows cannot confirm the publisher. Do not install the test certificate in any trust store. Observe your Windows security policies.
+1. Open Omega-Cast-Setup-RC36-x64.exe on a Windows 11 x64 computer with at least 3 GB free space. Close the old studio first. Setup is per user. It contains the .NET 10 runtime, Microsoft WebView2 x64 offline installer, FFmpeg 9.1, OmegaRenderer and the entire studio. Existing suitable WebView2 installations are reused. Windows provides Direct3D 11 and the graphics drivers. No separate package download is required.
+2. Launch Omega Cast from Start and open Preflight. For the first rehearsal use the sample project, no network, and an extended display without an audience. RC36 uses a self-signed Authenticode test certificate. Windows cannot confirm the publisher. Do not install the test certificate in any trust store. Observe your Windows security policies.
 3. Uninstall via Settings → Apps. The previous portable preview, if present, is a separate copy. Uninstall keeps project state in %LOCALAPPDATA%\OmegaCast, your recordings, Windows credentials and the shared Microsoft WebView2 runtime. Forget saved keys in Go Live or Windows Credential Manager before decommissioning a machine.
+
+## Timed playlists and presentation controls
+
+[Timed playback](docs/playlist36.png) · [Presentation controls](docs/present36.png)
+
+In Show Runner → Timed playback, select the scenes to include. Match media
+lengths uses the main file duration rounded up to whole seconds. It leaves
+holds and live sources alone. Set Restart on program take separately when
+you need a file to restart. The timed total excludes transitions and holds.
+Save selection stores the selection and cue durations without starting a show.
+
+Choose a starting cue and optionally set local start and stop times. Loop
+returns to the first selected cue. Holds still require Next cue. The optional
+stop time ends scene automation even while paused or holding. A transition
+already underway can finish. The current picture stays on air, and recording
+and streaming continue. Keep the PC awake and the studio open. Clock settings
+apply to this run only.
+
+For presentations, enable Clicker previews only and Arm clicker. Page Up and
+Page Down change Preview and pause any timed slide advancement. Use Take to
+Program to put the selected slide on air. Resume timer continues the original
+live slide countdown. The on-screen Previous and Next buttons still take live.
+Clear removes the slide and disarms the clicker.
 
 ## Replay and camera controls
 

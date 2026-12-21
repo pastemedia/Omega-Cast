@@ -90,9 +90,12 @@ function presentPanel(index = presentation.index) {
         btn('Next', 'stepSlide(1)'),
         btn('Clear', 'clearSlide()', 'danger'),
       ) +
-      '<button id="autoSlide" onclick="playTimed()">' +
+      '<div class="row"><button id="autoSlide" onclick="playTimed()">' +
       (presentation.timer ? 'Stop timed' : 'Play timed') +
-      '</button>' +
+      '</button><button id="pauseSlides" onclick="pauseSlides()" hidden>Pause timer</button></div>' +
+      check('Clicker previews only', 'previewClicker', presentation.previewOnly).replace(
+        '<input', '<input onchange="presentation.previewOnly=this.checked"',
+      ) +
       check(
         'Arm clicker · Page Up / Page Down',
         'clicker',
@@ -101,8 +104,9 @@ function presentPanel(index = presentation.index) {
         '<input',
         '<input onchange="presentation.remote=this.checked"',
       ) +
-      '</div></div><p>Take displays text over Program and its following outputs. Play timed takes Preview immediately. A zero-second cue holds. PowerPoint and PDF import editable text. For original layouts, export to PDF and import as media.</p>',
+      '</div></div><p>Take displays text over Program and its following outputs. Play timed takes Preview immediately. A zero-second cue holds. Preview-only clicker navigation pauses timed slides. PowerPoint and PDF import editable text. For original layouts, export to PDF and import as media.</p>',
   )
+  slideClockControls()
   const c = $('slidePreview').getContext('2d')
   paint(c, P.scenes[P.program], 960, 540)
   if (s) paintSlide(c, 960, 540, s)
@@ -231,7 +235,15 @@ window.addEventListener('keydown', (e) => {
   )
     return
   e.preventDefault()
-  if (!e.repeat) stepSlide(e.key === 'PageDown' ? 1 : -1)
+  if (e.repeat) return
+  const delta = e.key === 'PageDown' ? 1 : -1
+  if (!presentation.previewOnly) return stepSlide(delta)
+  const index = presentation.index + delta
+  if (!service()[index]) return toast('No cue in that direction')
+  if (presentation.timer && presentation.pausedAt == null) pauseSlides()
+  presentation.index = index
+  if ($('panel').open) presentPanel(index)
+  else toast('Preview · ' + (index + 1) + ' · ' + (service()[index].title || service()[index].kind))
 })
 function versePanel() {
   modal(

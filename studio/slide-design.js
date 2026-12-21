@@ -167,8 +167,31 @@ function renderLiveSlide(c, w, h, target) {
 }
 function stopSlideClock() {
   clearInterval(presentation?.timer)
-  if (presentation) presentation.timer = null
-  if ($('autoSlide')) $('autoSlide').textContent = 'Play timed'
+  if (presentation) {
+    presentation.timer = null
+    presentation.pausedAt = null
+    slideClockControls()
+  }
+}
+function slideClockControls() {
+  if (!$('autoSlide')) return
+  const paused = presentation.pausedAt != null
+  $('pauseSlides').hidden = !presentation.timer
+  $('pauseSlides').textContent = paused ? 'Resume timer' : 'Pause timer'
+  const remaining = presentation.until - (presentation.pausedAt ?? performance.now())
+  $('autoSlide').textContent = presentation.timer
+    ? 'Stop · ' + Math.max(0, Math.ceil(remaining / 1000)) + 's'
+    : 'Play timed'
+}
+function pauseSlides() {
+  if (!presentation.timer) return
+  const now = performance.now()
+  if (presentation.pausedAt == null) presentation.pausedAt = now
+  else {
+    presentation.until += now - presentation.pausedAt
+    presentation.pausedAt = null
+  }
+  slideClockControls()
 }
 function playTimed() {
   if (presentation.timer) return stopSlideClock()
@@ -180,18 +203,17 @@ function playTimed() {
     const live = presentation.live,
       i = service().indexOf(live?.source)
     if (!live || i < 0 || fadeTarget) return stopSlideClock()
-    const remaining =
-      live.design.seconds - (performance.now() - live.started) / 1000
-    if (remaining <= 0) {
+    if (presentation.pausedAt != null) return
+    if (performance.now() >= presentation.until) {
       stopSlideClock()
       if (service()[i + 1]) {
         takeSlide(i + 1)
         if (presentation.live.design?.seconds) start()
       }
-    } else if ($('autoSlide'))
-      $('autoSlide').textContent = 'Stop · ' + Math.ceil(remaining) + 's'
+    } else slideClockControls()
   }
   function start() {
+    presentation.until = presentation.live.started + presentation.live.design.seconds * 1000
     presentation.timer = setInterval(tick, 150)
     tick()
   }

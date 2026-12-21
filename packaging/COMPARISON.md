@@ -1,4 +1,4 @@
-# Omega Cast RC35 · Operator workflow comparison
+# Omega Cast RC36 · Operator workflow comparison
 
 This review compares documented features with RC1 source behaviour. It does not benchmark encoding speed or rank competitors by reliability.
 
@@ -308,3 +308,13 @@ The layout controls use two picture sources plus the existing background and gra
 | ProPresenter operator controls | Cue a numbered shot during rehearsal and confirm that Program stays unchanged until a take. |
 
 This comparison describes operator tasks. Omega Cast keeps a short in-memory picture buffer, with live audio and graphics. It does not provide full-resolution multichannel replay recording.
+
+## RC36 playlist rehearsal
+
+| Reference workflow | Omega Cast check |
+| --- | --- |
+| OBS Studio scene control | Stop automated scene changes and confirm that the current scene remains on Program. |
+| vMix playlist automation | Select a subset of scenes, match file durations, loop and test a scheduled stop during a hold. |
+| ProPresenter stage operation | Advance Preview with the clicker, confirm the live slide is unchanged and resume the timer. |
+
+The wall clock controls a single run. File lengths are a starting point for cue timing. Rehearse transitions and media restart behavior before using the playlist on air.

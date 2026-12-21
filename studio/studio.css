@@ -1361,3 +1361,12 @@ dialog:has(.keyGrid) {width:min(780px,94vw)}
 #content #replaySeek {width:100%;padding:0;margin:6px 0;accent-color:var(--blue)}
 #bankReady {max-width:25%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 @media(max-width:660px){.keyGrid{grid-template-columns:1fr}}
+
+#panel:has(#timedList) {width:min(660px,95vw)}
+#timedList {max-height:32vh;overflow:auto;border-radius:10px;background:var(--bg);padding:0 12px}
+.timedCue {display:grid;align-items:center;grid-template-columns:minmax(0,1fr) 65px 90px;gap:10px;padding:6px 0;border-bottom:1px solid var(--line)}
+#content .timedCue label {justify-content:flex-start;gap:10px;cursor:pointer}
+#content .timedCue span {color:var(--text);width:auto;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.timedCue:has(input[type=checkbox]:not(:checked)) {opacity:.6}
+#runStop {color:var(--dim);font-size:11px}
+#runStop:empty {display:none}
