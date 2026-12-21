@@ -57,6 +57,11 @@ function routes() {
             : '') +
         '">' +
         status +
+        (i &&
+        active.get(String(i - 1))?.policy?.usingBackup &&
+        status !== 'Retrying backup'
+          ? ' · Backup'
+          : '') +
         '</small>' +
         icon('chevron-right') +
         '</button>'
@@ -72,11 +77,21 @@ function routes() {
   icons()
 }
 function updateHealth() {
-  $('health').textContent = P.sources.some((_, i) => !sourceReady(i))
-    ? 'Check sources'
-    : active.size
-      ? 'Outputs active'
-      : 'Studio ready'
+  const warning = [...active.values()].find(
+    (j) =>
+      j.retry ||
+      j.bytes > 8000000 ||
+      (j.policy && !navigator.onLine) ||
+      (j.reportTime && Date.now() - j.reportTime > 5500),
+  )
+  $('health').classList.toggle('pg', !!warning)
+  $('health').textContent = warning
+    ? healthSignal(warning)
+    : P.sources.some((_, i) => !sourceReady(i))
+      ? 'Check sources'
+      : active.size
+        ? 'Outputs active'
+        : 'Studio ready'
 }
 function settings() {
   modal(
@@ -395,16 +410,17 @@ function preflight() {
   ]
   modal(
     'Preflight',
-    rows
-      .map(
-        ([k, v]) =>
-          '<label>' +
-          k +
-          '<strong style="font-size:14px;text-align:right">' +
-          v +
-          '</strong></label>',
-      )
-      .join('') +
+    btn('Broadcast readiness', 'reliabilityPanel()') +
+      rows
+        .map(
+          ([k, v]) =>
+            '<label>' +
+            k +
+            '<strong style="font-size:14px;text-align:right">' +
+            v +
+            '</strong></label>',
+        )
+        .join('') +
       '<p>Test the actual upload capacity and confirm the feed in each platform dashboard before going public.</p>' +
       btn('Refresh', 'preflight()') +
       btn('Output designer', 'outputs()', 'blue'),
@@ -413,7 +429,8 @@ function preflight() {
 function broadcast() {
   modal(
     'Live destinations',
-    btn('Broadcast monitor', 'monitorPanel()') +
+    btn('Readiness and recording', 'reliabilityPanel()') +
+      btn('Broadcast monitor', 'monitorPanel()') +
       targets
         .map(
           (t, i) =>
@@ -421,6 +438,10 @@ function broadcast() {
             esc(t.name) +
             '<small>' +
             t.status +
+            (active.get(String(i))?.policy?.usingBackup &&
+            t.status !== 'Retrying backup'
+              ? ' · Backup'
+              : '') +
             (active.get(String(i))?.codec
               ? ' · ' + profileName(active.get(String(i)).codec)
               : '') +
@@ -452,6 +473,18 @@ function destinationDialog(i) {
     (i === 3 ? btn('Configure SRT caller', 'srtPanel()') : '') +
       field('RTMP(S) server', 'server', t.url) +
       field('Stream key', 'key', t.key, 'password', 'autocomplete="off"') +
+      '<details ' +
+      (t.backup ? 'open' : '') +
+      '><summary>Automatic backup · optional</summary><p>Session only. After one primary retry, the next two attempts use this endpoint. Supply its own key. Leave both fields empty to disable.</p>' +
+      field('Backup RTMP(S) server', 'backupUrl', t.backup?.url) +
+      field(
+        'Backup key',
+        'backupKey',
+        t.backup?.key,
+        'password',
+        'autocomplete="off"',
+      ) +
+      '</details>' +
       select(
         'Layout',
         'orient',
@@ -482,6 +515,25 @@ function vault(i, action) {
 function configure(i, persist = false) {
   let url = $('server').value.trim(),
     rate = +$('bitrate').value
+  const alt = $('backupUrl').value.trim(),
+    secret = $('backupKey').value.trim()
+  if (
+    (alt || secret) &&
+    (!serverHost(alt) || !secret || !url || !$('key').value.trim())
+  )
+    return toast('Enter primary and backup servers and keys')
+  if (
+    alt &&
+    alt.replace(/\/$/, '') === url.replace(/\/$/, '') &&
+    secret === $('key').value.trim()
+  )
+    return toast('Choose a different backup destination')
+  if (
+    targets[i].backup &&
+    targets[i].backup.url !== alt &&
+    targets[i].backup.key === secret
+  )
+    return toast('Enter a new backup key for the changed server')
   if (url && !/^rtmps?:\/\/[^\s/]+/i.test(url))
     return toast('Use an RTMP or RTMPS server URL')
   if (!Number.isInteger(rate) || rate < 500 || rate > 30000)
@@ -498,6 +550,7 @@ function configure(i, persist = false) {
     )
   if (i === 3) Object.assign(targets[i], { srt: null, name: 'Custom RTMP' })
   Object.assign(targets[i], {
+    backup: alt ? { url: alt, key: secret } : null,
     url,
     key: $('key').value.trim(),
     rate,
@@ -539,19 +592,15 @@ function go(ids) {
       'Send program video and master audio using ' +
         profileName(streamProfile()) +
         ' to ' +
-        ids
-          .map((i) =>
-            targets[i].srt
-              ? 'SRT ' + targets[i].srt.host + ':' + targets[i].srt.port
-              : targets[i].name,
-          )
-          .join(', ') +
+        ids.map((i) => endpointLabel(targets[i])).join(', ') +
         '?',
     )
   )
     return
   home()
-  ids.forEach((i) => start(String(i)))
+  ids.forEach((i) =>
+    start(String(i), streamProfile(), null, newPolicy(targets[i])),
+  )
 }
 function stopLive(i) {
   if (!confirm('Stop ' + (i < 0 ? 'all streams' : targets[i].name) + '?'))
@@ -568,9 +617,11 @@ function record() {
   }
   start('record')
 }
-function start(id, codec = streamProfile(), iso = null) {
+function start(id, codec = streamProfile(), iso = null, policy = null) {
   resume()
   const t = targets[id],
+    endpoint = policy?.usingBackup ? policy.backup : t,
+    segment = id === 'record' && native ? segmentMinutes[segmentChoice] : 0,
     canvas = t?.vertical ? portrait : $('program')
   let video
   try {
@@ -587,7 +638,7 @@ function start(id, codec = streamProfile(), iso = null) {
       ]),
       {
         mimeType: direct ? directMime : 'video/webm;codecs=vp8,opus',
-        ...(direct ? { videoKeyFrameIntervalDuration: 2000 } : {}),
+        ...(direct || segment ? { videoKeyFrameIntervalDuration: 2000 } : {}),
         videoBitsPerSecond: direct
           ? t.rate * 1000
           : t
@@ -598,6 +649,8 @@ function start(id, codec = streamProfile(), iso = null) {
     let job = {
       id,
       iso,
+      policy,
+      segment,
       rec,
       codec,
       video,
@@ -606,6 +659,7 @@ function start(id, codec = streamProfile(), iso = null) {
       ended: false,
       bytes: 0,
       progress: Date.now(),
+      started: Date.now(),
     }
     active.set(id, job)
     if (iso != null)
@@ -652,12 +706,14 @@ function start(id, codec = streamProfile(), iso = null) {
           ? {
               ...(t.srt
                 ? { srt: t.srt }
-                : { url: t.url.replace(/\/$/, '') + '/' + t.key }),
+                : {
+                    url: endpoint.url.replace(/\/$/, '') + '/' + endpoint.key,
+                  }),
               rate: t.rate,
               fps: P.fps,
               codec,
             }
-          : {},
+          : { segment },
       )
     else ready(id)
     routes()
@@ -668,7 +724,7 @@ function start(id, codec = streamProfile(), iso = null) {
 }
 function ready(id) {
   let job = active.get(id)
-  if (!job) return
+  if (!job || job.retry) return
   if (job.stopping) {
     post('stop', id)
     return
@@ -693,6 +749,7 @@ function pump(job) {
   }
   const reader = new FileReader()
   job.pending = true
+  job.progress = Date.now()
   reader.onload = () => {
     if (active.get(job.id) === job)
       post('chunk', job.id, {
@@ -700,6 +757,7 @@ function pump(job) {
       })
   }
   reader.onerror = () => {
+    if (active.get(job.id) !== job) return
     fail(job.id)
     post('stop', job.id)
   }
@@ -709,6 +767,7 @@ function stop(id) {
   const job = active.get(id)
   if (!job || job.stopping) return
   if (job.retry) {
+    clearTimeout(job.timer)
     active.delete(id)
     targets[id].status = 'Offline'
     routes()
@@ -724,28 +783,8 @@ function stop(id) {
 }
 function fail(id) {
   const job = active.get(id)
-  if (
-    job &&
-    targets[id] &&
-    !job.stopping &&
-    job.retries !== 0 &&
-    targets[id].status === 'Sending'
-  ) {
-    active.delete(id)
-    if (job.rec?.state === 'recording') job.rec.stop()
-    job.video?.stop()
-    const retry = { retry: true }
-    active.set(id, retry)
-    targets[id].status = 'Retrying'
-    routes()
-    setTimeout(() => {
-      if (active.get(id) !== retry) return
-      active.delete(id)
-      start(id, job.codec)
-      if (active.get(id)) active.get(id).retries = 0
-    }, 3000)
-    return
-  }
+  if (job?.retry) return
+  if (job && targets[id] && retryStream(job)) return
   finish(id, true)
   toast(
     !targets[id]
@@ -805,7 +844,11 @@ native?.addEventListener('message', ({ data: d }) => {
       if (d.op === 'read' && !active.has(d.id)) {
         if (d.id === '3')
           Object.assign(targets[3], { srt: null, name: 'Custom RTMP' })
-        Object.assign(targets[d.id], { url: d.server, key: d.key })
+        Object.assign(targets[d.id], {
+          url: d.server,
+          key: d.key,
+          backup: null,
+        })
         destinationDialog(Number(d.id))
       } else if (d.op === 'forget') {
         targets[d.id].key = ''
@@ -815,6 +858,7 @@ native?.addEventListener('message', ({ data: d }) => {
       break
     case 'info':
       info = d
+      if ($('segmentMode')) reliabilityPanel()
       break
     case 'conversion':
       toast(
@@ -870,8 +914,11 @@ native?.addEventListener('message', ({ data: d }) => {
       break
     case 'sending':
       if (job && Number.isFinite(d.fps)) {
+        if (job.retry) break
+        job.connectedAt ??= Date.now()
+        if (!job.stats || d.frames !== job.stats.frames)
+          job.reportTime = Date.now()
         job.stats = d
-        job.reportTime = Date.now()
       }
       if (
         job &&
@@ -884,6 +931,7 @@ native?.addEventListener('message', ({ data: d }) => {
       }
       break
     case 'failed':
+      if (!job || job.retry) break
       if (
         job?.codec &&
         job.codec !== 'cpu' &&
@@ -895,7 +943,7 @@ native?.addEventListener('message', ({ data: d }) => {
         if (job.rec.state === 'recording') job.rec.stop()
         job.video.stop()
         toast('Hardware stream failed to start · retrying with software')
-        start(d.id, 'cpu')
+        start(d.id, 'cpu', null, job.policy)
         break
       }
       fail(d.id)
@@ -920,7 +968,13 @@ setInterval(() => {
   $('time').textContent = timer(performance.now() - started)
   $('clock').textContent = new Date().toLocaleTimeString()
   for (const [id, job] of active)
-    if (job.pending && Date.now() - job.progress > 18000) {
+    if (
+      (job.pending && Date.now() - job.progress > 18000) ||
+      (job.policy &&
+        !job.retry &&
+        !job.stopping &&
+        Date.now() - (job.reportTime || job.started) > 30000)
+    ) {
       post('stop', id)
       fail(id)
     }

@@ -156,6 +156,7 @@ sealed partial class Studio : Form
                         finally { probing = false; }
                     }
                     break;
+                case "recoverRecording": await RecoverRecording(); break;
                 case "mp4":
                     if (encoder == null || !File.Exists(recent)) { Send(new { type = "conversion", ok = false }); break; }
                     var destination = Path.ChangeExtension(recent, "mp4");
@@ -195,6 +196,12 @@ sealed partial class Studio : Form
                     if (IsRecording(id))
                     {
                         if (FreeSpace() < 512L * 1024 * 1024) { Send(new { type = "failed", id }); Send(new { type = "lowSpace" }); break; }
+                        if (id == "record" && msg.TryGetProperty("segment", out var duration) && duration.GetInt32() > 0)
+                        {
+                            StartSegments(sink, duration.GetInt32());
+                            Send(new { type = "ready", id });
+                            break;
+                        }
                         sink.FileName = Path.Combine(media, $"Cast-{id}-{DateTime.Now:yyyyMMdd-HHmmss-fff}.webm");
                         sink.Stream = new FileStream(sink.FileName, FileMode.CreateNew, FileAccess.Write, FileShare.Read, 65536, true);
                     }
@@ -243,8 +250,12 @@ sealed partial class Studio : Form
                         }
                         if (done.Proc is Process p)
                         {
-                            if (!await Task.Run(() => p.WaitForExit(5000))) p.Kill();
+                            bool ended = await Task.Run(() => p.WaitForExit(done.Segments == null ? 5000 : 30000));
+                            if (!ended) p.Kill();
+                            bool incomplete = done.Segments != null && (!ended || p.ExitCode != 0 ||
+                                !Directory.EnumerateFiles(done.Segments, "Program-*.mkv").Any());
                             p.Dispose();
+                            if (incomplete) { Send(new { type = "failed", id }); break; }
                         }
                         if (id == "record" && done.FileName != null) recent = done.FileName;
                         if (done.FileName != null && encoder != null)
@@ -268,6 +279,7 @@ sealed partial class Studio : Form
         public Stream Stream = Stream.Null;
         public Process? Proc;
         public string? FileName;
+        public string? Segments;
         public void Abort() { try { Proc?.Kill(); } catch { } Stream.Dispose(); Proc?.Dispose(); }
     }
 }

@@ -1,10 +1,10 @@
-# Omega Cast 0.2.0 RC12 · Windows 11 x64
+# Omega Cast 0.2.0 RC13 · Windows 11 x64
 
 Omega Cast is a Windows studio for LED walls, camera switching, recording and simultaneous landscape and portrait live streams.
 
 **Test-signed prerelease. Windows cannot verify the publisher.**
 
-**[Download the RC12 Windows installer](https://github.com/pastemedia/Omega-Cast/releases/download/v0.2.0-rc.12/Omega-Cast-Setup-RC12-x64.exe)** · [Release notes and checksum](https://github.com/pastemedia/Omega-Cast/releases/tag/v0.2.0-rc.12) · [Comparison](packaging/COMPARISON.md) · [Validation](packaging/VALIDATION.md) · [Build guide](packaging/BUILD.md)
+**[Download the RC13 Windows installer](https://github.com/pastemedia/Omega-Cast/releases/download/v0.2.0-rc.13/Omega-Cast-Setup-RC13-x64.exe)** · [Release notes and checksum](https://github.com/pastemedia/Omega-Cast/releases/tag/v0.2.0-rc.13) · [Comparison](packaging/COMPARISON.md) · [Validation](packaging/VALIDATION.md) · [Build guide](packaging/BUILD.md)
 
 ![Omega Cast Studio](docs/studio.png)
 
@@ -12,9 +12,21 @@ This release candidate is for controlled rehearsals. Keep an independent hardwar
 
 ## Install
 
-1. Open Omega-Cast-Setup-RC12-x64.exe on a Windows 11 x64 computer with at least 3 GB free space. Close the old studio first. Setup is per user. It contains the .NET 10 runtime, Microsoft WebView2 x64 offline installer, FFmpeg 9.1, OmegaRenderer and the entire studio. Existing suitable WebView2 installations are reused. Windows provides Direct3D 11 and the graphics drivers. No separate package download is required.
-2. Launch Omega Cast from Start and open Preflight. For the first rehearsal use the sample project, no network, and an extended display without an audience. RC12 uses a self-signed Authenticode test certificate. Windows cannot confirm the publisher. Do not install the test certificate in any trust store. Observe your Windows security policies.
+1. Open Omega-Cast-Setup-RC13-x64.exe on a Windows 11 x64 computer with at least 3 GB free space. Close the old studio first. Setup is per user. It contains the .NET 10 runtime, Microsoft WebView2 x64 offline installer, FFmpeg 9.1, OmegaRenderer and the entire studio. Existing suitable WebView2 installations are reused. Windows provides Direct3D 11 and the graphics drivers. No separate package download is required.
+2. Launch Omega Cast from Start and open Preflight. For the first rehearsal use the sample project, no network, and an extended display without an audience. RC13 uses a self-signed Authenticode test certificate. Windows cannot confirm the publisher. Do not install the test certificate in any trust store. Observe your Windows security policies.
 3. Uninstall via Settings → Apps. The previous portable preview, if present, is a separate copy. Uninstall keeps project state in %LOCALAPPDATA%\OmegaCast, your recordings, Windows credentials and the shared Microsoft WebView2 runtime. Forget saved keys in Go Live or Windows Credential Manager before decommissioning a machine.
+
+## Broadcast reliability
+
+Open **Go Live → Readiness and recording** or **Preflight → Broadcast readiness**. Refresh for current recording-drive space. The upload estimate adds 160 kbps audio per configured destination and 25% reserve. Measure actual upload capacity separately. Neither a network link nor encoder progress confirms platform publication.
+
+- **Reconnect** · Streams started through Go Live retry after 3, 6 and 12 seconds. Stop cancels queued attempts. The budget resets after 60 seconds of encoder progress. The watchdog treats 30 seconds without advancing encoder frames as a stalled stream. Monitor the retry countdown, queue and encoder speed in Broadcast monitor.
+- **Backup** · In Configure, expand Automatic backup and supply a second RTMP(S) server and key. Review both hosts before starting. The first retry uses the primary. The next two use the backup if configured. A successful backup stays selected until a manual stop and new start. Failover interrupts delivery. Backup credentials last only for this session and are cleared when loading a saved primary or switching to SRT. SRT reconnects to its original listener.
+- **Program recording** · Select the default continuous WebM or 1, 5, 15, 30 or 60 minute MKV segments before pressing Record. Selection resets on restart. FFmpeg copies packets without another video encode. Each take has its own subfolder. Splits occur on keyframes and the final segment can be shorter. Segmented takes have no full WebM or last-recording MP4 conversion. ISO files are unchanged.
+- **Recover recording** · Stop recording, select an interrupted local WebM or MKV and leave the studio open. FFmpeg attempts to copy readable packets into a separate MKV in the recording folder. Verify playback and duration. Missing frames, missing headers and severe damage can prevent recovery. Keep the original.
+- **Performance** · Studio skips offscreen source and scene thumbnails. Program, preview, external displays and camera switcher updates remain independent of scrolling.
+
+![Broadcast readiness](docs/readiness.png)
 
 ## Workspace and scene composition
 
@@ -173,9 +185,9 @@ The rendered canvas fills the selected monitor. Map custom resolutions at the pr
 
 ## Record and stream
 
-- Record writes WebM to Videos/Omega Cast. Stop using Record and wait for finalization before closing. The bundled FFmpeg also creates MKV. Settings lets you choose a local drive before recording. The studio requests a stop below 512 MB free. Reserve additional space for remuxing and export. Settings can transcode the last completed recording of the session to MP4. Allow space for multiple copies.
+- By default, Record writes WebM to Videos/Omega Cast. Stop using Record and wait for finalization before closing. The bundled FFmpeg also creates MKV. Settings lets you choose a local drive before recording. The studio requests a stop below 512 MB free. Reserve additional space for remuxing and export. Settings can transcode the last completed recording of the session to MP4. Allow space for multiple copies.
 - Go Live → Configure accepts server URL and stream key separately. Use RTMPS where supported. Select landscape or portrait and check the crop in Outputs. Start only a private, authorized test destination first. Each stream uses a separate encoder and upload. A sending indicator means FFmpeg reported progress. Verify actual publication in the platform dashboard. Instagram Live Producer access and platform-side start/stop controls depend on account eligibility.
-- Keys are excluded from projects. Use Save in Windows to store the server and key together in Windows Credential Manager. Select Load saved to reuse them. The FFmpeg command line contains the destination including its key and may be visible to local process inspection tools. Use a trusted PC. A failed active connection gets one automatic restart attempt. Use Stop all streams before closing and verify termination on each platform.
+- Keys are excluded from projects. Use Save in Windows to store the server and key together in Windows Credential Manager. Select Load saved to reuse them. The FFmpeg command line contains the destination including its key and may be visible to local process inspection tools. Use a trusted PC. See Broadcast reliability for retry timing and optional backup configuration. Use Stop all streams before closing and verify termination on each platform.
 - If switching or recording stutters, reduce target frame rate and outputs. Frame rate is a target. Hardware codec availability depends on drivers and the FFmpeg build. The footer measures render cycles, not delivered frames.
 
 ## Engineering and release checks

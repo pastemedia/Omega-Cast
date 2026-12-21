@@ -66,6 +66,7 @@ function applySrt(input) {
     return toast('Use 500–30000 kbps')
   Object.assign(targets[3], {
     srt,
+    backup: null,
     rate,
     url: '',
     key: '',
@@ -159,7 +160,8 @@ function monitorPanel() {
     .join('')
   modal(
     'Broadcast monitor',
-    '<p id="machine">System CPU — · Busiest GPU engine —</p><div id="outputStats"></div>' +
+    btn('Readiness and recording', 'reliabilityPanel()') +
+      '<p id="machine">System CPU — · Busiest GPU engine —</p><div id="outputStats"></div>' +
       '<h3>Individual recordings</h3><p>Up to four clean video tracks. Each file includes the Record mix. Program recording is independent.</p>' +
       (native
         ? inputs || '<p>Connect a camera or screen capture to start.</p>'
@@ -200,6 +202,9 @@ function refreshMonitor() {
       esc(name) +
       '</strong> · ' +
       esc(status) +
+      (j.policy?.usingBackup ? ' · Backup' : '') +
+      ' · ' +
+      esc(healthSignal(j)) +
       '<p>' +
       (t ? esc(profileName(j.codec) || '') + ' · ' + detail + '<br>' : '') +
       ((j.bytes || 0) / 1048576).toFixed(2) +

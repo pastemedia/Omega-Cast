@@ -316,6 +316,7 @@ function render() {
       .join('') || btn('Add Source', 'addSource()')
   $('format').textContent = '1080p · ' + P.fps + ' fps'
   decorateCards()
+  watchThumbnails()
   renderBoard()
   routes()
   icons()
@@ -817,11 +818,13 @@ function frame(now) {
   if (frames % 4 === 1) {
     if (!multiview)
       P.sources.forEach((s, i) => {
-        if ($('src' + i)) draw($('src' + i), { src: i })
+        const tile = $('src' + i)
+        if (tile && !tile.offscreen) draw(tile, { src: i })
       })
     if (!multiview)
       P.scenes.forEach((s, i) => {
-        if ($('scene' + i)) draw($('scene' + i), s)
+        const tile = $('scene' + i)
+        if (tile && !tile.offscreen) draw(tile, s)
       })
     meters()
     bankFrames()

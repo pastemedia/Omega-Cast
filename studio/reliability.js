@@ -1,0 +1,177 @@
+'use strict'
+
+// Keep recovery settings and alternate credentials out of project files.
+const retryDelays = [3000, 6000, 12000]
+const segmentMinutes = [0, 1, 5, 15, 30, 60]
+let segmentChoice = 0
+function serverHost(url) {
+  try {
+    const u = new URL(url)
+    return ['rtmp:', 'rtmps:'].includes(u.protocol) &&
+      !u.username &&
+      !u.password &&
+      !u.hash &&
+      u.hostname
+      ? u.host
+      : ''
+  } catch {
+    return ''
+  }
+}
+function endpointLabel(t) {
+  if (t.srt) return 'SRT ' + t.srt.host + ':' + t.srt.port
+  return (
+    t.name +
+    ' (' +
+    serverHost(t.url) +
+    ')' +
+    (t.backup ? ' → backup ' + serverHost(t.backup.url) : '')
+  )
+}
+function reliabilityPanel() {
+  const list = targets.filter((t) => t.srt || (t.url && t.key))
+  const estimate =
+    Math.ceil((list.reduce((sum, t) => sum + t.rate + 160, 0) * 1.25) / 100) /
+    10
+  const checks = [
+    [
+      'Network link',
+      navigator.onLine ? 'Online · delivery unverified' : 'Offline',
+    ],
+    ['Program', missing(P.program) ? 'Source unavailable' : 'Sources ready'],
+    [
+      'Portrait',
+      !list.some((t) => t.vertical)
+        ? 'Unused'
+        : missing(P.vertical < 0 ? P.program : P.vertical)
+          ? 'Source unavailable'
+          : 'Sources ready',
+    ],
+    [
+      'Stream encoder',
+      info.encoder ? profileName(streamProfile()) : 'FFmpeg unavailable',
+    ],
+    [
+      'Upload estimate',
+      list.length
+        ? estimate + ' Mbps including 25% reserve'
+        : 'No destinations configured',
+    ],
+    [
+      'Record drive',
+      Number.isFinite(info.free)
+        ? (info.free / 1073741824).toFixed(1) +
+          ' GB free' +
+          (info.free < 536870912 ? ' · too low' : '')
+        : 'Unknown',
+    ],
+    ...list.map((t) => [
+      t.name,
+      t.srt
+        ? 'SRT caller'
+        : serverHost(t.url) + (t.backup ? ' · backup configured' : ''),
+    ]),
+  ]
+  modal(
+    'Broadcast readiness',
+    checks
+      .map(
+        ([label, value]) =>
+          '<label>' +
+          esc(label) +
+          '<strong>' +
+          esc(value) +
+          '</strong></label>',
+      )
+      .join('') +
+      '<p>Estimate covers configured destinations and excludes backup duplication. Verify actual bandwidth, account access and reception in the platform dashboards. Stop cancels queued retries.</p>' +
+      select(
+        'Program recording',
+        'segmentMode',
+        segmentMinutes.map((n) =>
+          n ? n + ' min MKV segments' : 'WebM + MKV after stop',
+        ),
+        segmentChoice,
+        active.has('record')
+          ? 'disabled'
+          : 'onchange="segmentChoice=+this.value"',
+      ) +
+      '<p>Segment lengths follow video keyframes. Separate segments do not create a full WebM or support last-recording MP4 export. Recovery attempts a new MKV from a local WebM or MKV and leaves the original untouched.</p>' +
+      row(
+        btn(
+          'Refresh',
+          'post("info");reliabilityPanel()'.replaceAll('"', '&quot;'),
+        ),
+        btn('Destinations', 'broadcast()'),
+        native
+          ? btn('Recover recording', "post('recoverRecording')", 'blue')
+          : '',
+      ),
+  )
+}
+function healthSignal(j) {
+  if (j.retry)
+    return (
+      'Retry ' +
+      j.attempt +
+      ' of ' +
+      retryDelays.length +
+      ' in ' +
+      Math.max(0, Math.ceil((j.retryAt - Date.now()) / 1000)) +
+      's'
+    )
+  if (j.stopping) return 'Finalizing'
+  if (j.bytes > 8000000) return 'Queue growing'
+  if (!targets[j.id])
+    return j.segment ? 'MKV · ' + j.segment + ' min segments' : 'Local file'
+  if (!navigator.onLine) return 'Network offline'
+  if (!j.reportTime) return 'Starting encoder'
+  if (Date.now() - j.reportTime > 5500) return 'Progress stalled'
+  if (j.stats?.speed > 0 && j.stats.speed < 0.9)
+    return 'Encoder below real time'
+  return 'Encoder reporting'
+}
+function retryStream(job) {
+  if (!job.policy || job.stopping || job.retry) return false
+  const { id, policy } = job
+  if (job.connectedAt && job.reportTime - job.connectedAt >= 60000)
+    policy.attempt = 0
+  const wait = retryDelays[policy.attempt]
+  if (!wait) return false
+  policy.attempt++
+  if (policy.attempt >= 2 && policy.backup) policy.usingBackup = true
+  const pending = {
+    id,
+    retry: true,
+    policy,
+    codec: job.codec,
+    attempt: policy.attempt,
+    retryAt: Date.now() + wait,
+  }
+  active.set(id, pending)
+  if (job.rec.state === 'recording') job.rec.stop()
+  job.video.stop()
+  targets[id].status = policy.usingBackup ? 'Retrying backup' : 'Retrying'
+  routes()
+  pending.timer = setTimeout(() => {
+    if (active.get(id) !== pending) return
+    active.delete(id)
+    start(id, job.codec, null, policy)
+  }, wait)
+  return true
+}
+function newPolicy(t) {
+  return { attempt: 0, usingBackup: false, backup: t.srt ? null : t.backup }
+}
+
+// Keep output canvases and the switcher independent of scrolling in
+// the source and scene lists. Only skip previously painted thumbnails.
+const thumbnailObserver = new IntersectionObserver((entries) => {
+  for (const entry of entries) entry.target.offscreen = !entry.isIntersecting
+})
+function watchThumbnails() {
+  thumbnailObserver.disconnect()
+  document
+    .querySelectorAll('#cards canvas,#scenes canvas')
+    .forEach((tile) => thumbnailObserver.observe(tile))
+}

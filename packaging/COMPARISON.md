@@ -1,4 +1,4 @@
-# Omega Cast RC12 · Operator workflow comparison
+# Omega Cast RC13 · Operator workflow comparison
 
 This review compares documented features with RC1 source behaviour. It does not benchmark encoding speed or rank competitors by reliability.
 
@@ -102,3 +102,13 @@ A cue follows Program across outputs. The dedicated confidence display is the on
 | [OBS Studio](https://obsproject.com/) layouts and scene editing | Three workspace views, thumbnail sizes, panel order and source drops into Preview. | Fixed panel slots and a single movable scene inset. No arbitrary docking. |
 | [vMix](https://www.vmix.com/software/) titles and production monitoring | Drag titles into place, style the background and typography and export a diagnostic snapshot. | One designed title per scene alongside live overlays. Diagnostics are a point-in-time report. |
 | [ProPresenter](https://www.renewedvision.com/propresenter) operator workflows | Edit shared content in a preview copy, preserve a manual checkpoint and fall back to a previous local project. | The backups are device-local and share the browser storage quota. Export shows for independent archival. |
+
+## RC13 broadcast reliability
+
+| Reference | Omega Cast workflow | Operational limit |
+|---|---|---|
+| [OBS Studio](https://obsproject.com/) reconnection and recording controls | Three timed retries, an encoder progress watchdog and keyframe-aligned Program segments. Remux readable portions of local files to new MKVs. | Reconnection can lose content. Recovery depends on intact headers and packets. |
+| [vMix](https://www.vmix.com/software/) streaming and monitoring | Assign an optional RTMP(S) backup per destination. Inspect the current endpoint role, queued media, progress age and encoder speed. | Sequential failover, with a gap during switching. No redundant uplink or platform confirmation. |
+| [ProPresenter](https://www.renewedvision.com/propresenter) multi-output shows | Check Program and portrait sources, configured upload demand and free recording space before going live. | Measured network capacity and physical display checks remain operator tasks. |
+
+These comparisons describe workflow coverage. They do not measure relative uptime, throughput or latency.
