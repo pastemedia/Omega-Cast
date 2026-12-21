@@ -1,3 +1,27 @@
+# RC14 validation record
+
+Installer SHA-256
+
+`700489212a2aa94edc69119866f948a767728d102fe05c41bff4e67b21ddf152`
+
+Test certificate
+
+`sha256 Fingerprint=A7:0F:B6:69:2E:36:01:D0:B4:A8:F8:67:C9:8E:24:52:B3:31:19:9D:00:B0:75:02:A3:1F:33:88:E4:86:EB:C5`
+
+- This is a test-signed prerelease. SHA-256 Authenticode signatures were verified against the temporary self-signed certificate for the host, Direct3D renderer, installer and installed uninstaller. The certificate has no public trust chain or timestamp. Do not install it in a trust store. Trusted publisher signing is untested.
+- The C++ protocol tests, Windows cross-build, installer extraction and dependency hashes passed. Wine with simulated WebView2 registration passed RC13 install, RC14 upgrade, installed file comparison, uninstaller signature verification and removal.
+- The packaged Direct3D renderer ran under Wine on a software-rendered virtual display. It passed a one-minute continuity check, presentation telemetry, picture, Hold, bars, blackout, emergency and stale-feed checks. Present timestamps cannot establish physical panel synchronization.
+- Chromium verified projection layout recall and color calibration pixels, 1,200 remaps and 100,000 synthetic timing pairs.
+- Chromium with a simulated WebView2 bridge and Linux FFmpeg passed local RTMP interruption, primary retry and backup decoding with 291 ordered audio packets. Linux FFmpeg decoded three independent MKV segments and a recovered recording. External streaming services and sustained storage pressure need Windows rehearsal.
+- Chromium verified layout persistence across reloads, source drops, inset and title dragging, preview copy isolation, title fade alpha, redacted diagnostics, checkpoint restore and startup fallback with a corrupt primary save. This simulated damaged storage. A native WebView2 crash was not induced.
+- Chromium checked camera preview and cut, three transitions including midpoint pixels, green and blue key alpha, headphone solo isolation and pan, simulated NDI Webcam device selection and audio routing, and pending-frame suppression with emergency blackout at a configured 3840 × 2160. The busy-frame check bypasses actual 4K drawing. Live network video, real monitor devices and GPU throughput require a Windows bench.
+- Chromium verified stanza splitting, local verse search, playlist append and reorder, isolated live edits, Program blackout, slide and lower-third pixels, dedicated stage note separation, and simulated Page Down navigation. PowerPoint import passed both a generated ZIP with reordered and hidden slides and a separate two-slide python-pptx file. PowerPoint rendering fidelity and physical clickers are untested.
+- Chromium exercised the replay buffer and rendered pixels, automatic live return, blackout clearing, score and countdown, CSV quoting, invalid update retention and manual clearing, invitation generation, voice adjustment, simulated camera presets and keyboard and synthetic MIDI actions. No guest call was placed. Physical PTZ, MIDI, Stream Deck and WebView2 permissions remain unverified.
+- Chromium and WebGL 2 tests checked real output pixels for source orientation, a blank cabinet, a partial slice, RGB gain, edge attenuation and black outside the pinned quadrilateral. They also checked preview visibility, corner dragging, serpentine order, rejection of invalid slices and isolation of draft changes.
+- Simulated WebView2 buffers exercised two audience outputs and a stage display together, duplicate monitor refusal, Wall B startup blackout, independent emergency state and disconnect, and Wall B cue selection.
+- Show Runner, Multiview, plugin, camera, ISO recording, overlay, studio, direct encoding and local transport regressions passed. RTMP verified 167 ordered audio packets. Encrypted SRT decoded to a 960 × 540 frame. The local transport tests logged I/O diagnostics when the peer disconnected.
+- The renderer processes and hotkeys still need native Windows testing with physical LED processors, mixed DPI displays, projectors, real GPUs and stage equipment. No long-duration performance, frame synchronization or platform delivery claims are made.
+
 # RC13 validation record
 
 Installer SHA-256

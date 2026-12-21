@@ -9,6 +9,7 @@ const mapDefaults = () => ({
   edge: [0, 0, 0, 0],
   rgb: [100, 100, 100],
   gamma: 100,
+  grade: [0, 100, 100, 0],
   rotate: 0,
   order: Array.from({ length: 12 }, (_, i) => i),
 })
@@ -27,6 +28,12 @@ function validMap(m) {
     !list(m.edge, 4, 50) ||
     !list(m.rgb, 3, 150) ||
     !integer(m.gamma, 50, 250) ||
+    (m.grade !== undefined &&
+      (!list(m.grade, 4, 200, -50) ||
+        m.grade[0] > 50 ||
+        m.grade[1] < 0 ||
+        m.grade[2] < 0 ||
+        Math.abs(m.grade[3]) > 50)) ||
     !integer(m.rotate, 0, 3) ||
     !Array.isArray(m.order) ||
     m.order.length !== m.cols * m.rows ||
@@ -50,7 +57,7 @@ function validMap(m) {
 }
 function normalizeMaps() {
   P.maps = [0, 1].map((i) =>
-    validMap(P.maps?.[i]) ? P.maps[i] : mapDefaults(),
+    validMap(P.maps?.[i]) ? { ...mapDefaults(), ...P.maps[i] } : mapDefaults(),
   )
   if (!Number.isInteger(P.wallB) || !P.scenes[P.wallB]) P.wallB = -1
 }
@@ -98,9 +105,11 @@ function createMapper() {
   shader(
     gl.VERTEX_SHADER,
     `
-    out vec2 pos;
+    uniform mat3 pins;
+    out vec3 projection;
     void main(){
-      pos=vec2(float((gl_VertexID<<1)&2),float(gl_VertexID&2));
+      vec2 pos=vec2(float((gl_VertexID<<1)&2),float(gl_VertexID&2));
+      projection=inverse(pins)*vec3(pos,1.);
       gl_Position=vec4(pos*vec2(2.,-2.)+vec2(-1.,1.),0.,1.);
     }`,
   )
@@ -109,16 +118,15 @@ function createMapper() {
     `
     precision highp float;
     uniform sampler2D sourceImage, tiles;
-    uniform mat3 pins;
-    uniform vec4 crop, edges;
+    uniform vec4 crop, edges, grade;
     uniform vec3 balance;
     uniform float gammaValue;
     uniform int turn;
-    in vec2 pos;
+    in vec3 projection;
     out vec4 result;
     void main(){
       result=vec4(0.,0.,0.,1.);
-      vec3 p=inverse(pins)*vec3(pos,1.);
+      vec3 p=projection;
       if(p.z<=0.)return;
       vec2 uv=p.xy/p.z;
       if(any(lessThan(uv,vec2(0.)))||any(greaterThanEqual(uv,vec2(1.))))return;
@@ -132,14 +140,28 @@ function createMapper() {
       else if(turn==3)q=vec2(1.-q.y,q.x);
       vec3 color=texture(sourceImage,crop.xy+q*crop.zw).rgb;
       vec4 ramps=smoothstep(vec4(0.),max(edges,vec4(0.000001)),vec4(uv,1.-uv));
-      result.rgb=pow(clamp(color*balance,0.,1.),vec3(1./gammaValue))*ramps.x*ramps.y*ramps.z*ramps.w;
+      float luma=dot(color,vec3(0.2126,0.7152,0.0722));
+      color=mix(vec3(luma),color,grade.z);
+      color=(color-0.5)*grade.y+0.5+grade.x;
+      color*=vec3(1.+grade.w,1.,1.-grade.w);
+      color=clamp(color*balance,0.,1.);
+      if(gammaValue!=1.)color=pow(color,vec3(1./gammaValue));
+      result.rgb=color*ramps.x*ramps.y*ramps.z*ramps.w;
     }`,
   )
   gl.linkProgram(program)
   if (!gl.getProgramParameter(program, gl.LINK_STATUS))
     throw Error(gl.getProgramInfoLog(program))
   gl.useProgram(program)
-  const uniform = (name) => gl.getUniformLocation(program, name)
+  const locations = new Map()
+  const uniform = (name) => {
+    if (!locations.has(name))
+      locations.set(name, gl.getUniformLocation(program, name))
+    return locations.get(name)
+  }
+  let tileKey,
+    sourceWidth = 0,
+    sourceHeight = 0
   for (const [i, name] of ['sourceImage', 'tiles'].entries()) {
     gl.activeTexture(gl.TEXTURE0 + i)
     gl.bindTexture(gl.TEXTURE_2D, gl.createTexture())
@@ -159,22 +181,52 @@ function createMapper() {
     }
     gl.viewport(0, 0, w, h)
     gl.activeTexture(gl.TEXTURE0)
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, source)
-    gl.activeTexture(gl.TEXTURE1)
-    const lut = new Uint8Array(m.order.length * 4)
-    m.order.forEach((n, i) => {
-      if (n >= 0) lut.set([n % m.cols, Math.floor(n / m.cols), 255, 255], 4 * i)
-    })
-    gl.texImage2D(
-      gl.TEXTURE_2D,
-      0,
-      gl.RGBA,
-      m.cols,
-      m.rows,
-      0,
-      gl.RGBA,
-      gl.UNSIGNED_BYTE,
-      lut,
+    if (sourceWidth === source.width && sourceHeight === source.height) {
+      gl.texSubImage2D(
+        gl.TEXTURE_2D,
+        0,
+        0,
+        0,
+        gl.RGBA,
+        gl.UNSIGNED_BYTE,
+        source,
+      )
+    } else {
+      gl.texImage2D(
+        gl.TEXTURE_2D,
+        0,
+        gl.RGBA,
+        gl.RGBA,
+        gl.UNSIGNED_BYTE,
+        source,
+      )
+      sourceWidth = source.width
+      sourceHeight = source.height
+    }
+    const key = m.cols + ':' + m.order.join(',')
+    if (key !== tileKey) {
+      gl.activeTexture(gl.TEXTURE1)
+      const lut = new Uint8Array(m.order.length * 4)
+      m.order.forEach((n, i) => {
+        if (n >= 0)
+          lut.set([n % m.cols, Math.floor(n / m.cols), 255, 255], 4 * i)
+      })
+      gl.texImage2D(
+        gl.TEXTURE_2D,
+        0,
+        gl.RGBA,
+        m.cols,
+        m.rows,
+        0,
+        gl.RGBA,
+        gl.UNSIGNED_BYTE,
+        lut,
+      )
+      tileKey = key
+    }
+    gl.uniform4fv(
+      uniform('grade'),
+      (m.grade || [0, 100, 100, 0]).map((v) => v / 100),
     )
     gl.uniformMatrix3fv(uniform('pins'), false, pinMatrix(m.pins))
     gl.uniform4fv(
@@ -211,7 +263,9 @@ function compositeWall(target, route, m) {
     raw.height = h
     raw.cached = null
   }
-  draw(raw, P.scenes[route < 0 ? P.program : route], route < 0, P.fit)
+  if (target.id === 'mapImage' && $('mapPattern')?.value === '1')
+    calibrationChart(raw)
+  else draw(raw, P.scenes[route < 0 ? P.program : route], route < 0, P.fit)
   if (target.cached && target.cached === raw.cached && target.applied === m)
     return
   if (m.enabled) {
@@ -322,6 +376,7 @@ function renderWallB() {
     h[1] = P.width
     h[2] = P.height
     b.last = canvas.cached
+    h[10] = outputFrameId
     h[0] = 1
     h[3] = 0
   } catch {
@@ -377,8 +432,8 @@ function refreshWallControls() {
         '</div>'
       : '')
 }
-function mapPanel(index, reset = false) {
-  const m = reset ? mapDefaults() : structuredClone(P.maps[index])
+function mapPanel(index, reset = false, preset = null) {
+  const m = reset ? mapDefaults() : structuredClone(preset || P.maps[index])
   mapping = {
     index,
     m,
@@ -413,6 +468,7 @@ function mapPanel(index, reset = false) {
       btn('Reverse', 'reverseMap()') +
       '</div>' +
       '<div id="cabinetGrid"></div><small>Select two tiles to swap. Shift-click to blank or restore a tile.</small>' +
+      layoutTools() +
       '<div id="wallActions"></div></div><div class="mapTools">' +
       check('Enable mapping', 'mapOn', m.enabled) +
       select(
@@ -440,6 +496,10 @@ function mapPanel(index, reset = false) {
       '<h3>Color correction</h3><div class="mapPair">' +
       numbers('rgb', ['Red', 'Green', 'Blue'], 150) +
       field('γ × 100', 'mapGamma', m.gamma, 'number', 'min="50" max="250"') +
+      field('Lift %', 'grade0', m.grade[0], 'number', 'min="-50" max="50"') +
+      field('Contrast', 'grade1', m.grade[1], 'number', 'min="0" max="200"') +
+      field('Saturation', 'grade2', m.grade[2], 'number', 'min="0" max="200"') +
+      field('Warmth', 'grade3', m.grade[3], 'number', 'min="-50" max="50"') +
       '</div>' +
       '<div class="row">' +
       btn('Square corners', 'squarePins()') +
@@ -570,7 +630,7 @@ function readMap(event) {
     Object.assign(m, { cols, rows })
     wireMap(false)
   }
-  for (const key of ['crop', 'rgb', 'edge'])
+  for (const key of ['crop', 'rgb', 'edge', 'grade'])
     m[key] = m[key].map((_, i) => num(key + i))
   m.rotate = num('turn')
   m.gamma = num('mapGamma')

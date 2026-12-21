@@ -804,6 +804,7 @@ function frame(now) {
   let delta = now - last
   last = now
   frames++
+  nextOutputFrame()
   if (transition && now - transition.start >= transition.duration) {
     commitTake(transition)
   }

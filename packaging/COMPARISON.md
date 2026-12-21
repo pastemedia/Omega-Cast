@@ -1,4 +1,4 @@
-# Omega Cast RC13 · Operator workflow comparison
+# Omega Cast RC14 · Operator workflow comparison
 
 This review compares documented features with RC1 source behaviour. It does not benchmark encoding speed or rank competitors by reliability.
 
@@ -112,3 +112,11 @@ A cue follows Program across outputs. The dedicated confidence display is the on
 | [ProPresenter](https://www.renewedvision.com/propresenter) multi-output shows | Check Program and portrait sources, configured upload demand and free recording space before going live. | Measured network capacity and physical display checks remain operator tasks. |
 
 These comparisons describe workflow coverage. They do not measure relative uptime, throughput or latency.
+
+## RC14 output engineering
+
+| Reference workflow | Omega Cast RC14 | What to verify at the venue |
+|---|---|---|
+| [ProPresenter](https://www.renewedvision.com/propresenter) multi-screen layouts | Save six projection layouts per show. Recall cabinet order, geometry, edge fades and color independently on two mapped walls. | Apply each wall separately. Check screen identities, cable order and the independent stage feed. |
+| [vMix](https://www.vmix.com/software/) color and production monitoring | Per-wall lift, contrast, saturation and warmth supplement RGB gain and gamma. Compare A/B Direct3D Present completion times on matching studio frames. | The chart is preview-only. Use a meter and actual test content to match panels. The software timing comparison cannot measure light output. |
+| [OBS Studio](https://obsproject.com/) projector and performance workflows | Compare native present rates with uploaded picture rates. Reuse constant settings and texture storage on repeated draws. | No hardware synchronization or 4K throughput claim. Measure the complete production workload under sustained load. |

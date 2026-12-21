@@ -1,10 +1,10 @@
-# Omega Cast 0.2.0 RC13 · Windows 11 x64
+# Omega Cast 0.2.0 RC14 · Windows 11 x64
 
 Omega Cast is a Windows studio for LED walls, camera switching, recording and simultaneous landscape and portrait live streams.
 
 **Test-signed prerelease. Windows cannot verify the publisher.**
 
-**[Download the RC13 Windows installer](https://github.com/pastemedia/Omega-Cast/releases/download/v0.2.0-rc.13/Omega-Cast-Setup-RC13-x64.exe)** · [Release notes and checksum](https://github.com/pastemedia/Omega-Cast/releases/tag/v0.2.0-rc.13) · [Comparison](packaging/COMPARISON.md) · [Validation](packaging/VALIDATION.md) · [Build guide](packaging/BUILD.md)
+**[Download the RC14 Windows installer](https://github.com/pastemedia/Omega-Cast/releases/download/v0.2.0-rc.14/Omega-Cast-Setup-RC14-x64.exe)** · [Release notes and checksum](https://github.com/pastemedia/Omega-Cast/releases/tag/v0.2.0-rc.14) · [Comparison](packaging/COMPARISON.md) · [Validation](packaging/VALIDATION.md) · [Build guide](packaging/BUILD.md)
 
 ![Omega Cast Studio](docs/studio.png)
 
@@ -12,9 +12,19 @@ This release candidate is for controlled rehearsals. Keep an independent hardwar
 
 ## Install
 
-1. Open Omega-Cast-Setup-RC13-x64.exe on a Windows 11 x64 computer with at least 3 GB free space. Close the old studio first. Setup is per user. It contains the .NET 10 runtime, Microsoft WebView2 x64 offline installer, FFmpeg 9.1, OmegaRenderer and the entire studio. Existing suitable WebView2 installations are reused. Windows provides Direct3D 11 and the graphics drivers. No separate package download is required.
-2. Launch Omega Cast from Start and open Preflight. For the first rehearsal use the sample project, no network, and an extended display without an audience. RC13 uses a self-signed Authenticode test certificate. Windows cannot confirm the publisher. Do not install the test certificate in any trust store. Observe your Windows security policies.
+1. Open Omega-Cast-Setup-RC14-x64.exe on a Windows 11 x64 computer with at least 3 GB free space. Close the old studio first. Setup is per user. It contains the .NET 10 runtime, Microsoft WebView2 x64 offline installer, FFmpeg 9.1, OmegaRenderer and the entire studio. Existing suitable WebView2 installations are reused. Windows provides Direct3D 11 and the graphics drivers. No separate package download is required.
+2. Launch Omega Cast from Start and open Preflight. For the first rehearsal use the sample project, no network, and an extended display without an audience. RC14 uses a self-signed Authenticode test certificate. Windows cannot confirm the publisher. Do not install the test certificate in any trust store. Observe your Windows security policies.
 3. Uninstall via Settings → Apps. The previous portable preview, if present, is a separate copy. Uninstall keeps project state in %LOCALAPPDATA%\OmegaCast, your recordings, Windows credentials and the shared Microsoft WebView2 runtime. Forget saved keys in Go Live or Windows Credential Manager before decommissioning a machine.
+
+## Projection layouts and output timing
+
+Open **Outputs → LED mapper**. Select Wall A or B and use Preview source → Calibration chart to view color bars, gray steps and a continuous ramp. The chart stays in the editor. It never replaces audience content. Adjust lift, contrast, saturation and warmth alongside RGB gain, gamma and edge blending. Contrast and saturation are percentages with 100 neutral. Positive warmth adds red and reduces blue. The final native display calibration is separate.
+
+- **Layouts** · Six named slots travel with each project. Save draft stores geometry, cabinet order, color settings and mapping enablement. Load into preview recalls a slot on either wall while preserving the selected scene and physical routing. Check Enable mapping and use Apply to send the changes. Export the project to keep an independent copy.
+- **Timing** · Open Outputs → Output timing for native present rates, upload rates and recent intervals on both walls and the stage. The A/B comparison matches the same studio frame ID and compares successful Direct3D Present return times in milliseconds, retaining up to 90 samples per output over a three-second comparison window. Repeated pictures can have high present rates and few uploads. Static content or disconnected screens may yield no matching frames.
+- **Verification** · These figures measure software timing. Measure physical display delay and synchronization separately. Rehearse color, mapping, emergency hotkeys and watchdog behavior on the actual Windows GPU, display processors and cabling.
+
+![Wall calibration and layouts](docs/projection.png)
 
 ## Broadcast reliability
 

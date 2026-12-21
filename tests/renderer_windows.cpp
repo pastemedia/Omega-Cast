@@ -2,6 +2,7 @@
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 #include <cstdio>
+#include <cstdlib>
 #include <string>
 #include <algorithm>
 #include "../engine/protocol.h"
@@ -23,7 +24,7 @@ int wmain(int argc,wchar_t**argv){
  auto paint=[&](Mode mode,int ms){
    h->mode=mode;
    for(int t=0;t<ms;t+=50){
-    if(mode==Picture&&!h->pending)h->pending=1;
+    if(mode==Picture&&!h->pending){++h->frameId;h->pending=1;}
     h->heartbeat++;
     if(WaitForSingleObject(pi.hProcess,50)==WAIT_OBJECT_0){
      DWORD code;GetExitCodeProcess(pi.hProcess,&code);printf("Early exit %lu\n",code);exit(5);
@@ -35,12 +36,20 @@ int wmain(int argc,wchar_t**argv){
    printf("Pixel %06lx\n",color);return color;
  };
  paint(Picture,4000);
+ if(std::getenv("OMEGA_SOAK")){
+   for(int i=0;i<12;++i){
+     auto before=h->completedId;
+     paint(Picture,5000);
+     if(!h->presents||h->completedId==before||!h->completedMs)return 10;
+   }
+ }
  auto red=sample();paint(Hold,500);auto held=sample();
  paint(Bars,500);auto bars=sample();paint(Black,500);auto black=sample();
  paint(Picture,500);h->emergency=1;paint(Picture,500);auto latch=sample();
  h->emergency=0;paint(Picture,500);Sleep(3400);auto stale=sample();
  h->stop=1;
  if(WaitForSingleObject(pi.hProcess,3000)!=WAIT_OBJECT_0)return 6;
- printf("Uploads %d\n",int(h->presented));
+ printf("Uploads %d presents %u last picture %u interval %u ms\n",int(h->presented),unsigned(h->presents),unsigned(h->completedId),unsigned(h->intervalMs));
+ if(!h->completedId||!h->completedMs||!h->presents||(h->timingSequence&1))return 11;
  return red==RGB(255,0,0)&&held==red&&bars==RGB(255,255,255)&&black==0&&latch==0&&stale==0&&h->presented>0?0:7;
 }

@@ -82,6 +82,7 @@ function submitFrame(skipPixels = false) {
     header[1] = width
     header[2] = height
     outputBuffer.last = wallMode === 'Live' ? led.cached : null
+    header[10] = outputFrameId
     header[0] = 1
   } catch {
     header[3] = 1

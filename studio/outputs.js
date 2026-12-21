@@ -239,11 +239,12 @@ function outputs() {
   const items = ['Follow program', ...P.scenes.map((x) => x.name)]
   modal(
     'Output designer',
-    btn(
-      icon('grid-3x3') + 'LED mapper · Walls A and B',
-      'mapPanel(0)',
-      'blue',
-    ) +
+    btn(icon('activity') + 'Output timing', 'timingPanel()') +
+      btn(
+        icon('grid-3x3') + 'LED mapper · Walls A and B',
+        'mapPanel(0)',
+        'blue',
+      ) +
       '<div class="row"><div style="flex:1">LED wall<canvas style="margin-top:8px" id="led" width="640" height="360"></canvas></div><div style="width:22%">Portrait<canvas style="aspect-ratio:9/16;margin-top:8px" id="portrait" width="180" height="320"></canvas></div></div>' +
       select(
         'LED scene',

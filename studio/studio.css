@@ -1229,3 +1229,5 @@ dialog:has(.designDesk) {width:min(1090px,94vw)}
 #cards .audioMark {display:grid;place-items:center;position:absolute;inset:4px 4px auto;aspect-ratio:16/9;background:linear-gradient(135deg,#132342,#382561);border-radius:7px;pointer-events:none}
 #cards .audioMark svg {color:#b6caff;width:40%;height:50%}
 #cards .card small,#cards .card .badge {z-index:1}
+#layoutTools {display:grid;gap:10px;padding:12px;border:1px solid var(--line);border-radius:12px}
+#timingReport {font-variant-numeric:tabular-nums}

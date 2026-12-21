@@ -137,6 +137,7 @@ function drawStage() {
   s.header[2] = 720
   s.header[7] = 100
   s.header[8] = 100
+  s.header[10] = outputFrameId
   s.header[0] = 1
   s.header[3] = 0
 }

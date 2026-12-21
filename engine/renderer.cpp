@@ -38,7 +38,9 @@ float4 ps(V v) : SV_TARGET {
         return min(lines.x,lines.y)<0.012?float4(1,1,1,1):float4(0,0,0,1);
     }
     float3 color=image.Sample(linearClamp,v.uv).rgb;
-    return float4(pow(saturate(color*gain),1.0/curve),1);
+    float3 adjusted=saturate(color*gain);
+    if(curve==1.0) return float4(adjusted,1);
+    return float4(pow(adjusted,1.0/curve),1);
 }
 )";
 void check(HRESULT result) {
@@ -57,6 +59,7 @@ struct Pipeline {
     ComPtr<ID3D11ShaderResourceView> view;
     UINT width=0,height=0;
     bool software=false;
+    UINT oldMode=~0u,oldGain=0,oldGamma=0;
     void init(HWND hwnd, UINT w, UINT h) {
         DXGI_SWAP_CHAIN_DESC desc{};
         desc.BufferDesc.Width=w; desc.BufferDesc.Height=h;
@@ -116,13 +119,18 @@ struct Pipeline {
         }
         context->UpdateSubresource(texture.Get(),0,nullptr,data,w*4,0);
     }
-    void draw(Mode mode,UINT gain,UINT gamma){
-        float values[]={float(mode),std::min(gain,150u)/100.f,std::clamp(gamma,50u,250u)/100.f,0};
-        context->UpdateSubresource(params.Get(),0,nullptr,values,0,0);
+    bool draw(Mode mode,UINT gain,UINT gamma){
+        if(mode!=oldMode || gain!=oldGain || gamma!=oldGamma){
+            float values[]={float(mode),std::min(gain,150u)/100.f,std::clamp(gamma,50u,250u)/100.f,0};
+            context->UpdateSubresource(params.Get(),0,nullptr,values,0,0);
+            oldMode=mode; oldGain=gain; oldGamma=gamma;
+        }
         context->PSSetShaderResources(0,1,view.GetAddressOf());
         context->OMSetRenderTargets(1,target.GetAddressOf(),nullptr);
         context->Draw(3,0);
-        check(swap->Present(1,0));
+        const HRESULT status=swap->Present(1,0);
+        check(status);
+        return status==S_OK;
     }
 };
 struct Display { const wchar_t* name; RECT bounds{}; };
@@ -181,6 +189,12 @@ int wmain(int argc,wchar_t** argv){
         std::printf("READY %s %d\n",engine.software?"WARP":"GPU",hotkey);std::fflush(stdout);
         auto beat=header->heartbeat;
         auto last=GetTickCount64();
+        // QPC is shared across processes. GetTickCount alone may quantize
+        // two different present completions to the same 16 ms clock tick.
+        LARGE_INTEGER frequency{};
+        QueryPerformanceFrequency(&frequency);
+        DWORD previous=0;
+        UINT submitted=0;
         while(!header->stop && WaitForSingleObject(parent,0)==WAIT_TIMEOUT){
             MSG msg;
             while(PeekMessageW(&msg,nullptr,0,0,PM_REMOVE)){
@@ -192,12 +206,30 @@ int wmain(int argc,wchar_t** argv){
             auto mode=output(header->mode,GetTickCount64()-last,header->emergency!=0);
             if(InterlockedCompareExchange(reinterpret_cast<volatile LONG*>(&header->pending),1,1)==1){
                 if(mode==Picture){
+                    submitted=header->frameId;
                     engine.upload(header->width,header->height,header+1);
                     ++header->presented;
                 }
                 InterlockedExchange(reinterpret_cast<volatile LONG*>(&header->pending),0);
             }
-            engine.draw(mode,header->gain,header->gamma);
+            if(mode!=Picture)submitted=0;
+            if(engine.draw(mode,header->gain,header->gamma)){
+                LARGE_INTEGER stamp{};
+                QueryPerformanceCounter(&stamp);
+                const auto ticks=stamp.QuadPart, hz=frequency.QuadPart;
+                const DWORD now=static_cast<DWORD>((ticks/hz)*1000+(ticks%hz)*1000/hz);
+                auto* sequence=reinterpret_cast<volatile LONG*>(&header->timingSequence);
+                InterlockedIncrement(sequence);
+                header->intervalMs=previous ? now-previous : 0;
+                previous=now;
+                ++header->presents;
+                if(submitted){
+                    header->completedMs=now;
+                    header->completedId=submitted;
+                    submitted=0;
+                }
+                InterlockedIncrement(sequence);
+            }else Sleep(16);
             if(IsIconic(window))Sleep(16);
         }
     }catch(HRESULT hr){std::fprintf(stderr,"Direct3D error %08lx\n",static_cast<unsigned long>(hr));return 8;}
