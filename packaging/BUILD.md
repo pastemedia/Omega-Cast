@@ -23,7 +23,7 @@ The build publishes the .NET host and native renderer, stages the FFmpeg executa
 
 ## Authenticode
 
-Install OpenSSL and osslsigncode 2.9. The default build creates a temporary self-signed test certificate valid for 90 days, uses SHA-256 Authenticode on the host, renderer, NSIS uninstaller and final installer, and verifies each against that certificate. The private key is discarded on exit. The public certificate is copied to deliverables/RC20-test.pem. Test signatures lack a trusted chain and timestamp. Never install this certificate as a trust anchor. Use the release checksum to check a downloaded installer.
+Install OpenSSL and osslsigncode 2.9. The default build creates a temporary self-signed test certificate valid for 90 days, uses SHA-256 Authenticode on the host, renderer, NSIS uninstaller and final installer, and verifies each against that certificate. The private key is discarded on exit. The public certificate is copied to deliverables/RC21-test.pem. Test signatures lack a trusted chain and timestamp. Never install this certificate as a trust anchor. Use the release checksum to check a downloaded installer.
 
 For a publisher build set SIGN_MODE=publisher, SIGN_PFX to a protected certificate bundle with chain, SIGN_PASSWORD_FILE to a protected password file, and SIGN_TSA to an HTTPS RFC 3161 timestamp service. Use a secured build environment with a CA store suitable for verifying the signer and timestamp. The script stops if signing or verification fails. Do not commit credentials or put secrets in shell arguments. Hardware or cloud signing providers that require their own signing tool need a provider-specific adapter in sign.sh. Verify on clean Windows with SignTool verify /pa /all /v on each first-party binary. Confirm the intended publisher and timestamp before publishing. This branch has only been exercised with a test certificate.
 
@@ -54,8 +54,10 @@ Run `node tests/reliability.cjs` with Playwright, Chromium, FFmpeg and ffprobe. 
 
 Run `node tests/projection.cjs` with Chromium and Playwright for color pixels, layout persistence, timing and mapping stress tests. On a dedicated Windows test desktop, compile tests/renderer_windows.cpp as a Unicode console executable linked with GDI32. Pass the full OmegaRenderer.exe path as its one argument. Set OMEGA_SOAK=1 to require continued progress over twelve five-second windows. This test covers the primary monitor and temporarily displays test colors and blackout. Keep it off production displays.
 
-## RC20 rehearsal
+## RC21 rehearsal
 
 Run `node tests/performance.cjs` for the sample window, sensitive field exclusion and heartbeat alarm. Run `bash tests/soak.sh` with FFmpeg and ffprobe on Linux for a 120-second synthetic local RTMP session. Set SOAK_SECONDS for 10–86400 seconds. Port 19376 must be free. The capture stays in a temporary directory. Allow roughly 650 MB per hour.
 
 On a dedicated virtual desktop, the renderer test checks static redraws, the time from the end of the heartbeat loop to the latch (1500 ms maximum), visible blackout (1800 ms maximum), continued blackout after heartbeat restoration and a fresh picture after release. The last heartbeat precedes the end of the loop by approximately 50 ms. Set OMEGA_SOAK=1 for one minute of continuous frame submission before the safety checks.
+
+Run `node tests/replay.cjs` for camera group filtering, direct cuts, angle switching at a shared playback time, unavailable-angle fallback, trimming, buffer isolation, playback after trimming, blackout and session cleanup. Decode the downloaded clip with `ffmpeg -v error -xerror -i /tmp/rc21clip.webm -f null -`. Check physical camera latency against a shared time reference and confirm live audio and graphics remain appropriate during replay.

@@ -58,10 +58,50 @@ function connectNdi(index) {
   return capture(false, index, false, { video, audio: $('ndiAudio').value })
 }
 
+function editBankGroup() {
+  const scene = P.scenes[P.preview]
+  if (!scene) return
+  modal(
+    'Group preview shot',
+    '<p>' +
+      esc(scene.name) +
+      ' · Use the same name on other shots to group them. Leave blank to remove the group.</p>' +
+      field(
+        'Group',
+        'bankGroupName',
+        scene.cameraGroup || '',
+        'text',
+        'maxlength="40"',
+      ) +
+      row(
+        btn('Cancel', 'cameraBank()'),
+        btn('Save group', 'saveBankGroup()', 'blue'),
+      ),
+  )
+  $('bankGroupName').scene = scene
+}
+function saveBankGroup() {
+  const scene = $('bankGroupName').scene
+  if (!P.scenes.includes(scene)) return cameraBank()
+  scene.cameraGroup = $('bankGroupName').value.trim()
+  replay.group = ''
+  save()
+  cameraBank()
+}
 function cameraBank(page = 0) {
+  const groups = [
+    '',
+    ...new Set(P.scenes.map((s) => s.cameraGroup).filter(Boolean)),
+  ]
+  if (!groups.includes(replay.group)) replay.group = ''
+
   const list = P.scenes
     .map((s, i) => i)
-    .filter((i) => !P.sources[P.scenes[i].src]?.audio)
+    .filter(
+      (i) =>
+        !P.sources[P.scenes[i].src]?.audio &&
+        (!replay.group || P.scenes[i].cameraGroup === replay.group),
+    )
   list.sort(
     (a, b) =>
       Number(!!P.sources[P.scenes[b].src].live) -
@@ -84,6 +124,17 @@ function cameraBank(page = 0) {
         ? btn('Next', 'cameraBank(' + (page + 1) + ')')
         : '',
     ) +
+      row(
+        select(
+          'Group',
+          'bankGroup',
+          groups.map((g) => g || 'All shots'),
+          groups.indexOf(replay.group),
+        ),
+        btn('Group preview', 'editBankGroup()'),
+        btn('Replay', 'directorPanel()'),
+        check('Single-click cut', 'bankDirect', false),
+      ) +
       '<div class="cameraBank">' +
       tiles
         .map(
@@ -106,13 +157,21 @@ function cameraBank(page = 0) {
       ) +
       '<p>Choose a picture to preview, then Cut or Auto to take it live. Cameras appear first. A manual take stops the show runner.</p>',
   )
+  if ($('bankGroup'))
+    $('bankGroup').onchange = (e) => {
+      replay.group = groups[+e.target.value]
+      cameraBank()
+    }
   bankFrames()
 }
 function bankCue(i) {
   stopCycle()
   if (transition || !P.scenes[i]) return
+  const direct = $('bankDirect')?.checked
+  if (direct && (fade || fadeTarget || i === P.program || !canTake(i))) return
   P.preview = i
   render()
+  if (direct) take('Cut')
   bankFrames()
 }
 function bankFrames() {

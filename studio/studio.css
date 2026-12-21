@@ -1302,3 +1302,8 @@ dialog:has(.themeDesk) {width:min(1024px,95vw)}
 #content .themeDesk + .row label > * {width:130px}
 #content .themeFields label {display:grid;grid-template-columns:66px minmax(0,1fr);margin:0}
 #content .themeFields label:last-child {grid-template-columns:100px minmax(0,1fr)}
+dialog:has(#replayRead){width:min(880px,95vw)}
+.replayStrip{display:flex;gap:10px;justify-content:center}
+.replayStrip button{display:grid;height:auto;gap:6px;padding:6px;max-width:32%;min-width:0}
+.replayStrip canvas,#content #clipView{width:100%;height:auto;aspect-ratio:16/9;border-radius:9px;object-fit:contain}
+.replayStrip span{overflow:hidden;text-overflow:ellipsis}

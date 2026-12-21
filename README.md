@@ -1,10 +1,10 @@
-# Omega Cast 0.2.0 RC20 · Windows 11 x64
+# Omega Cast 0.2.0 RC21 · Windows 11 x64
 
 Omega Cast is a Windows studio for LED walls, camera switching, recording and simultaneous landscape and portrait live streams.
 
 **Test-signed prerelease. Windows cannot verify the publisher.**
 
-**[Download the RC20 Windows installer](https://github.com/pastemedia/Omega-Cast/releases/download/v0.2.0-rc.20/Omega-Cast-Setup-RC20-x64.exe)** · [Release notes and checksum](https://github.com/pastemedia/Omega-Cast/releases/tag/v0.2.0-rc.20) · [Comparison](packaging/COMPARISON.md) · [Validation](packaging/VALIDATION.md) · [Build guide](packaging/BUILD.md)
+**[Download the RC21 Windows installer](https://github.com/pastemedia/Omega-Cast/releases/download/v0.2.0-rc.21/Omega-Cast-Setup-RC21-x64.exe)** · [Release notes and checksum](https://github.com/pastemedia/Omega-Cast/releases/tag/v0.2.0-rc.21) · [Comparison](packaging/COMPARISON.md) · [Validation](packaging/VALIDATION.md) · [Build guide](packaging/BUILD.md)
 
 ![Omega Cast Studio](docs/studio.png)
 
@@ -12,9 +12,19 @@ This release candidate is for controlled rehearsals. Keep an independent hardwar
 
 ## Install
 
-1. Open Omega-Cast-Setup-RC20-x64.exe on a Windows 11 x64 computer with at least 3 GB free space. Close the old studio first. Setup is per user. It contains the .NET 10 runtime, Microsoft WebView2 x64 offline installer, FFmpeg 9.1, OmegaRenderer and the entire studio. Existing suitable WebView2 installations are reused. Windows provides Direct3D 11 and the graphics drivers. No separate package download is required.
-2. Launch Omega Cast from Start and open Preflight. For the first rehearsal use the sample project, no network, and an extended display without an audience. RC20 uses a self-signed Authenticode test certificate. Windows cannot confirm the publisher. Do not install the test certificate in any trust store. Observe your Windows security policies.
+1. Open Omega-Cast-Setup-RC21-x64.exe on a Windows 11 x64 computer with at least 3 GB free space. Close the old studio first. Setup is per user. It contains the .NET 10 runtime, Microsoft WebView2 x64 offline installer, FFmpeg 9.1, OmegaRenderer and the entire studio. Existing suitable WebView2 installations are reused. Windows provides Direct3D 11 and the graphics drivers. No separate package download is required.
+2. Launch Omega Cast from Start and open Preflight. For the first rehearsal use the sample project, no network, and an extended display without an audience. RC21 uses a self-signed Authenticode test certificate. Windows cannot confirm the publisher. Do not install the test certificate in any trust store. Observe your Windows security policies.
 3. Uninstall via Settings → Apps. The previous portable preview, if present, is a separate copy. Uninstall keeps project state in %LOCALAPPDATA%\OmegaCast, your recordings, Windows credentials and the shared Microsoft WebView2 runtime. Forget saved keys in Go Live or Windows Credential Manager before decommissioning a machine.
+
+## Multicamera replay
+
+1. Open **Live tools → Cameras**. Select a shot, then **Group preview** to assign a name. Use the same name on several shots and filter by Group. Groups save with the project. Leave a name blank to ungroup. **Single-click cut** takes a ready tile directly to Program. It resets when you reopen the bank or change groups.
+2. Open **Replay → Choose angles** and select up to two scenes. Apply clears the rolling buffer. Arm before the action. Program (640 × 360) and optional angles (320 × 180 each) share one capture tick at up to 15 fps. The views share software timing. Check camera latency separately. An unavailable angle falls back to Program.
+3. Choose two, four or six seconds and quarter, half or normal speed. Select a tile and **Play on Program**. Change angles or speed during playback, pause on air, resume or return live. Replay stops rotation and Show Runner. A take returns live. Program blackout clears playback and the rolling buffer. Audio and overlays remain live.
+4. **Save highlight** moves the selected duration into session storage and starts a fresh buffer. Name the clip, scrub and mark In and Out. Replay the trimmed selection or **Export WebM** at real time. Export uses the selected angle at 640 × 360 without audio or the replay badge. Check the downloaded file before removing the clip.
+5. Saved clips share a limit of 90 captured ticks in addition to the 90-tick rolling buffer. Disarm leaves saved clips available. Loading another show, reloading or exiting discards them. Test memory usage and output frame rates with your actual inputs.
+
+![Multicamera replay](docs/replay-studio.png)
 
 ## Performance and recovery
 

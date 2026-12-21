@@ -1,4 +1,4 @@
-# Omega Cast RC20 · Operator workflow comparison
+# Omega Cast RC21 · Operator workflow comparison
 
 This review compares documented features with RC1 source behaviour. It does not benchmark encoding speed or rank competitors by reliability.
 
@@ -168,3 +168,11 @@ These comparisons describe workflow coverage. They do not measure relative uptim
 | [OBS Studio](https://obsproject.com/kb/) statistics and troubleshooting | The Performance chart combines render rate and machine load with encoder speed, retries, backup use and queue peaks. | Five minutes of local samples. No remote platform confirmation. |
 | [vMix](https://www.vmix.com/help/) output monitoring | Each native output reports its backend, shortcut registration and heartbeat blackout independently. Static frames repeat at a reduced rate. | No frame lock or hardware failover guarantee. |
 | [ProPresenter](https://support.renewedvision.com/) audience and stage operation | A missing heartbeat latches blackout. The operator explicitly releases each output after verifying the feed. | A renderer crash interrupts production. Reconnect and verify all devices after recovery. |
+
+## RC21 multicamera workflows
+
+| Reference workflow | Omega Cast RC21 | Rehearsal limits |
+| --- | --- | --- |
+| [OBS Studio](https://obsproject.com/kb/) replay buffer | Keep the last two, four or six seconds, cut a highlight by frame and export a silent VP8 WebM. | Session memory only. Export runs in real time. Record Program or individual inputs for archive quality and sound. |
+| [vMix](https://www.vmix.com/help/) instant replay | Sample Program and two scenes together, switch views while paused or playing and change playback speed. Group camera tiles and opt in to single-click cuts. | No camera timecode alignment or continuous recording during replay. Up to 15 capture ticks per second. Missing angles show Program. |
+| [ProPresenter](https://support.renewedvision.com/) output routing | Replay feeds Program and following outputs. Presentation layers and the dedicated stage view continue independently. | Check current graphics and stage cues before taking a replay. Pinned scenes keep their own picture. |

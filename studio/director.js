@@ -8,7 +8,17 @@ function resetDirector() {
   cameraPresets = new WeakMap()
   guestId = ''
   csvTitles = { rows: [], index: 0 }
-  replay = { armed: false, frames: [], duration: 4, speed: 0.5 }
+  replay = {
+    clips: [],
+    serial: 0,
+    angles: [null, null],
+    angle: 0,
+    group: '',
+    armed: false,
+    frames: [],
+    duration: 4,
+    speed: 0.5,
+  }
   score = {
     names: ['HOME', 'AWAY'],
     points: [0, 0],
@@ -56,8 +66,10 @@ function directorPanel(tab = 0) {
   directorStatus()
 }
 function returnLive() {
+  const playing = replay.play
   replay.frames.length = 0
   replay.play = null
+  if (playing && $('replayRead')) directorPanel()
   revision++
 }
 function playReplay() {
@@ -65,11 +77,15 @@ function playReplay() {
   if (replay.play || !replay.armed || f.length < 2 || fade || fadeTarget)
     return toast('Arm replay and allow the buffer to fill')
   const start = Math.max(f[0].time, f.at(-1).time - replay.duration * 1000)
-  replay.play = { start, at: performance.now(), speed: replay.speed, index: 0 }
+  beginReplay(
+    f.filter((q) => q.time >= start),
+    angleNames(),
+    replay.angle,
+  )
 }
 function replayFrame(canvas, c, w, h) {
-  if (!replay.armed || fade || fadeTarget) return
-  const f = replay.frames,
+  if ((!replay.armed && !replay.play) || fade || fadeTarget) return
+  const f = replay.play?.frames ?? replay.frames,
     now = performance.now(),
     play = replay.play
   if (!play) {
@@ -78,23 +94,24 @@ function replayFrame(canvas, c, w, h) {
     const frame =
       f.length >= 90 || now - f[0]?.time > 6000
         ? f.shift()
-        : { image: surface(640, 360) }
-    frame.time = now
-    frame.image.getContext('2d').drawImage(canvas, 0, 0, 640, 360)
+        : { image: surface(640, replay.angles.some(Boolean) ? 540 : 360) }
+    captureReplay(frame, canvas, now)
     f.push(frame)
     while (f.length > 1 && now - f[0].time > 6000) f.shift()
     return
   }
-  const time = play.start + (now - play.at) * play.speed
-  if (time > f.at(-1).time) return returnLive()
+  const time = play.start + ((play.paused ?? now) - play.at) * play.speed
+  if (time >= f.at(-1).time + 1000 / 15) return returnLive()
   while (f[play.index + 1]?.time <= time) play.index++
   const width = Math.min(w, (h * 16) / 9),
     height = (width * 9) / 16
   c.save()
   c.fillStyle = 'black'
   c.fillRect(0, 0, w, h)
-  c.drawImage(
-    f[play.index].image,
+  drawReplayView(
+    c,
+    f[play.index],
+    play.angle,
     (w - width) / 2,
     (h - height) / 2,
     width,
@@ -110,6 +127,7 @@ function replayFrame(canvas, c, w, h) {
 function replayPanel() {
   return (
     '<div class="directorReadout" id="replayRead"></div>' +
+    angleStrip(replay.play?.names ?? angleNames()) +
     select(
       'Clip length',
       'clipDuration',
@@ -122,17 +140,35 @@ function replayPanel() {
       'clipRate',
       ['¼ speed', '½ speed', 'Real time'],
       [0.25, 0.5, 1].indexOf(replay.speed),
-      'onchange="replay.speed=[.25,.5,1][this.value]"',
+      'onchange="changeReplaySpeed([.25,.5,1][this.value])"',
     ) +
     row(
-      btn(
-        replay.armed ? 'Disarm' : 'Arm buffer',
-        'returnLive();replay.armed=!replay.armed;directorPanel()',
-      ),
-      btn('Play on Program', 'playReplay()', 'blue'),
-      btn('Return live', 'returnLive()'),
+      ...(replay.play
+        ? [
+            btn(
+              replay.play.paused == null ? 'Pause' : 'Resume',
+              'toggleReplayPause()',
+            ),
+            btn('Return live', 'returnLive()', 'danger'),
+          ]
+        : [
+            btn('Choose angles', 'replaySetup()'),
+            btn(
+              replay.armed ? 'Disarm' : 'Arm buffer',
+              'returnLive();replay.armed=!replay.armed;directorPanel()',
+            ),
+            btn('Play on Program', 'playReplay()', 'blue'),
+            btn('Save highlight', 'saveHighlight()'),
+          ]),
     ) +
-    '<p>Records up to six seconds of Program video in memory at 640 × 360, up to 15 fps. Audio and graphics stay live. Playback uses available footage and automatically returns to live.</p>'
+    (!replay.play
+      ? row(
+          ...replay.clips.map((q, i) =>
+            btn(esc(q.title), 'clipEditor(' + i + ')'),
+          ),
+        )
+      : '') +
+    '<p>Program and up to two scenes share six seconds at up to 15 fps. Choose a view before or during replay. Missing angles fall back to Program. Audio and graphics stay live. Highlights are session only.</p>'
   )
 }
 function gameSeconds() {
@@ -251,9 +287,14 @@ function directorStatus() {
     $('gameToggle').textContent = score.until ? 'Pause' : 'Start'
   }
   const f = replay.frames
+  if ($('replayRead')) refreshReplayViews()
   if ($('replayRead'))
     $('replayRead').textContent = replay.play
-      ? 'On air · Replay'
+      ? (replay.play.paused != null ? 'Paused on air' : 'On air · Replay') +
+        ' · ' +
+        (replay.play.frames[replay.play.index].available[replay.play.angle]
+          ? replay.play.names[replay.play.angle]
+          : 'Program fallback')
       : replay.armed
         ? 'Buffered · ' +
           (f.length ? (f.at(-1).time - f[0].time) / 1000 : 0).toFixed(1) +

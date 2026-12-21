@@ -1,3 +1,21 @@
+# RC21 validation record
+
+Installer SHA-256
+
+`260540dd1a282843e5ea4d5a933a8dd73c59cf98c03f1fac09f3165c40e3ce97`
+
+Test certificate
+
+`sha256 Fingerprint=99:E7:E9:2D:42:14:BE:59:15:8F:2C:E5:59:F0:7A:AC:A6:00:0E:F9:EE:A0:12:FC:68:AC:4E:86:D6:8B:44:D4`
+
+- This is a test-signed prerelease. SHA-256 Authenticode signatures were verified against the temporary self-signed certificate for the host, Direct3D renderer, installer and installed uninstaller. The certificate has no public trust chain or timestamp. Do not install it in a trust store. Trusted publisher signing is untested.
+- Chromium with demo scenes verified group persistence, group filtering, optional single-click cuts, two additional angle slots, same-time switching with colored pixel markers, Program fallback, pause, speed changes, trimmed playback, buffer ownership, highlight removal and blackout cancellation. A downloaded VP8 WebM decoded at 640 × 360 with Linux FFmpeg. This does not measure camera latency or guarantee simultaneous sensor exposures.
+- One automated Director run missed the expected replay marker under load. The final version holds the out frame for one capture interval. The Director rerun and the dedicated replay tests passed. Rehearse with physical cameras and measure memory and render load while capturing and exporting.
+- Camera controls, clean and processed input recordings, camera bank, switcher, workspace, multiview, show runner, mapped outputs, presentation and studio smoke regressions passed with Chromium and simulated devices. The virtual smoke run reported 9 fps at startup. This was not a real-time performance benchmark. Live ingest and sustained platform streaming were not exercised for this release.
+- The C++ protocol test and Windows cross-build passed. The extracted installer matched the staged payload and offline WebView2 dependency. Wine with simulated WebView2 registration exercised RC20 installation, upgrade to RC21, file comparison and removal.
+- Under concurrent installer packaging and camera test load, the virtual display missed several pattern changes, latched at 1,576 ms and showed black at 5,989 ms. This failed the 1,500 ms latch and 1,800 ms visible limits. Keep a hardware blackout available and avoid live deployment until the target system passes under expected load.
+- The isolated repeat latched at 1,144 ms and showed black at 1,191 ms after the heartbeat loop ended. Static content presented ten times in one second. This does not remove the risk seen under concurrent load. A virtual display under Wine exercised the packaged Direct3D renderer with a one-minute continuity run, static pacing, Hold, bars, emergency blackout, stale-feed latch and fresh-frame recovery. Physical LEDs, mixed DPI, WebView2 downloads and real GPU throughput need a Windows bench.
+
 # RC20 validation record
 
 Installer SHA-256

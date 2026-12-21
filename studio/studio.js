@@ -157,6 +157,8 @@ function valid(p) {
     p.scenes.every(
       (x) =>
         typeof x?.name === 'string' &&
+        (x.cameraGroup === undefined ||
+          (typeof x.cameraGroup === 'string' && x.cameraGroup.length <= 40)) &&
         Number.isInteger(x.src) &&
         p.sources[x.src] &&
         (!x.title || typeof x.title === 'string'),
@@ -360,6 +362,7 @@ function take(effect = $('effect').value, cue = null, automated = false) {
     syncAudio()
     return
   }
+  if (replay.play) returnLive()
   if (!cue && show) stopSchedule()
   const target = P.preview
   const source = P.scenes[target].src
@@ -755,7 +758,7 @@ function draw(canvas, s, program = false, fit) {
   const force =
     (program && slideProgress() < 1) ||
     movingGraphics(feed) ||
-    (program && replay.armed) ||
+    (program && (replay.armed || replay.play)) ||
     canvas.id === 'inspect' ||
     ((canvas.isWall ||
       canvas === led ||
