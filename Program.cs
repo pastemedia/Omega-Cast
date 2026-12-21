@@ -23,6 +23,7 @@ sealed partial class Studio : Form
     string media = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyVideos), "Omega Cast");
     readonly Dictionary<string, Sink> sinks = new();
 
+    bool recoveringStudio;
     bool probing;
     string? encoder;
     string? recent;
@@ -54,13 +55,34 @@ sealed partial class Studio : Form
                 core.Settings.IsGeneralAutofillEnabled = false;
                 core.ProcessFailed += (_, args) =>
                 {
-                    if (args.ProcessFailedKind is CoreWebView2ProcessFailedKind.RenderProcessExited or CoreWebView2ProcessFailedKind.BrowserProcessExited)
+                    if (shuttingDown || recoveringStudio || args.ProcessFailedKind is not
+                        (CoreWebView2ProcessFailedKind.RenderProcessExited or CoreWebView2ProcessFailedKind.BrowserProcessExited)) return;
+                    recoveringStudio = true;
+                    // Keep native black windows covering the outputs until the operator is ready.
+                    foreach (var port in new[] { audience, second, stage })
+                        if (port.Frames != null)
+                            try { System.Runtime.InteropServices.Marshal.WriteInt32(port.Frames.Buffer, 36, 3); }
+                            catch (Exception) { /* The native watchdog also runs if WebView2 is gone. */ }
+                    foreach (var item in sinks.Values) item.Abort();
+                    sinks.Clear();
+                    StopReceiver();
+                    var reload = args.ProcessFailedKind == CoreWebView2ProcessFailedKind.RenderProcessExited;
+                    BeginInvoke(() =>
                     {
-                        foreach (var item in sinks.Values) item.Abort();
-                        sinks.Clear();
-                        StopReceiver();
-                        MessageBox.Show("Studio rendering stopped. The LED watchdog blacks out the display after three seconds. Restart the studio and verify all feeds.", "Omega Cast");
-                    }
+                        if (shuttingDown) return;
+                        MessageBox.Show(this, "Studio rendering stopped. Streaming and recording were interrupted. " +
+                            "Engage hardware blackout before continuing. Closing output windows can expose the desktop. " +
+                            (reload ? "Press OK to reload the last saved project off air." : "Press OK to close, then restart Omega Cast."),
+                            "Omega Cast · Recovery", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                        StopDisplays();
+                        if (!reload) { Close(); return; }
+                        try
+                        {
+                            core.Reload();
+                            recoveringStudio = false;
+                        }
+                        catch (Exception) { MessageBox.Show("Reload failed. Restart Omega Cast."); Close(); }
+                    });
                 };
                 core.Navigate(Origin + "index.html");
                 SystemEvents.DisplaySettingsChanged += DisplaysChanged;
@@ -102,7 +124,7 @@ sealed partial class Studio : Form
             if (port?.Child != null && Target(port) == null)
                 StopOutput(port, "Keep the operator on a separate display.");
     }
-    void Send(object data) { if (!IsDisposed && !Disposing && view.CoreWebView2 != null) view.CoreWebView2.PostWebMessageAsJson(JsonSerializer.Serialize(data)); }
+    void Send(object data) { if (!recoveringStudio && !IsDisposed && !Disposing && view.CoreWebView2 != null) view.CoreWebView2.PostWebMessageAsJson(JsonSerializer.Serialize(data)); }
     long FreeSpace() { try { return new DriveInfo(Path.GetPathRoot(media)!).AvailableFreeSpace; } catch (IOException) { return 0; } }
     long diskCheck;
     void Info() => Send(new
@@ -116,7 +138,7 @@ sealed partial class Studio : Form
     });
     async void Receive(object? sender, CoreWebView2WebMessageReceivedEventArgs e)
     {
-        if (e.Source != Origin + "index.html") return;
+        if (recoveringStudio || e.Source != Origin + "index.html") return;
         string id = "";
         try
         {

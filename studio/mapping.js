@@ -329,6 +329,8 @@ function secondReady(memory, data) {
   }
   Object.assign(wallB, {
     buffer: memory,
+    backend: data.backend,
+    hotkey: data.hotkey,
     pending: false,
     header: new Int32Array(memory, 0, 16),
     pixels: new Uint8Array(memory, 64),

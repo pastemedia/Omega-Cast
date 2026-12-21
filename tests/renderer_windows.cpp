@@ -47,20 +47,37 @@ int wmain(int argc,wchar_t**argv){
  paint(Bars,500);auto bars=sample();paint(Black,500);auto black=sample();
  paint(Picture,500);h->emergency=1;paint(Picture,500);auto latch=sample();
  h->emergency=0;paint(Picture,500);
- // Time the actual visible change and retain the original 3400 ms deadline.
+ // Healthy static frames should not require full-rate GPU presents.
+ auto startCount=h->presents;
+ for(int i=0;i<20;++i){++h->heartbeat; Sleep(50);}
+ auto idle=h->presents-startCount;
+ printf("Static presents %u\n",unsigned(idle));
+ if(!idle||idle>18||sample()!=red)return 12;
+ // Time the actual visible change, including any driver delay.
  const auto stopped=GetTickCount64();
- Sleep(2700);
+ Sleep(600);
  auto stale=sample();
  const bool recovered=stale==red;
+ while(!h->emergency && GetTickCount64()-stopped<2500)Sleep(5);
+ const auto latched=GetTickCount64()-stopped;
+ printf("Watchdog latch observed at %llu ms\n",latched);
  while(stale!=0 && GetTickCount64()-stopped<6000){
-   Sleep(20);
+   Sleep(40);
    HDC dc=GetDC(nullptr);stale=GetPixel(dc,64,70);ReleaseDC(nullptr,dc);
  }
  const auto blackoutMs=GetTickCount64()-stopped;
  printf("Stale-feed blackout observed at %llu ms after final heartbeat loop, pixel %06lx\n",blackoutMs,stale);
+ if(h->emergency!=2 || latched>1500)return 13;
+ paint(Picture,400);
+ if(sample()!=0 || h->emergency!=2)return 14;
+ h->emergency=0;
+ for(int i=0;i<6;++i){++h->heartbeat;Sleep(50);}
+ if(sample()!=0)return 15;
+ paint(Picture,500);
+ if(sample()!=red)return 16;
  h->stop=1;
  if(WaitForSingleObject(pi.hProcess,3000)!=WAIT_OBJECT_0)return 6;
  printf("Uploads %d presents %u last picture %u interval %u ms\n",int(h->presented),unsigned(h->presents),unsigned(h->completedId),unsigned(h->intervalMs));
  if(!h->completedId||!h->completedMs||!h->presents||(h->timingSequence&1))return 11;
- return red==RGB(255,0,0)&&held==red&&bars==RGB(255,255,255)&&black==0&&latch==0&&recovered&&stale==0&&blackoutMs<=3400&&h->presented>0?0:7;
+ return red==RGB(255,0,0)&&held==red&&bars==RGB(255,255,255)&&black==0&&latch==0&&recovered&&stale==0&&blackoutMs<=1800&&h->presented>0?0:7;
 }

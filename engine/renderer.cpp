@@ -208,6 +208,10 @@ int wmain(int argc,wchar_t** argv){
         QueryPerformanceFrequency(&frequency);
         DWORD previous=0;
         UINT submitted=0;
+        bool fresh=false;
+        ULONGLONG drawn=0;
+        Mode displayed=Black;
+        UINT gain=0, gamma=0;
         while(!header->stop && WaitForSingleObject(parent,0)==WAIT_TIMEOUT){
             MSG msg;
             while(PeekMessageW(&msg,nullptr,0,0,PM_REMOVE)){
@@ -216,17 +220,42 @@ int wmain(int argc,wchar_t** argv){
                 TranslateMessage(&msg);DispatchMessageW(&msg);
             }
             if(beat!=header->heartbeat){beat=header->heartbeat;last=GetTickCount64();}
-            auto mode=output(header->mode,GetTickCount64()-last,header->emergency!=0);
+            const auto age=GetTickCount64()-last;
+            // A late heartbeat must never restore a stale picture automatically.
+            if(expired(age))
+                InterlockedCompareExchange(reinterpret_cast<volatile LONG*>(&header->emergency),2,0);
+            auto mode=output(header->mode,age,header->emergency!=0);
+            if(header->emergency || expired(age))fresh=false;
+            bool changed=false;
             if(InterlockedCompareExchange(reinterpret_cast<volatile LONG*>(&header->pending),1,1)==1){
                 if(mode==Picture){
                     submitted=header->frameId;
                     engine.upload(header->width,header->height,header+1);
                     ++header->presented;
+                    fresh=changed=true;
                 }
                 InterlockedExchange(reinterpret_cast<volatile LONG*>(&header->pending),0);
             }
+            // Recheck after a potentially blocking driver upload.
+            if(header->emergency || expired(GetTickCount64()-last)){
+                fresh=false;
+                mode=Black;
+            }
+            if(!fresh && (mode==Picture || mode==Hold))mode=Black;
             if(mode!=Picture)submitted=0;
-            if(engine.draw(mode,header->gain,header->gamma)){
+            const UINT nextGain=header->gain, nextGamma=header->gamma;
+            // Preserve the displayed swap chain image. Poll controls even when
+            // no frame or calibration change requires a new draw.
+            if(!changed && mode==displayed && gain==nextGain && gamma==nextGamma &&
+               GetTickCount64()-drawn<100){
+                Sleep(3);
+                continue;
+            }
+            if(engine.draw(mode,nextGain,nextGamma)){
+                displayed=mode;
+                gain=nextGain;
+                gamma=nextGamma;
+                drawn=GetTickCount64();
                 LARGE_INTEGER stamp{};
                 QueryPerformanceCounter(&stamp);
                 const auto ticks=stamp.QuadPart, hz=frequency.QuadPart;

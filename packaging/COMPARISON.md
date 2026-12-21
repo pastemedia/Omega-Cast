@@ -1,4 +1,4 @@
-# Omega Cast RC19 · Operator workflow comparison
+# Omega Cast RC20 · Operator workflow comparison
 
 This review compares documented features with RC1 source behaviour. It does not benchmark encoding speed or rank competitors by reliability.
 
@@ -160,3 +160,11 @@ These comparisons describe workflow coverage. They do not measure relative uptim
 | [OBS Studio](https://obsproject.com/kb/sources-guide) text and scene composition | Use a timed text overlay with independent full-screen LED and lower-third broadcast styling. | Three placements and three fonts. No freeform multi-object slide canvas. |
 | [vMix](https://www.vmix.com/help/) presentation inputs | Import editable PowerPoint and PDF text, split long pages and trigger animated entrances. | No native Office playback or embedded animations. Use rendered PDF media or window capture for fidelity. |
 | [ProPresenter](https://support.renewedvision.com/) audience, broadcast and stage views | Apply separate themes to a cue or its entire type. Preview two upcoming cues on stage, add consecutive verses and run timed sequences with manual holds. | A fixed stage layout, user-supplied verse library and one shared audience theme for Program-following walls. |
+
+## RC20 reliability workflows
+
+| Reference workflow | Omega Cast RC20 | Rehearsal limits |
+| --- | --- | --- |
+| [OBS Studio](https://obsproject.com/kb/) statistics and troubleshooting | The Performance chart combines render rate and machine load with encoder speed, retries, backup use and queue peaks. | Five minutes of local samples. No remote platform confirmation. |
+| [vMix](https://www.vmix.com/help/) output monitoring | Each native output reports its backend, shortcut registration and heartbeat blackout independently. Static frames repeat at a reduced rate. | No frame lock or hardware failover guarantee. |
+| [ProPresenter](https://support.renewedvision.com/) audience and stage operation | A missing heartbeat latches blackout. The operator explicitly releases each output after verifying the feed. | A renderer crash interrupts production. Reconnect and verify all devices after recovery. |

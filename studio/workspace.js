@@ -291,7 +291,9 @@ window.addEventListener('error', () => faultCount++)
 window.addEventListener('unhandledrejection', () => faultCount++)
 function diagnosticReport() {
   return {
-    release: 'RC19',
+    release: 'RC20',
+    displays: displayHealth(),
+    performance: performanceHistory.slice(),
     time: new Date().toISOString(),
     targetFps: P.fps,
     rendered: $('fps').textContent,
@@ -334,6 +336,7 @@ function diagnosticPanel() {
       esc(d.save) +
       '</p>' +
       row(
+        btn('Performance', 'performancePanel()'),
         btn('Refresh', 'diagnosticPanel()'),
         btn('Broadcast monitor', 'monitorPanel()'),
         btn(

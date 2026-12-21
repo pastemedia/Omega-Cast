@@ -22,7 +22,9 @@ static_assert(sizeof(Header)==64 && offsetof(Header,stop)==20 && offsetof(Header
 constexpr bool valid(std::uint32_t width, std::uint32_t height) {
     return width>=64 && width<=maxEdge && height>=64 && height<=maxEdge;
 }
+constexpr std::uint64_t watchdogMs = 1200;
+constexpr bool expired(std::uint64_t age) { return age >= watchdogMs; }
 constexpr Mode output(std::uint32_t request, std::uint64_t staleMs, bool emergency) {
-    return emergency || staleMs>3000 || request>Hold ? Black : static_cast<Mode>(request);
+    return emergency || expired(staleMs) || request>Hold ? Black : static_cast<Mode>(request);
 }
 }

@@ -213,7 +213,7 @@ function refreshTiming() {
                 ' · ' +
                 s.last.uploads +
                 ' uploads' +
-                (headers[i][9] ? ' · Emergency blackout' : '')) +
+                (headers[i][9] ? ' · ' + blackoutReason(headers[i]) : '')) +
           '</p></div>'
         )
       })

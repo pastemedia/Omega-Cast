@@ -81,10 +81,16 @@ function updateHealth() {
     (j) =>
       j.retry ||
       j.bytes > 8000000 ||
-      (j.policy && !navigator.onLine) ||
+      (j.policy &&
+        (!navigator.onLine || (j.stats?.speed > 0 && j.stats.speed < 0.9))) ||
       (j.reportTime && Date.now() - j.reportTime > 5500),
   )
-  $('health').classList.toggle('pg', !!warning)
+  const latch = displayHealth().find((d) => d.blackout)
+  $('health').classList.toggle('pg', !!warning || !!latch)
+  if (latch) {
+    $('health').textContent = latch.label + ' · ' + latch.blackout
+    return
+  }
   $('health').textContent = warning
     ? healthSignal(warning)
     : P.sources.some((_, i) => !sourceReady(i))
@@ -851,6 +857,7 @@ native?.addEventListener('message', ({ data: d }) => {
       toast(d.text)
       break
     case 'systemLoad':
+      systemSample = { time: Date.now(), cpu: d.processor, gpu: d.peak }
       if ($('machine'))
         $('machine').textContent =
           'System CPU ' +
@@ -1012,6 +1019,17 @@ setInterval(() => {
       fail(id)
     }
   if (recordStart) $('rec').textContent = '● ' + timer(Date.now() - recordStart)
+  if (
+    !$('outputStats') &&
+    (active.size ||
+      wallB.buffer ||
+      outputBuffer ||
+      confidence.buffer ||
+      $('performanceSummary'))
+  )
+    post('systemLoad')
+  recordPerformance(frames)
+  refreshPerformance()
   $('fps').textContent = frames + ' fps rendered'
   frames = 0
 }, 1000)

@@ -61,8 +61,9 @@ function submitFrame(skipPixels = false) {
   const { header, pixels } = outputBuffer
   if (header[9] && wallMode !== 'Blackout') {
     wallMode = 'Blackout'
+    outputBuffer.last = null
     routes()
-    toast('Emergency blackout latched. Select Live to release.')
+    toast(blackoutReason(header) + '. Select Live to release.')
   }
   header[7] = Math.round(Math.min(150, Math.max(0, Number(P.gain ?? 100) || 0)))
   header[8] = Math.round(Math.min(250, Math.max(50, Number(P.gamma) || 100)))

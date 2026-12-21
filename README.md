@@ -1,10 +1,10 @@
-# Omega Cast 0.2.0 RC19 · Windows 11 x64
+# Omega Cast 0.2.0 RC20 · Windows 11 x64
 
 Omega Cast is a Windows studio for LED walls, camera switching, recording and simultaneous landscape and portrait live streams.
 
 **Test-signed prerelease. Windows cannot verify the publisher.**
 
-**[Download the RC19 Windows installer](https://github.com/pastemedia/Omega-Cast/releases/download/v0.2.0-rc.19/Omega-Cast-Setup-RC19-x64.exe)** · [Release notes and checksum](https://github.com/pastemedia/Omega-Cast/releases/tag/v0.2.0-rc.19) · [Comparison](packaging/COMPARISON.md) · [Validation](packaging/VALIDATION.md) · [Build guide](packaging/BUILD.md)
+**[Download the RC20 Windows installer](https://github.com/pastemedia/Omega-Cast/releases/download/v0.2.0-rc.20/Omega-Cast-Setup-RC20-x64.exe)** · [Release notes and checksum](https://github.com/pastemedia/Omega-Cast/releases/tag/v0.2.0-rc.20) · [Comparison](packaging/COMPARISON.md) · [Validation](packaging/VALIDATION.md) · [Build guide](packaging/BUILD.md)
 
 ![Omega Cast Studio](docs/studio.png)
 
@@ -12,9 +12,16 @@ This release candidate is for controlled rehearsals. Keep an independent hardwar
 
 ## Install
 
-1. Open Omega-Cast-Setup-RC19-x64.exe on a Windows 11 x64 computer with at least 3 GB free space. Close the old studio first. Setup is per user. It contains the .NET 10 runtime, Microsoft WebView2 x64 offline installer, FFmpeg 9.1, OmegaRenderer and the entire studio. Existing suitable WebView2 installations are reused. Windows provides Direct3D 11 and the graphics drivers. No separate package download is required.
-2. Launch Omega Cast from Start and open Preflight. For the first rehearsal use the sample project, no network, and an extended display without an audience. RC19 uses a self-signed Authenticode test certificate. Windows cannot confirm the publisher. Do not install the test certificate in any trust store. Observe your Windows security policies.
+1. Open Omega-Cast-Setup-RC20-x64.exe on a Windows 11 x64 computer with at least 3 GB free space. Close the old studio first. Setup is per user. It contains the .NET 10 runtime, Microsoft WebView2 x64 offline installer, FFmpeg 9.1, OmegaRenderer and the entire studio. Existing suitable WebView2 installations are reused. Windows provides Direct3D 11 and the graphics drivers. No separate package download is required.
+2. Launch Omega Cast from Start and open Preflight. For the first rehearsal use the sample project, no network, and an extended display without an audience. RC20 uses a self-signed Authenticode test certificate. Windows cannot confirm the publisher. Do not install the test certificate in any trust store. Observe your Windows security policies.
 3. Uninstall via Settings → Apps. The previous portable preview, if present, is a separate copy. Uninstall keeps project state in %LOCALAPPDATA%\OmegaCast, your recordings, Windows credentials and the shared Microsoft WebView2 runtime. Forget saved keys in Go Live or Windows Credential Manager before decommissioning a machine.
+
+## Performance and recovery
+
+- **Safety change** · If the studio heartbeat stops for 1.2 seconds, the native renderer requests black and latches that output. A returning heartbeat alone leaves it black. Verify the feed, then select Live on each wall or Show stage. A new picture must arrive before video returns. Brief CPU or driver stalls can now interrupt an output. Use an independent hardware blackout.
+- **Static displays** · The renderer repeats unchanged frames at roughly ten presents per second or less. New pictures, calibration updates and mode changes bypass that idle interval. Stage composition skips frames while its buffer is busy unless preview is open.
+- **Performance** · Open Broadcast monitor → Performance or Diagnostics → Performance. The chart keeps up to 300 one-second samples in memory. A gap means a sample is missing. CPU and busiest GPU engine readings require available Windows counters and are sampled during production or monitoring. Export report includes numerical history, backend, shortcut availability and latch state. Dropped frames are the current encoder totals and may reset after reconnect.
+- **Crash recovery** · If WebView2 reports a studio renderer exit, the host requests blackout and stops production. Cover the displays before acknowledging the prompt. Closing the output windows can expose the desktop. The host tries to reload the saved project off air. A browser process exit requires restarting Omega Cast. Inspect interrupted recordings, reconnect devices and verify every output manually.
 
 ## Presentation Studio
 
@@ -248,7 +255,7 @@ Applying graphics or inspector changes to a scene assigned to Program, LED or po
 
 ## LED
 
-Use Windows Display Settings → Extend. Match the physical output timing to the LED processor. Move the studio to the operator monitor before starting. Choose Outputs, the extended display, canvas size and scene. Start with Bars or Blackout, connect, check alignment, then select Live. Hold freezes the last uploaded image. Grid checks alignment. Adjust brightness and gamma under LED calibration. Preflight shows the rendering backend and frame counters. When registered successfully, Ctrl+Shift+F11 latches an emergency blackout independent of the operator controls. Select Live explicitly to release it. The renderer also blanks the wall after three seconds without a heartbeat. It can resume when the studio responds. Escape with the studio focused and dialogs closed requests LED blackout. Fade to Black affects the program and linked outputs. Independent scenes can remain visible.
+Use Windows Display Settings → Extend. Match the physical output timing to the LED processor. Move the studio to the operator monitor before starting. Choose Outputs, the extended display, canvas size and scene. Start with Bars or Blackout, connect, check alignment, then select Live. Hold freezes the last uploaded image. Grid checks alignment. Adjust brightness and gamma under LED calibration. Preflight shows the rendering backend and frame counters. When registered successfully, Ctrl+Shift+F11 latches an emergency blackout independent of the operator controls. Select Live explicitly to release it. A missing heartbeat for 1.2 seconds latches blackout. Select Live after verifying the studio is responding. Escape with the studio focused and dialogs closed requests LED blackout. Fade to Black affects the program and linked outputs. Independent scenes can remain visible.
 
 The rendered canvas fills the selected monitor. Map custom resolutions at the processor if monitor and wall aspect ratios differ. Keep the app visible and disable Windows sleep and notifications for rehearsals. A display topology change closes the output. The operating system can expose its desktop during a disconnect or app crash.
 

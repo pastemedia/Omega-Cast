@@ -121,6 +121,7 @@ function drawStage() {
     s.header[4]++
     if (s.header[9] && !s.blank) blankStage(true)
   }
+  if (!preview && (s.blank || s.header[0])) return
   if (now - s.last < 100) return
   s.last = now
   const canvas = (s.canvas ??= surface(1280, 720)),
