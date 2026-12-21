@@ -249,7 +249,7 @@ sealed partial class Studio : Form
                         foreach (var arg in new[] { "-hide_banner", "-loglevel", "error", "-progress", "pipe:1", "-fflags", "+genpts", "-analyzeduration", "1000000", "-probesize", "2097152", "-f", "webm", "-i", "pipe:0" }) start.ArgumentList.Add(arg);
                         var videoOptions = codec == "direct" ? new[] { "-c:v", "copy" } : EncoderProfiles.Video(codec, msg.GetProperty("fps").GetInt32(), rate);
                         foreach (var arg in videoOptions) start.ArgumentList.Add(arg);
-                        foreach (var arg in new[] { "-af", "aresample=48000:async=1000,asetpts=STARTPTS+N/SR/TB", "-c:a", "aac", "-ar", "48000", "-b:a", "160k", "-f", srt ? "mpegts" : "flv", url }) start.ArgumentList.Add(arg);
+                        foreach (var arg in new[] { "-af", EncoderProfiles.AudioFilter(StreamDelay(msg), false), "-c:a", "aac", "-ar", "48000", "-b:a", "160k", "-f", srt ? "mpegts" : "flv", url }) start.ArgumentList.Add(arg);
                         var proc = sink.Proc = Process.Start(start)!;
                         WatchEncoder(proc, id, sink);
                         proc.BeginOutputReadLine(); proc.BeginErrorReadLine();

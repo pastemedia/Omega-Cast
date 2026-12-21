@@ -89,14 +89,14 @@ const { chromium } = require('playwright'),
     await p.check('#nativeStreams')
     await p.getByRole('button', { name: 'Apply settings', exact: true }).click()
     await run(
-      "record();targets[2].audioBus=4;start('2','cpu',null,newPolicy(targets[2]))",
+      "record();targets[2].audioBus=4;targets[2].audioDelayMs=120;start('2','cpu',null,newPolicy(targets[2]))",
     )
     await p.waitForFunction(
       "['record','2'].every(i=>counts[i]>=2 && audioPackets[i].length>=2)",
     )
     assert(
       await run(
-        'startedJobs.record.pipeline && startedJobs.record.width===1920 && startedJobs[2].height===1280 && startedJobs[2].width===720',
+        'startedJobs.record.audioDelayMs===undefined && startedJobs[2].audioDelayMs===120 && startedJobs.record.pipeline && startedJobs.record.width===1920 && startedJobs[2].height===1280 && startedJobs[2].width===720',
       ),
     )
     assert(

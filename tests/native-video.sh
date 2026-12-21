@@ -18,15 +18,17 @@ if (Environment.GetEnvironmentVariable("PROBE") == "1") {
     return profiles.Contains("cpu") ? 0 : 1;
 }
 bool live = args[3] == "1";
-using var video = new NativeVideo(1920,1080,fps);
+bool portrait = Environment.GetEnvironmentVariable("PORTRAIT") == "1";
+int delay = portrait ? 120 : 0;
+using var video = new NativeVideo(portrait?720:1920,portrait?1280:1080,fps);
 var start = new ProcessStartInfo(args[0]){UseShellExecute=false,RedirectStandardInput=true};
 var inputs = video.Inputs.ToArray();
 var pipe = Array.FindIndex(inputs,x=>x.StartsWith(@"\\.\pipe\"));
 var name = inputs[pipe].Split('\\').Last();
 if (!OperatingSystem.IsWindows()) inputs[pipe] = "video.fifo";
 string[] opts=["-loglevel","error","-n",..inputs,..EncoderProfiles.Video("cpu",fps,live?6000:10000,true),
-    "-threads:v","3","-af","aresample=48000:async=1000:first_pts=0","-c:a","aac","-b:a","160k",
-    "-f",live?"flv":"matroska",live?"rtmp://127.0.0.1:19391/live/omega":"out.mkv"];
+    "-threads:v","3","-af",EncoderProfiles.AudioFilter(delay,true),"-c:a","aac","-b:a","160k",
+    "-f",live?"flv":"matroska",live?(portrait?"rtmp://127.0.0.1:19392/live/omega":"rtmp://127.0.0.1:19391/live/omega"):"out.mkv"];
 foreach(var x in opts)start.ArgumentList.Add(x);
 var frames=Directory.GetFiles(".", "frame*.jpg").Order().Select(File.ReadAllBytes).ToArray();
 using var proc=Process.Start(start)!;
@@ -70,7 +72,9 @@ CS
 fps=${FPS:-30}
 live=${LIVE:-0}
 seconds=${DURATION:-60}
-ffmpeg -y -v error -f lavfi -i testsrc2=size=1920x1080:rate=30 -frames:v 30 -q:v 3 frame%02d.jpg
+size=1920x1080 port=19391
+if [[ ${PORTRAIT:-0} == 1 ]];then size=720x1280 port=19392;fi
+ffmpeg -y -v error -f lavfi -i testsrc2=size=$size:rate=30 -frames:v 30 -q:v 3 frame%02d.jpg
 ffmpeg -y -v error -f lavfi -i sine=frequency=480:sample_rate=48000:duration="$seconds" -ac 2 -c:a libopus -b:a 128k -vbr off -cluster_time_limit 200 -live 1 -f webm audio.webm
 if [[ ${OS:-} == Windows_NT ]]; then
   # The Windows workflow has a job deadline. Windows timeout.exe only sleeps.
@@ -90,7 +94,7 @@ if [[ ${PROBE:-0} == 1 ]]; then
   exit
 fi
 if [[ $live == 1 ]]; then
-  timeout "$((seconds+55))" ffmpeg -v error -listen 1 -i rtmp://127.0.0.1:19391/live/omega -c copy out.mkv &
+  timeout "$((seconds+55))" ffmpeg -v error -listen 1 -i rtmp://127.0.0.1:$port/live/omega -c copy out.mkv &
   receiver=$!
   trap 'kill "$receiver" 2>/dev/null || true' EXIT
   sleep 1
@@ -111,4 +115,10 @@ ffprobe -v error -show_entries packet=stream_index,dts_time -of csv=p=0 out.mkv 
     for(i=0;i<2;i++)if(last[i]<duration-0.25 || last[i]>duration+0.25)exit 1
   }'
 ffmpeg -v error -xerror -i out.mkv -fps_mode passthrough -enc_time_base:v demux -f null -
-echo "1080p encode decoded"
+actual=$(ffprobe -v error -select_streams v:0 -show_entries stream=width,height -of csv=s=x:p=0 out.mkv | tr -d '\r')
+[[ "$actual" == "$size" ]]
+if [[ ${PORTRAIT:-0} == 1 ]];then
+  ffmpeg -v info -i out.mkv -t 1 -vn -af silencedetect=noise=-45dB:d=0.06 -f null - 2>silence.log
+  awk '/silence_end:/ {for(i=1;i<NF;i++)if($i=="silence_end:"){t=$(i+1);print "Tone onset",t;if(t>=0.10 && t<=0.17)ok=1}}END{exit !ok}' silence.log
+fi
+echo "$size encode decoded"

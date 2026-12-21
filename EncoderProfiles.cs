@@ -2,6 +2,14 @@ using System.Diagnostics;
 
 static class EncoderProfiles
 {
+    public static string AudioFilter(int delayMs, bool native)
+    {
+        if (delayMs is < 0 or > 1000) throw new ArgumentOutOfRangeException(nameof(delayMs));
+        var clock = native ? "aresample=48000:async=1000:first_pts=0"
+            : "aresample=48000:async=1000,asetpts=STARTPTS+N/SR/TB";
+        return delayMs == 0 ? clock : clock + $",adelay={delayMs}:all=1";
+    }
+
     public static string[] Video(string codec, int fps, int rate, bool paced = false)
     {
         string[] options = codec switch

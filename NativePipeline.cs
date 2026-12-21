@@ -5,6 +5,9 @@ using System.Text.Json;
 
 sealed partial class Studio
 {
+    static int StreamDelay(JsonElement msg) =>
+        msg.TryGetProperty("audioDelayMs", out var value) ? value.GetInt32() : 0;
+
     void StartPipeline(string id, Sink sink, JsonElement msg)
     {
         bool recording = id == "record";
@@ -46,7 +49,7 @@ sealed partial class Studio
         string[] args = ["-n","-loglevel","error","-progress","pipe:1",..video.Inputs,
             ..EncoderProfiles.Video(profile, fps, rate, true),
             "-threads:v",profile == "cpu" ? "3" : "0",
-            "-af","aresample=48000:async=1000:first_pts=0","-c:a","aac","-b:a","160k",
+            "-af",EncoderProfiles.AudioFilter(recording ? 0 : StreamDelay(msg), true),"-c:a","aac","-b:a","160k",
             "-f",recording ? "matroska" : srt ? "mpegts" : "flv",url];
         foreach (var arg in args) start.ArgumentList.Add(arg);
         var proc = sink.Proc = Process.Start(start)!;

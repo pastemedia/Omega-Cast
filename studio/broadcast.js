@@ -21,6 +21,7 @@ function srtPanel(input = false) {
       (input
         ? '<p>Video only · 960 × 540 at 25 fps. Connect audio separately.</p>'
         : field('Video bitrate (kbps)', 'srtRate', targets[3].rate, 'number') +
+          delayField(targets[3]) +
           check('Portrait', 'srtVertical', targets[3].vertical) +
           '<p>Uses the custom streaming slot for this session. Replaces its current RTMP configuration.</p>') +
       btn(
@@ -61,11 +62,14 @@ function applySrt(input) {
     toast('Connecting SRT video…')
     return
   }
+  const audioDelayMs = readStreamDelay()
+  if (audioDelayMs == null) return
   const rate = +$('srtRate').value
   if (!Number.isInteger(rate) || rate < 500 || rate > 30000)
     return toast('Use 500–30000 kbps')
   Object.assign(targets[3], {
     srt,
+    audioDelayMs,
     backup: null,
     rate,
     url: '',
@@ -216,6 +220,7 @@ function refreshMonitor() {
       esc(name) +
       '</strong> · ' +
       esc(status) +
+      (t ? ' · ' + streamMix(j.policy || t) : '') +
       (j.policy?.usingBackup ? ' · Backup' : '') +
       (j.policy?.softwareFallback ? ' · Software fallback' : '') +
       ' · ' +

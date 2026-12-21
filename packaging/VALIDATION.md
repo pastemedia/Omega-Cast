@@ -1,3 +1,19 @@
+# RC30 validation record
+
+Installer SHA-256
+
+`526cb924bc96940c715b004e1bb8010b6948c5629144d0ee78872eb4719afb96`
+
+Test certificate
+
+`sha256 Fingerprint=1B:20:B6:A9:F7:3A:F0:7F:96:5A:33:36:FB:FD:36:60:2C:38:6D:66:F0:B7:1D:27:B2:CA:9B:CA:E7:DD:4E:35`
+
+- This is a test-signed prerelease. SHA-256 Authenticode signatures were verified against the temporary self-signed certificate for the host, Direct3D renderer, installer and installed uninstaller. The certificate has no public trust chain or timestamp. Do not install it in a trust store. Trusted publisher signing is untested.
+- The C++ protocol test and Windows cross-build passed. The installer matched the staging directory. Under Wine with simulated WebView2 registration, RC29 installed, upgraded to RC30 and matched the staged files. Removal passed.
+- Chromium tests covered the destination delay, duplicate backup route warning, key redaction in readiness, SRT settings, recording isolation, workspace, performance and production controls. A local RTMP interruption test checked the 120 ms setting across retries and backup activation. The backup decoded with 238 ordered audio packets.
+- [Windows dual RTMP test](https://github.com/pastemedia/Omega-Cast/actions/runs/50792464234) used the packaged FFmpeg 9.1 binary on one runner with two independent software encoders, synthetic audio and a 30-picture loop. Two local RTMP receivers captured 1920×1080 and 720×1280 streams together for three minutes at 24 fps. Both decoded with zero skipped slots. Landscape repeated 609 pictures and portrait repeated 625. With 120 ms of intentional portrait audio delay, the received tone began at 141.2 ms, within the 100–170 ms test window allowing for AAC priming. Start times matched to the reported millisecond. Landscape contained 4,322 video and 8,439 audio packets ending at 180.063 and 180.010 seconds. Portrait contained 4,321 video and 8,445 audio packets ending at 180.021 and 180.138 seconds. Both listeners reported an I/O error on disconnect. Each stored track had increasing timestamps and the files passed full decode.
+- Rehearse physical lip sync, cameras, venue displays, real WebView2 capture, hardware encoding and service ingest separately. A tone onset check measures intentional delay, not full end-to-end synchronization.
+
 # RC29 validation record
 
 Installer SHA-256

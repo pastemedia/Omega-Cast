@@ -56,7 +56,19 @@ const { chromium } = require('playwright'),
       $('key').value='primary'
       $('backupUrl').value='rtmp://127.0.0.1:19462/live'
       $('backupKey').value='alternate'
-      configure(0);reliabilityPanel()`)
+      $('streamDelay').value='120.5';configure(0)`)
+    assert.equal(await run('targets[0].key'),'')
+    await run(`$('streamDelay').value='120';configure(0)
+      Object.assign(targets[1],{url:'rtmp://127.0.0.1:19462/live/',key:'alternate'})
+      reliabilityPanel()`)
+    const readiness = await run("$('content').textContent")
+    assert.match(readiness,/Duplicate route/)
+    assert.match(readiness,/Live A · 120 ms/)
+    assert(!readiness.includes('alternate'))
+    await run(`const originalConfirm=window.confirm;window.confirm=()=>false
+      go([0,1]);window.confirm=originalConfirm
+      Object.assign(targets[1],{url:'',key:''});reliabilityPanel()`)
+    assert.equal(await run('active.size'),0)
     assert.equal(await run('!!targets[0].backup'), true)
     assert(!(await run("JSON.stringify(P).includes('alternate')")))
     await p.selectOption('#segmentMode', '1')
@@ -73,6 +85,7 @@ const { chromium } = require('playwright'),
     await run(`retryDelays.fill(25);go([0]);reply('failed',{id:'0'})`)
     for (let i = 1; i <= 3; i++) {
       await p.waitForFunction('active.get("0")?.rec')
+      assert.equal(await run("calls.filter(c=>c.action==='start').at(-1).audioDelayMs"),120)
       assert.equal(
         await run(
           "calls.filter(c=>c.action==='start').at(-1).url.split('/').at(-1)",
@@ -130,9 +143,10 @@ const { chromium } = require('playwright'),
             type,
           )
           .catch(() => {})
-      await p.exposeFunction('sendLocal', ({ action, id, url, data }) => {
+      await p.exposeFunction('sendLocal', ({ action, id, url, data, audioDelayMs }) => {
         if (id !== '0') return
         if (action === 'start') {
+          assert.equal(audioDelayMs,120)
           assert(destinations.includes(url))
           starts.push(url)
           const proc = (sender = launch([
@@ -155,7 +169,7 @@ const { chromium } = require('playwright'),
             '-g',
             '24',
             '-af',
-            'aresample=48000:async=1000,asetpts=STARTPTS+N/SR/TB',
+            'aresample=48000:async=1000,asetpts=STARTPTS+N/SR/TB,adelay=120:all=1',
             '-ar',
             '48000',
             '-b:a',

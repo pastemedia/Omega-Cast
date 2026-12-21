@@ -64,7 +64,7 @@ const { chromium } = require('playwright'),
       srtPanel();$('srtHost').value='bad/path';applySrt(false)`)
     assert.equal(await run('!!targets[3].srt'), false)
     await run(
-      "$('srtHost').value='127.0.0.1';$('srtKey').value='temporaryTest';applySrt(false);targets[3].audioBus=4;go([3])",
+      "$('srtHost').value='127.0.0.1';$('srtKey').value='temporaryTest';$('streamDelay').value='90';applySrt(false);targets[3].audioBus=4;go([3])",
     )
     assert.equal(
       await run("calls.find(x=>x.action==='start')?.codec"),
@@ -75,6 +75,7 @@ const { chromium } = require('playwright'),
         "active.get('3').rec.stream.getAudioTracks()[0]===mixes[4].dest.stream.getAudioTracks()[0]",
       ),
     )
+    assert.equal(await run("calls.find(x=>x.action==='start').audioDelayMs"),90)
     await p.waitForFunction('chunks[3]?.length>=5')
     await run(
       `reply('sending',{id:'3',fps:29.5,frames:35,kbps:3210,speed:1,dropped:2});monitorPanel()`,

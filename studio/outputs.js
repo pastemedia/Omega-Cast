@@ -458,7 +458,7 @@ function broadcast() {
             esc(t.name) +
             '<small>' +
             t.status +
-            (t.audioBus === 4 ? ' · Live B' : ' · Live A') +
+            ' · ' + streamMix(t) +
             (active.get(String(i))?.policy?.usingBackup &&
             t.status !== 'Retrying backup'
               ? ' · Backup'
@@ -519,6 +519,7 @@ function destinationDialog(i) {
         'number',
         'min="500" max="30000"',
       ) +
+      delayField(t) +
       btn('Use for this session', 'configure(' + i + ')', 'blue') +
       (native
         ? '<div class="row">' +
@@ -534,6 +535,8 @@ function vault(i, action) {
   post('credential', String(i), { op: action === 1 ? 'read' : 'forget' })
 }
 function configure(i, persist = false) {
+  const audioDelayMs = readStreamDelay()
+  if (audioDelayMs == null) return
   let url = $('server').value.trim(),
     rate = +$('bitrate').value
   const alt = $('backupUrl').value.trim(),
@@ -571,6 +574,7 @@ function configure(i, persist = false) {
     )
   if (i === 3) Object.assign(targets[i], { srt: null, name: 'Custom RTMP' })
   Object.assign(targets[i], {
+    audioDelayMs,
     backup: alt ? { url: alt, key: secret } : null,
     url,
     key: $('key').value.trim(),
@@ -598,6 +602,8 @@ function go(ids) {
   if (probingFps) return toast('Wait for the encoder test to finish')
   if (!info.encoder) return toast('FFmpeg is required in the Windows app')
   ids = ids.filter((i) => !active.has(String(i)))
+  const conflict = duplicateRoute(targets.filter((t,i) => ids.includes(i) || active.has(String(i))))
+  if (conflict && !confirm('Duplicate stream route · ' + conflict + '. Primary or backup keys overlap. Continue anyway?')) return
   if (
     streamProfile() === 'direct' &&
     !MediaRecorder.isTypeSupported(directMime)
@@ -610,14 +616,14 @@ function go(ids) {
     return toast('Configure a server and stream key first')
   if (
     !confirm(
-      'Send program video and master audio using ' +
+      'Send program video and selected audio mixes using ' +
         profileName(streamProfile()) +
         ' to ' +
         ids
           .map(
             (i) =>
               endpointLabel(targets[i]) +
-              (targets[i].audioBus === 4 ? ' (Live B)' : ' (Live A)'),
+              ' (' + streamMix(targets[i]) + ')',
           )
           .join(', ') +
         '?',
@@ -784,6 +790,7 @@ function start(
                 : {
                     url: endpoint.url.replace(/\/$/, '') + '/' + endpoint.key,
                   }),
+              audioDelayMs: policy?.audioDelayMs ?? t.audioDelayMs ?? 0,
               rate: t.rate,
               fps: P.fps,
               codec,
@@ -958,6 +965,7 @@ native?.addEventListener('message', ({ data: d }) => {
         Object.assign(targets[d.id], {
           url: d.server,
           key: d.key,
+          audioDelayMs: 0,
           backup: null,
         })
         destinationDialog(Number(d.id))

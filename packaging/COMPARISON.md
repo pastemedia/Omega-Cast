@@ -1,4 +1,4 @@
-# Omega Cast RC29 · Operator workflow comparison
+# Omega Cast RC30 · Operator workflow comparison
 
 This review compares documented features with RC1 source behaviour. It does not benchmark encoding speed or rank competitors by reliability.
 
@@ -248,3 +248,13 @@ The recovery decision is local to one destination. It cannot distinguish a drive
 | [ProPresenter displays](https://www.renewedvision.com/propresenter) | Switch between Economy and Adaptive during a rehearsal. Confirm that audience and stage keep their assignments and timing while operator previews change. |
 
 The Windows benchmark uses separate synthetic sources on a single machine. It does not measure WebView2 capture, display refresh or hardware encoder session limits.
+
+## RC30 · Multi-destination timing
+
+| Workflow reference | Rehearsal |
+|---|---|
+| [OBS audio configuration](https://obsproject.com/) | Use a clap at the receiver to check for early audio. Adjust the destination delay separately from the input channel delay. |
+| [vMix production](https://www.vmix.com/) | Check primary and alternate server and key combinations, then monitor two independent RTMP receivers. Confirm both layouts and audio mixes, including after reconnection. |
+| [ProPresenter displays](https://www.renewedvision.com/propresenter) | Verify the local presentation screens and stage timing independently. The stream delay applies only in each destination encoder. |
+
+RC30 supports positive audio delay. It does not automatically measure lip sync or advance late audio. The Windows test measures the start of a synthetic tone in a received stream.

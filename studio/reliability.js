@@ -28,8 +28,40 @@ function endpointLabel(t) {
     (t.backup ? ' → backup ' + serverHost(t.backup.url) : '')
   )
 }
+function delayField(t) {
+  return field('Audio delay (ms) · session only', 'streamDelay',
+    t.audioDelayMs ?? 0, 'number', 'min="0" max="1000" step="1"') +
+    '<p>If sound arrives before the picture, delay this destination by 0–1000 ms. Check with a clap at the receiver.</p>'
+}
+function readStreamDelay() {
+  const ms = $('streamDelay').valueAsNumber
+  if (Number.isInteger(ms) && ms >= 0 && ms <= 1000) return ms
+  toast('Enter a whole audio delay from 0 to 1000 ms')
+  return null
+}
+function streamMix(t) {
+  return (t.audioBus === 4 ? 'Live B' : 'Live A') + ' · ' + (t.audioDelayMs ?? 0) + ' ms'
+}
+// Compare only in memory. Report the slot names without disclosing either key.
+function duplicateRoute(list) {
+  const seen = new Map()
+  for (const t of list) {
+    if (t.srt) continue
+    for (const route of [t, t.backup]) {
+      if (!route?.key || !route.url) continue
+      let server
+      try { server = new URL(route.url).href.replace(/\/$/, '') }
+      catch { continue }
+      const identity = JSON.stringify([server, route.key])
+      if (seen.has(identity)) return seen.get(identity) + ' and ' + t.name
+      seen.set(identity, t.name)
+    }
+  }
+  return ''
+}
 function reliabilityPanel() {
   const list = targets.filter((t) => t.srt || (t.url && t.key))
+  const conflict = duplicateRoute(list)
   const estimate =
     Math.ceil((list.reduce((sum, t) => sum + t.rate + 160, 0) * 1.25) / 100) /
     10
@@ -38,6 +70,8 @@ function reliabilityPanel() {
       'Network link',
       navigator.onLine ? 'Online · delivery unverified' : 'Offline',
     ],
+    ['Destination check', conflict ? 'Duplicate route · ' + conflict
+      : list.length ? list.length + ' configured · no duplicate routes' : 'No routes configured'],
     ['Program', missing(P.program) ? 'Source unavailable' : 'Sources ready'],
     [
       'Portrait',
@@ -67,9 +101,10 @@ function reliabilityPanel() {
     ],
     ...list.map((t) => [
       t.name,
-      t.srt
-        ? 'SRT caller'
-        : serverHost(t.url) + (t.backup ? ' · backup configured' : ''),
+      (t.srt
+        ? 'SRT caller · ' + (t.srt.passphrase ? 'passphrase set' : 'unencrypted')
+        : serverHost(t.url) + (t.backup ? ' · backup configured' : '')) +
+        ' · ' + (t.vertical ? 'Portrait' : 'Landscape') + ' · ' + streamMix(t),
     ]),
   ]
   modal(
@@ -183,6 +218,7 @@ function retryStream(job) {
 function newPolicy(t) {
   return {
     audioBus: t.audioBus ?? 0,
+    audioDelayMs: t.audioDelayMs ?? 0,
     attempt: 0,
     usingBackup: false,
     backup: t.srt ? null : t.backup,
