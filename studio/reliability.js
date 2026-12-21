@@ -91,12 +91,14 @@ function reliabilityPanel() {
         segmentMinutes.map((n) =>
           n
             ? n + ' min MKV segments'
-            : directRecording
-              ? 'Direct H.264 MKV + indexed copy'
-              : 'WebM + MKV after stop',
+            : nativeProgram
+              ? 'Native H.264 MKV'
+              : directRecording
+                ? 'Direct H.264 MKV + indexed copy'
+                : 'WebM + MKV after stop',
         ),
         segmentChoice,
-        active.has('record')
+        active.has('record') || nativeProgram
           ? 'disabled'
           : 'onchange="segmentChoice=+this.value"',
       ) +
@@ -126,6 +128,7 @@ function healthSignal(j) {
     )
   if (j.stopping) return 'Finalizing'
   if (j.bytes > 8000000) return 'Queue growing'
+  if (j.pipeline && !targets[j.id]) return 'Native H.264 MKV'
   if (!targets[j.id])
     return j.segment
       ? 'MKV · ' + j.segment + ' min segments'
@@ -158,7 +161,8 @@ function retryStream(job) {
   }
   active.set(id, pending)
   if (job.rec.state === 'recording') job.rec.stop()
-  job.video.stop()
+  releasePictures(job)
+  job.video?.stop()
   targets[id].status = policy.usingBackup ? 'Retrying backup' : 'Retrying'
   routes()
   pending.timer = setTimeout(() => {

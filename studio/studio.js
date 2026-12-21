@@ -771,7 +771,11 @@ function draw(canvas, s, program = false, fit) {
     ((canvas.isWall || canvas === led) && program && !!transition) ||
     // Recording needs continuous canvas paints. Avoid invalidating static
     // wall surfaces solely because an encoder is running.
-    (active.size && (canvas === portrait || canvas === $('program'))) ||
+    (active.size &&
+      (canvas === portrait || canvas === $('program')) &&
+      [...active.values()].some(
+        (job) => !job.pipeline && job.video && job.canvas === canvas,
+      )) ||
     (program && (transition || score.live || presentation.live || pluginLive))
   if (!force && !live && signature === canvas.cached) return
   canvas.cached = force || live ? null : signature
@@ -930,6 +934,7 @@ function frame(now) {
   pluginFrame(now)
   drawStage()
   drawOutputs()
+  if (nativeProgram || nativeStreams) publishPictures(now)
   cameraFrames()
   if (framePacer.preview(now)) {
     draw($('preview'), previewScene())

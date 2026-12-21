@@ -1,4 +1,4 @@
-# Omega Cast RC25 · Operator workflow comparison
+# Omega Cast RC26 · Operator workflow comparison
 
 This review compares documented features with RC1 source behaviour. It does not benchmark encoding speed or rank competitors by reliability.
 
@@ -210,3 +210,11 @@ The studio meters report short windows and sample peaks. Full-program loudness c
 | [OBS recording](https://obsproject.com/kb/standard-recording-output-guide) | Choose a Program codec independently of streaming. Verify the capture and indexed MKV. | WebView2 chooses the H.264 backend. Direct recording still uses browser capture. |
 | [vMix](https://www.vmix.com/) recording workflows | Compare the audio-clock MP4 against the original with a slate near each end. | This export targets the audio duration and cannot restore dropped frames. |
 | [ProPresenter](https://www.renewedvision.com/propresenter) display workflows | Release each display from black onto a static cue. Confirm the picture arrives without changing slides. | Physical routing, driver and display latency require on-site verification. |
+
+## RC26 native encoding
+
+| Workflow reference | Omega Cast check | Limit |
+|---|---|---|
+| [OBS performance troubleshooting](https://obsproject.com/kb/encoding-performance-troubleshooting) | Compare input pacing, FFmpeg speed, repeated frames and replacements during a moving shot. | Repeated output is not evidence of unique motion frames. |
+| [vMix](https://www.vmix.com/) production workflows | Start a recording and a portrait stream. Confirm the correct bus and inspect encoder load. | Each destination runs its own encoder. No automatic capacity guarantee. |
+| [ProPresenter](https://www.renewedvision.com/propresenter) output routing | Keep a static room slide while streaming an independent picture. | LED display and broadcast paths still share studio rendering resources. |

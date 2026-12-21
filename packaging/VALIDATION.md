@@ -1,3 +1,22 @@
+# RC26 validation record
+
+Installer SHA-256
+
+`3869a98d51c692f90da339a0ba9cf9f6e32b63e8db73782d1e8367f3b22d2449`
+
+Test certificate
+
+`sha256 Fingerprint=20:58:C9:23:B4:44:35:2D:8A:99:5D:69:74:0D:BE:90:89:38:40:A1:72:F0:EB:40:D2:F7:F2:78:B7:F8:E3:29`
+
+- This is a test-signed prerelease. SHA-256 Authenticode signatures were verified against the temporary self-signed certificate for the host, Direct3D renderer, installer and installed uninstaller. The certificate has no public trust chain or timestamp. Do not install it in a trust store. Trusted publisher signing is untested.
+- The C++ protocol test, Windows cross-build and staged installer payload comparison passed. Under Wine with simulated WebView2 registration, RC25 installed and upgraded to RC26. The installed files matched the staged payload and removal passed. Native Windows setup and WebView2 installation still require testing.
+- Chromium used a simulated WebView2 bridge. Program and portrait outputs sent complete JPEG pictures through separate 4 MiB slots, ignored stale acknowledgements, retained the selected Live B track and released both buffers. The recording audio decoded. Existing recording, workspace, performance, broadcast, interruption and studio smoke checks passed.
+- The standalone Windows .NET worker and Windows FFmpeg ran under Wine. An eight-second preliminary run with a static JPEG at 1080p30 produced 241 H.264 packets and 376 AAC packets. Longer moving-image 30 fps trials exceeded the three-second encoder lag limit. A full minute at 1080p24 using a 30-image test loop produced 1,441 video and 2,814 audio packets, with 255 repeated frames and 217 pending pictures replaced. These are output counts, not unique camera frames.
+- The initial null-mux decode showed timestamp warnings. All 4,255 stored packet timestamps were strictly increasing within their track. Decoding with passthrough frame timing and the original demuxer time base completed without warnings.
+- Native Live failed the 15-second local RTMP trial under Wine. Two 1080p24 partial captures decoded for 2.145 and 1.471 seconds. With paced audio, one run was 3.9 seconds late before the first frame and another was 3.659 seconds late at frame index 39. Both exceeded the three-second limit. The 720×1280 trial also failed. Use the default streaming path, which passed separate local RTMP and failover tests.
+- The packaged display renderer passed pixel, heartbeat loss and stalled-thread checks on a virtual display. Verify actual display recovery, device drivers and emergency controls on site. Keep an independent hardware blackout available.
+- The native worker and browser bridge were tested separately. Real WebView2 integration, long sessions, GPU encoding, platform ingest, JPEG image quality and lip sync still need a physical Windows rehearsal.
+
 # RC25 validation record
 
 Installer SHA-256

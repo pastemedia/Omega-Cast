@@ -116,6 +116,7 @@ function settings() {
         [24, 30, 60].indexOf(P.fps),
       ) +
       select('Stream encoder', 'codec', codecs, P.codec) +
+      pipelineSettings() +
       (native && MediaRecorder.isTypeSupported(directMime)
         ? check(
             'Record Program directly to H.264 / Opus MKV · this session',
@@ -133,7 +134,7 @@ function settings() {
       '<p>Number keys select sources. Enter cuts, Space transitions, Ctrl+S exports and Esc blacks out the LED wall when no dialog is open.</p>' +
       btn(
         'Apply settings',
-        "if(active.size)return toast('Stop active encoders first');directRecording=!!$('directRecording')?.checked;Object.assign(P,{light:$('light').checked,simple:$('simple').checked,fps:[24,30,60][+$('rate').value],codec:+$('codec').value});home();render()",
+        "if(active.size)return toast('Stop active encoders first');if(!applyPipelineSettings())return;directRecording=!!$('directRecording')?.checked;Object.assign(P,{light:$('light').checked,simple:$('simple').checked,fps:[24,30,60][+$('rate').value],codec:+$('codec').value});home();render()",
         'blue',
       ) +
       (native && info.encoder
@@ -659,6 +660,10 @@ function start(
   let video
   try {
     if (!stemStream) drawOutputs()
+    const pipeline =
+      !!native && (id === 'record' ? nativeProgram : !!t && nativeStreams)
+    if (pipeline && (codec === 'direct' || segment))
+      return toast('Select a native encoder and continuous recording.')
     const direct = id === 'record' ? directRecording : t && codec === 'direct'
     const isoCanvas =
       iso != null && processed
@@ -671,22 +676,23 @@ function start(
         isoCanvas.width,
         isoCanvas.height,
       )
-    video = stemStream
-      ? null
-      : isoCanvas
-        ? isoCanvas.captureStream(P.fps).getVideoTracks()[0]
-        : iso != null
-          ? media[iso].srcObject.getVideoTracks()[0].clone()
-          : canvas.captureStream(P.fps).getVideoTracks()[0]
+    video =
+      stemStream || pipeline
+        ? null
+        : isoCanvas
+          ? isoCanvas.captureStream(P.fps).getVideoTracks()[0]
+          : iso != null
+            ? media[iso].srcObject.getVideoTracks()[0].clone()
+            : canvas.captureStream(P.fps).getVideoTracks()[0]
     const rec = new MediaRecorder(
       stemStream ||
         new MediaStream([
-          video,
+          ...(video ? [video] : []),
           ...mixes[
             t ? (policy?.audioBus ?? t.audioBus ?? 0) : 1
           ].dest.stream.getAudioTracks(),
         ]),
-      stemStream
+      stemStream || pipeline
         ? { mimeType: 'audio/webm;codecs=opus', audioBitsPerSecond: 192000 }
         : {
             mimeType: direct ? directMime : 'video/webm;codecs=vp8,opus',
@@ -703,7 +709,9 @@ function start(
     )
     let job = {
       id,
-      session: id === 'record' ? ++recordingSession : undefined,
+      pipeline,
+      canvas,
+      session: pipeline || id === 'record' ? ++recordingSession : undefined,
       iso,
       isoCanvas,
       policy,
@@ -756,10 +764,19 @@ function start(
     }
     if (t) t.status = 'Connecting'
     if (native)
-      post(
-        'start',
-        id,
-        t
+      post('start', id, {
+        ...(pipeline
+          ? {
+              pipeline: true,
+              width: canvas.width,
+              height: canvas.height,
+              codec,
+              fps: P.fps,
+              rate: 10000,
+              session: job.session,
+            }
+          : {}),
+        ...(t
           ? {
               ...(t.srt
                 ? { srt: t.srt }
@@ -770,8 +787,8 @@ function start(
               fps: P.fps,
               codec,
             }
-          : { segment, session: job.session, direct: !!direct },
-      )
+          : { segment, session: job.session, direct: !!direct }),
+      })
     else ready(id)
     routes()
   } catch {
@@ -784,6 +801,11 @@ function ready(id) {
   if (!job || job.retry) return
   if (job.stopping) {
     post('stop', id)
+    return
+  }
+  if (job.pipeline && !job.firstPicture) {
+    job.prepared = true
+    job.lastAck = performance.now()
     return
   }
   if (stemIds.includes(id)) return readyStem(job)
@@ -851,7 +873,11 @@ function stop(id) {
     return
   }
   job.stopping = true
-  if (stemIds.includes(id) && job.rec.state === 'inactive' && job.prepared)
+  if (
+    (stemIds.includes(id) || job.pipeline) &&
+    job.rec.state === 'inactive' &&
+    job.prepared
+  )
     post('stop', id)
   if (job.rec.state !== 'inactive') job.rec.stop()
   if (id === 'record') {
@@ -874,6 +900,7 @@ function fail(id) {
 function finish(id, error = false) {
   let job = active.get(id)
   active.delete(id)
+  releasePictures(job)
   if (job?.transfer) native.releaseBuffer(job.transfer)
   if (job?.rec?.state === 'recording') job.rec.stop()
   job?.video?.stop()
@@ -995,6 +1022,16 @@ native?.addEventListener('message', ({ data: d }) => {
         pump(job)
       }
       break
+    case 'pictureAck':
+      if (job?.pipeline && job.session === d.session && job.awaiting) {
+        job.awaiting = false
+        job.lastAck = performance.now()
+        if (!job.firstPicture && !job.stopping) {
+          job.firstPicture = true
+          ready(d.id)
+        }
+      }
+      break
     case 'sending':
       if (job && Number.isFinite(d.fps)) {
         if (job.retry) break
@@ -1007,6 +1044,7 @@ native?.addEventListener('message', ({ data: d }) => {
         job &&
         !job.retry &&
         !job.stopping &&
+        targets[d.id] &&
         targets[d.id].status !== 'Sending'
       ) {
         targets[d.id].status = 'Sending'
@@ -1024,7 +1062,8 @@ native?.addEventListener('message', ({ data: d }) => {
       ) {
         active.delete(d.id)
         if (job.rec.state === 'recording') job.rec.stop()
-        job.video.stop()
+        releasePictures(job)
+        job.video?.stop()
         toast('Hardware stream failed to start · retrying with software')
         start(d.id, 'cpu', null, job.policy)
         break

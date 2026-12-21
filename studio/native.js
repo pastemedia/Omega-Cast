@@ -36,6 +36,8 @@ function releaseFrameBuffer() {
 function initRenderer() {
   native?.addEventListener('sharedbufferreceived', (event) => {
     const memory = event.getBuffer()
+    if (event.additionalData.role === 'encoder')
+      return attachPictures(memory, event.additionalData)
     if (event.additionalData.role === 'recording') {
       const job = active.get('record')
       if (

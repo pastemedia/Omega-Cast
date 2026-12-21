@@ -2,14 +2,14 @@ using System.Diagnostics;
 
 static class EncoderProfiles
 {
-    public static string[] Video(string codec, int fps, int rate)
+    public static string[] Video(string codec, int fps, int rate, bool paced = false)
     {
         string[] options = codec switch
         {
             "nvenc" => ["h264_nvenc", "-preset", "p4", "-tune", "ll", "-rc", "cbr"],
             "qsv" => ["h264_qsv", "-preset", "veryfast", "-look_ahead", "0"],
             "amf" => ["h264_amf", "-usage", "lowlatency", "-rc", "cbr"],
-            _ => ["libx264", "-preset", "veryfast", "-tune", "zerolatency"]
+            _ => ["libx264", "-preset", paced ? "ultrafast" : "veryfast", "-tune", "zerolatency"]
         };
         var bitrate = rate + "k";
         return ["-c:v", ..options, "-pix_fmt", options[0] == "libx264" ? "yuv420p" : "nv12",

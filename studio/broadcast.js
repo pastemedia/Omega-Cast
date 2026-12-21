@@ -196,6 +196,15 @@ function refreshMonitor() {
     const detail = m
       ? [
           m.fps.toFixed(1) + ' fps',
+          ...(j.pipeline
+            ? [
+                'Native · ' +
+                  m.repeats +
+                  ' repeated · ' +
+                  m.replaced +
+                  ' replaced',
+              ]
+            : []),
           Math.round(m.kbps) + ' kbps',
           m.speed.toFixed(2) + '×',
           j.codec === 'direct' ? 'Video copy' : m.dropped + ' dropped',
@@ -211,7 +220,9 @@ function refreshMonitor() {
       ' · ' +
       esc(healthSignal(j)) +
       '<p>' +
-      (t ? esc(profileName(j.codec) || '') + ' · ' + detail + '<br>' : '') +
+      (t || j.pipeline
+        ? esc(profileName(j.codec) || '') + ' · ' + detail + '<br>'
+        : '') +
       ((j.bytes || 0) / 1048576).toFixed(2) +
       ' MiB queued</p></div>'
     )

@@ -212,10 +212,17 @@ sealed partial class Studio : Form
                     }
                     break;
                 case "folder": Process.Start(new ProcessStartInfo(media) { UseShellExecute = true }); break;
+                case "picture": PublishPicture(id, msg); break;
                 case "start":
                     if (sinks.ContainsKey(id)) return;
                     var sink = new Sink();
                     if (!IsSink(id)) throw new ArgumentException();
+                    if (msg.TryGetProperty("pipeline", out var pipeline) && pipeline.ValueKind == JsonValueKind.True)
+                    {
+                        sinks.Add(id, sink);
+                        StartPipeline(id, sink, msg);
+                        break;
+                    }
                     if (IsRecording(id))
                     {
                         if (FreeSpace() < 512L * 1024 * 1024) { Send(new { type = "failed", id }); Send(new { type = "lowSpace" }); break; }
@@ -283,6 +290,7 @@ sealed partial class Studio : Form
                 case "stop":
                     if (sinks.Remove(id, out var done))
                     {
+                        if (done.Video != null) { await FinishPipeline(id, done); break; }
                         bool emptyRecording = done.FileName != null && done.Stream.Position == 0;
                         done.Transfer?.Dispose();
                         done.Stream.Close();
@@ -324,9 +332,22 @@ sealed partial class Studio : Form
         public int Session;
         public byte[]? Scratch;
         public bool Writing;
+        public NativeVideo? Video;
+        public CoreWebView2SharedBuffer? Pictures;
+        public byte[]? PictureCopy;
+        public Task? Writer;
+        public string? EncodedFile;
         public Process? Proc;
         public string? FileName;
         public string? Segments;
-        public void Abort() { try { Proc?.Kill(); } catch { } Transfer?.Dispose(); Stream.Dispose(); Proc?.Dispose(); }
+        public void Abort()
+        {
+            try { Proc?.Kill(); } catch { }
+            Video?.Dispose();
+            Pictures?.Dispose();
+            Transfer?.Dispose();
+            Stream.Dispose();
+            Proc?.Dispose();
+        }
     }
 }

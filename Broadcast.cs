@@ -33,7 +33,8 @@ sealed partial class Studio
             if (parts[0] == "progress")
             {
                 if (frames <= 0 || shuttingDown || !IsHandleCreated) return;
-                var report = new { type = "sending", id, fps, kbps, frames, dropped, speed };
+                var report = new { type = "sending", id, fps, kbps, frames, dropped, speed,
+                    repeats = sink.Video?.Repeated ?? 0, replaced = sink.Video?.Replaced ?? 0 };
                 BeginInvoke(() => { if (sinks.GetValueOrDefault(id) == sink) Send(report); });
                 return;
             }
