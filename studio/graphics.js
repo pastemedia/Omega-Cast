@@ -11,7 +11,7 @@ const gfxFonts = [
   'Consolas',
   'Impact',
 ]
-const gfxMotion = ['Cut', 'Fade', 'Slide', 'Reveal']
+const gfxMotion = ['Cut', 'Fade', 'Slide', 'Reveal', 'Rise']
 const gfxSlots = gfxOutputs.map(() => [null, null, null])
 const gfxDrafts = new Map()
 let gfxFeed = 0,
@@ -30,7 +30,7 @@ function movingGraphics(feed) {
     feed >= 0 &&
     gfxSlots[feed].some(
       (g) =>
-        g && (g.type === 1 || (g.motion && performance.now() - g.start < 500)),
+        g && (g.type === 1 || g.leaving != null || (g.motion && performance.now() - g.start < 500)),
     )
   )
 }
@@ -81,7 +81,8 @@ function graphicSettings(raw = {}) {
     size: n('size', 100, 60, 155),
     font: n('font', 0, 0, gfxFonts.length - 1),
     weight: n('weight', 2, 0, 3),
-    motion: n('motion', type === 0 ? 2 : 1, 0, 3),
+    motion: n('motion', type === 0 ? 2 : 1, 0, gfxMotion.length - 1),
+    exit: n('exit', 0, 0, gfxMotion.length - 1),
     seconds: n('seconds', 0, 0, 3600),
     opacity: n('opacity', type === 2 ? 80 : 100, 5, 100),
     speed: n('speed', 12, 2, 60),
@@ -118,10 +119,13 @@ function paintGraphic(c, g, w, h, now) {
   const W = box.w,
     H = box.h
   c.save()
-  c.translate(box.x - (g.motion === 2 ? (1 - amount) * (box.x + W) : 0), box.y)
+  const out = g.leaving == null ? 0 : Math.min(1, Math.max(0, (now - g.leaving) / 420)) ** 3
+  const travel = (mode) => Math.max(g.motion === mode ? 1 - amount : 0, g.exit === mode ? out : 0)
+  c.translate(box.x - travel(2) * (box.x + W), box.y + H * travel(4))
+  c.globalAlpha *= (1 - travel(4)) * (g.exit === 1 ? 1 - out : 1)
   c.globalAlpha *= (g.opacity / 100) * (g.motion === 1 ? amount : 1)
   c.beginPath()
-  c.rect(0, 0, g.motion === 3 ? W * amount : W, H)
+  c.rect(0, 0, W * (1 - travel(3)), H)
   c.clip()
   if (g.type === 2) {
     const logo = g.bitmap || logoSource(g)
@@ -166,6 +170,18 @@ function paintFeed(c, feed, w, h, now = performance.now()) {
     if (g) paintGraphic(c, g, w, h, now)
   })
 }
+function retireGraphic(feed, type) {
+  const g = gfxSlots[feed][type]
+  if (!g || g.leaving != null) return
+  if (!g.exit) return clearGraphics(feed, type)
+  clearTimeout(g.timer)
+  g.leaving = performance.now()
+  g.timer = setTimeout(() => {
+    if (gfxSlots[feed][type] === g) clearGraphics(feed, type)
+  }, 420)
+  revision++
+  graphicStatus()
+}
 function takeGraphic() {
   if (!$('gfx_seconds').reportValidity()) return
   const g = { ...currentGraphic(), start: performance.now() }
@@ -192,7 +208,7 @@ function takeGraphic() {
   gfxSlots[feed][type] = g
   if (g.seconds)
     g.timer = setTimeout(() => {
-      if (gfxSlots[feed][type] === g) clearGraphics(feed, type)
+      if (gfxSlots[feed][type] === g) retireGraphic(feed, type)
     }, g.seconds * 1000)
   revision++
   layerStatus()
@@ -278,7 +294,10 @@ function graphicStatus() {
       )
     })
     .join('')
-  $('gfxClear').disabled = !gfxSlots[gfxFeed][gfxType]
+  const live = gfxSlots[gfxFeed][gfxType]
+  $('gfxClear').disabled = !live
+  $('gfxOut').hidden = !live?.exit
+  $('gfxOut').disabled = live?.leaving != null
 }
 function graphicsDesk(feed = gfxFeed, type = gfxType) {
   gfxFeed = feed
@@ -348,6 +367,7 @@ function graphicsDesk(feed = gfxFeed, type = gfxType) {
       '<p>Draft over the assigned scene · drag to position. Only Take changes the live design.</p>' +
       '<div class="gfxActions">' +
       btn('Replay motion', 'gfxDemoStart=performance.now()') +
+      '<button id="gfxOut" onclick="retireGraphic(gfxFeed,gfxType)">Animate out</button>' +
       '<button id="gfxClear" onclick="clearGraphics(gfxFeed,gfxType)">Clear layer</button>' +
       btn('Take to ' + gfxOutputs[feed], 'takeGraphic()', 'blue') +
       '</div>' +
@@ -378,8 +398,9 @@ function graphicsDesk(feed = gfxFeed, type = gfxType) {
       slider('Width', 'width', 5, 100) +
       slider('Opacity', 'opacity', 5, 100) +
       select('Entrance', 'gfx_motion', gfxMotion, g.motion) +
+      select('Exit', 'gfx_exit', gfxMotion, g.exit) +
       field(
-        'Clear after (s) · 0 manual',
+        'Exit after (s) · 0 manual',
         'gfx_seconds',
         g.seconds,
         'number',
@@ -396,7 +417,7 @@ function graphicsDesk(feed = gfxFeed, type = gfxType) {
     const value =
       typeof g[key] === 'number' ? Number(target.value) : target.value
     g[key] = graphicSettings({ ...g, [key]: value })[key]
-    if (key === 'motion') gfxDemoStart = performance.now()
+    if (key === 'motion' || key === 'exit') gfxDemoStart = performance.now()
   }
   const canvas = $('graphicPreview')
   const ratio = feed === 1 ? 9 / 16 : feed >= 2 ? P.width / P.height : 16 / 9
@@ -429,7 +450,7 @@ function graphicsDesk(feed = gfxFeed, type = gfxType) {
   canvas.onlostpointercapture = () => {
     drag = null
   }
-  gfxDemoStart = performance.now() - 500
+  gfxDemoStart = -Infinity
   graphicStatus()
   previewGraphic(performance.now())
 }
@@ -447,7 +468,12 @@ function previewGraphic(now) {
   if (scene) paint(c, scene, w, h, gfxFeed >= 2 ? P.fit : undefined)
   const g = currentGraphic()
   gfxSlots[gfxFeed].forEach((live, i) => {
-    const item = i === gfxType ? { ...g, start: gfxDemoStart } : live
+    const replay = Number.isFinite(gfxDemoStart) && now - gfxDemoStart < 1600
+    const item = i === gfxType ? {
+      ...g,
+      start: Number.isFinite(gfxDemoStart) ? gfxDemoStart : now - 500,
+      leaving: replay && g.exit ? gfxDemoStart + 1100 : null,
+    } : live
     if (item) paintGraphic(c, item, w, h, now)
   })
   c.restore()

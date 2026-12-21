@@ -76,7 +76,7 @@ const { chromium } = require('playwright'),
             ctx.fillStyle = scene === P.scenes[P.program] ? 'red' : 'blue'
             ctx.fillRect(0, 0, w, h)
           }
-          return ['Iris', 'Barn doors', 'Slide left'].map((effect) => {
+          return ['Iris', 'Barn doors', 'Slide left', 'Diagonal', 'Blinds'].map((effect) => {
             transition = {
               effect,
               target: P.preview,
@@ -84,7 +84,7 @@ const { chromium } = require('playwright'),
               duration: 100000,
             }
             draw(canvas, P.scenes[P.program], true)
-            return [5, 70, 155].map((x) => c.getImageData(x, 45, 1, 1).data[2])
+            return [5, 74, 155].map((x) => c.getImageData(x, 45, 1, 1).data[2])
           })
         } finally {
           paint = original
@@ -95,9 +95,11 @@ const { chromium } = require('playwright'),
         [0, 255, 0],
         [0, 255, 0],
         [0, 0, 255],
+        [255, 255, 0],
+        [255, 0, 0],
       ],
     )
-    for (const effect of ['Iris', 'Barn doors', 'Slide left']) {
+    for (const effect of ['Iris', 'Barn doors', 'Slide left', 'Diagonal', 'Blinds']) {
       await p.selectOption('#effect', { label: effect })
       const target = await run('P.preview')
       await run('take()')

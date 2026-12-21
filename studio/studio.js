@@ -452,11 +452,15 @@ function edit() {
         s.fit ?? 1,
       ) +
       select(
-        'Picture in picture',
+        'Second source',
         'pip',
         ['None', ...list],
         (s.pip ?? -1) + 1,
       ) +
+      select('Layout', 'composition', ['Picture in picture', 'Side by side', 'Stacked'],
+        s.composition ?? 0, 'onchange="layoutControls()"') +
+      deskSlider('mainShare', 'Main share', splitShare(s), 20, 80, 1, '', '%') +
+      check('Accent divider', 'divider', s.divider) +
       select('Background', 'bg', ['Black', ...list], (s.bg ?? -1) + 1) +
       field(
         'Inset size %',
@@ -535,6 +539,12 @@ function edit() {
       btn('Apply', 'applyScene()', 'blue') +
       '</div>',
   )
+  layoutControls()
+}
+function layoutControls() {
+  const split = +$('composition').value !== 0
+  for (const key of ['mainShare', 'divider', 'insetScale'])
+    $(key).closest('label').style.display = (key === 'insetScale' ? split : !split) ? 'none' : ''
 }
 function draft() {
   return {
@@ -542,6 +552,9 @@ function draft() {
     name: $('sn').value,
     fit: +$('scale').value,
     pip: $('pip').value - 1,
+    composition: +$('composition').value,
+    mainShare: +$('mainShare').value,
+    divider: $('divider').checked,
     insetSize: +$('insetScale').value / 100,
     bg: $('bg').value - 1,
     green: $('green').checked,
@@ -677,8 +690,43 @@ function art(c, s, w, h) {
   c.fillText(s.sub || '', 0, center ? 85 : 28, max * 100)
   c.restore()
 }
+function splitShare(s) {
+  return Number.isFinite(s.mainShare) ? Math.max(20, Math.min(80, Math.round(s.mainShare))) : 50
+}
+function splitScene(s) {
+  return s.pip >= 0 && (s.composition === 1 || s.composition === 2)
+}
+function paintSplit(c, s, w, h, override) {
+  const stacked = s.composition === 2
+  const edge = Math.round((stacked ? h : w) * splitShare(s) / 100)
+  function pane(scene, x, y, width, height, fit) {
+    if (!width || !height) return
+    c.save()
+    c.translate(x, y)
+    c.beginPath()
+    c.rect(0, 0, width, height)
+    c.clip()
+    paint(c, scene, width, height, fit)
+    c.restore()
+  }
+  // Draw titles once in output coordinates, independent of the divider.
+  const main = { ...s, pip: -1, title: '', sub: '', style: 0 }
+  pane(main, 0, 0, stacked ? w : edge, stacked ? edge : h, override)
+  pane({ src: s.pip }, stacked ? 0 : edge, stacked ? edge : 0,
+    stacked ? w : w - edge, stacked ? h - edge : h, override)
+  if (s.divider) {
+    c.save()
+    c.fillStyle = s.color || '#377af6'
+    const line = Math.max(2, Math.round(Math.min(w, h) / 180))
+    if (stacked) c.fillRect(0, edge - line / 2, w, line)
+    else c.fillRect(edge - line / 2, 0, line, h)
+    c.restore()
+  }
+  art(c, s, w, h)
+}
 function paint(c, s, w, h, override) {
   if (!s) return
+  if (splitScene(s)) return paintSplit(c, s, w, h, override)
   const look = s.rawCamera
     ? null
     : (s.draftLook ?? cameraLook(P.sources[s.src]?.look))
@@ -805,6 +853,22 @@ function draw(canvas, s, program = false, fit) {
       else {
         c.translate(w * (1 - eased), 0)
         c.rect(0, 0, w, h)
+      }
+      c.clip()
+      c.fillStyle = 'black'
+      c.fillRect(0, 0, w, h)
+    } else if (t.effect === 'Diagonal' || t.effect === 'Blinds') {
+      c.beginPath()
+      if (t.effect === 'Diagonal') {
+        const edge = eased * 1.3 * w
+        c.moveTo(0, 0)
+        c.lineTo(edge, 0)
+        c.lineTo(edge - 0.3 * w, h)
+        c.lineTo(-0.3 * w, h)
+        c.closePath()
+      } else {
+        for (let n = 0; n < 8; n++)
+          c.rect(n * w / 8, 0, w * eased / 8, h)
       }
       c.clip()
       c.fillStyle = 'black'

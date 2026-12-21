@@ -1,3 +1,20 @@
+# RC34 validation record
+
+Installer SHA-256
+
+`169875018092e3b58a5fdd3fcd62e265751f1a388ed1bc56eb400da48804fcc3`
+
+Test certificate
+
+`sha256 Fingerprint=F9:2B:A9:23:7F:06:F0:6A:5A:0B:BF:6F:91:E0:0E:A6:08:E0:9B:B0:33:F5:64:71:36:7F:59:C0:D6:8B:31:CC`
+
+- This is a test-signed prerelease. SHA-256 Authenticode signatures were verified against the temporary self-signed certificate for the host, Direct3D renderer, installer and installed uninstaller. The certificate has no public trust chain or timestamp. Do not install it in a trust store. Trusted publisher signing is untested.
+- The C++ protocol test and Windows cross-build passed. Installer extraction matched the staged payload. Under Wine with simulated WebView2 registration, RC33 installed, upgraded to RC34 and matched both staged payloads. Removal passed.
+- Chromium exercised both split orientations on 320×180, 180×320 and 521×119 canvases with synthetic red and blue sources. Tests sampled the panes and divider and confirmed layout persistence after reload.
+- The switcher pixel test sampled Diagonal and Blinds halfway through each transition. Manual switching and the cue runner completed both effects. Graphics tests verified four animated exits, replacement during an exit, timer expiry, feed isolation, mapped walls, ticker and logo snapshots.
+- Workspace, runner, multiview, production, mapping, projection, readiness, input recovery, pipeline and broadcast tests passed.
+- This run used simulated sources and browser events. It did not verify a real WebView2 installation, GPU encoding, physical LED or stage screens, platform delivery or long-duration stability. Rehearse on the intended hardware and keep independent blackout available.
+
 # RC33 validation record
 
 Installer SHA-256

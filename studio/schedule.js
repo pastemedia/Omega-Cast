@@ -10,6 +10,8 @@ const cueEffects = [
   'Iris',
   'Barn doors',
   'Slide left',
+  'Diagonal',
+  'Blinds',
 ]
 const cueDuration = (s) =>
   Math.min(86400, Math.max(1, Number(s?.duration) || 10))

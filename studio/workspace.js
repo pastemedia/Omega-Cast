@@ -143,7 +143,7 @@ $('preview').addEventListener('drop', (e) => {
           'Inset',
           'applyPreview({pip:' +
             index +
-            ',insetSize:.32,insetX:' +
+            ',composition:0,insetSize:.32,insetX:' +
             unitValue(p.x - 0.16, 0, 0.68) +
             ',insetY:' +
             unitValue(p.y - 0.16, 0, 0.68) +
@@ -156,7 +156,7 @@ $('preview').addEventListener('drop', (e) => {
 let insetDrag
 $('preview').addEventListener('pointerdown', (e) => {
   const s = P.scenes[P.preview]
-  if (e.button !== 0 || !(s?.pip >= 0) || transition || multiview) return
+  if (e.button !== 0 || !(s?.pip >= 0) || splitScene(s) || transition || multiview) return
   const p = point(e.target, e),
     b = insetBox(s)
   if (p.x < b.x || p.y < b.y || p.x > b.x + b.size || p.y > b.y + b.size) return
@@ -291,7 +291,7 @@ window.addEventListener('error', () => faultCount++)
 window.addEventListener('unhandledrejection', () => faultCount++)
 function diagnosticReport() {
   return {
-    release: 'RC33',
+    release: 'RC34',
     displays: displayHealth(),
     performance: performanceHistory.slice(),
     time: new Date().toISOString(),

@@ -64,7 +64,7 @@ const { chromium } = require('playwright'),
     window.clean=feeds()`)
     assert.equal(await run('graphicsLive()'), false)
     assert(
-      await run(`[1,2,3].every(motion=>{
+      await run(`[1,2,3,4].every(motion=>{
       const cv=surface(640,360),c=cv.getContext('2d')
       const g={...currentGraphic(),motion,start:0}
       const frame=t=>{

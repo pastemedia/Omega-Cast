@@ -1,4 +1,4 @@
-# Omega Cast RC33 · Operator workflow comparison
+# Omega Cast RC34 · Operator workflow comparison
 
 This review compares documented features with RC1 source behaviour. It does not benchmark encoding speed or rank competitors by reliability.
 
@@ -288,3 +288,13 @@ These comparisons describe workflow goals. No side-by-side performance benchmark
 | ProPresenter venue output | Confirm that listening to a muted microphone leaves the venue mix unchanged during playback. |
 
 These checks cover three grouped inputs. They do not establish per-device routing parity or physical headphone isolation on the venue's equipment.
+
+## RC34 switching and composition
+
+| Reference workflow | Rehearsal in Omega Cast |
+| --- | --- |
+| OBS Studio scene transitions | Run Diagonal and Blinds manually, then trigger the same effects from timed cues. |
+| vMix layered inputs | Build a two-person scene with a 60/40 split, then stack the same sources for portrait. |
+| ProPresenter graphics | Take a lower third on one output, animate it out and replace it before the exit completes. |
+
+The layout controls use two picture sources plus the existing background and graphics. Test the source framing on every assigned output. These workflow comparisons do not measure other products' performance.
