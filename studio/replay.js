@@ -121,7 +121,7 @@ function refreshReplayViews() {
     }
   }
 }
-function beginReplay(frames, names, angle) {
+function beginReplay(frames, names, angle, reel = null) {
   if (replay.play || frames.length < 2 || fade || fadeTarget || transition)
     return toast('Finish the transition or blackout and check the clip')
   stopCycle()
@@ -131,6 +131,10 @@ function beginReplay(frames, names, angle) {
     names,
     angle,
     start: frames[0].time,
+    end: replayEnd(frames),
+    protected: new Set(frames),
+    reel,
+    part: 0,
     at: performance.now(),
     speed: replay.speed,
     index: 0,
@@ -194,6 +198,7 @@ function toggleReplayPause() {
   directorStatus()
 }
 function changeReplaySpeed(speed) {
+  if (!replayRates.includes(speed)) return
   const p = replay.play
   if (p) {
     const now = p.paused ?? performance.now()
@@ -202,6 +207,12 @@ function changeReplaySpeed(speed) {
     p.speed = speed
   }
   replay.speed = speed
+  if ($('clipRate')) $('clipRate').value = replayRates.indexOf(speed)
+  for (const button of document.querySelectorAll('.speedPads button')) {
+    const selected = Number(button.dataset.speed) === speed
+    button.classList.toggle('blue',selected)
+    button.setAttribute('aria-pressed',String(selected))
+  }
 }
 function saveHighlight() {
   const f = replay.frames
@@ -258,9 +269,10 @@ function clipEditor(i) {
         btn('Back', 'directorPanel()'),
         btn('Play on Program', 'playHighlight(' + i + ')', 'blue'),
         btn('Export WebM', 'exportHighlight(' + i + ')'),
+        btn('Export at ' + replay.speed + '×', 'exportHighlight(' + i + ', replay.speed)'),
         btn('Remove', 'removeHighlight(' + i + ')', 'danger'),
       ) +
-      '<p>Changes are kept in this session. Export uses the selected view at real time without audio. Missing views use Program.</p>',
+      '<p>Changes are kept in this session. Export WebM uses real time. Speed export follows the selected rate. Both are silent. Missing views use Program.</p>',
   )
   $('clipView').clip = q
   for (const option of $('clipAngle').options)
@@ -310,12 +322,12 @@ function playHighlight(i) {
   if (replay.play && !$('replayRead')) directorPanel()
 }
 function removeHighlight(i) {
-  if (replay.exporting) return toast('Wait for export to finish')
+  if (replay.play || replay.exporting) return toast('Wait for export to finish')
   if (!confirm('Remove this highlight from the session?')) return
   replay.clips.splice(i, 1)
   directorPanel()
 }
-async function exportHighlight(i) {
+async function exportHighlight(i, speed = 1) {
   const state = replay,
     q = state.clips[i]
   if (!q || state.exporting) return toast('Check the clip or wait for export')
@@ -349,7 +361,7 @@ async function exportHighlight(i) {
       await new Promise((resolve) =>
         setTimeout(
           resolve,
-          next ? start + next.time - frames[0].time - performance.now() : 100,
+          start + ((next?.time ?? replayEnd(frames)) - frames[0].time) / speed - performance.now(),
         ),
       )
     }
@@ -358,7 +370,7 @@ async function exportHighlight(i) {
     if (state === replay)
       download(
         new Blob(chunks, { type: 'video/webm' }),
-        title.replace(/[^\p{L}\p{N} _-]/gu, '_') + '.webm',
+        title.replace(/[^\p{L}\p{N} _-]/gu, '_') + (speed === 1 ? '' : '-' + speed + 'x') + '.webm',
       )
   } catch {
     toast('WebM export failed. Check VP8 support.')

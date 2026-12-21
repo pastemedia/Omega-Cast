@@ -1,10 +1,10 @@
-# Omega Cast 0.2.0 RC40 · Windows 11 x64
+# Omega Cast 0.2.0 RC41 · Windows 11 x64
 
 Omega Cast is a Windows studio for LED walls, camera switching, recording and simultaneous landscape and portrait live streams.
 
 **Test-signed prerelease. Windows cannot verify the publisher.**
 
-**[Download the RC40 Windows installer](https://github.com/pastemedia/Omega-Cast/releases/download/v0.2.0-rc.40/Omega-Cast-Setup-RC40-x64.exe)** · [Release notes and checksum](https://github.com/pastemedia/Omega-Cast/releases/tag/v0.2.0-rc.40) · [Comparison](packaging/COMPARISON.md) · [Validation](packaging/VALIDATION.md) · [Build guide](packaging/BUILD.md)
+**[Download the RC41 Windows installer](https://github.com/pastemedia/Omega-Cast/releases/download/v0.2.0-rc.41/Omega-Cast-Setup-RC41-x64.exe)** · [Release notes and checksum](https://github.com/pastemedia/Omega-Cast/releases/tag/v0.2.0-rc.41) · [Comparison](packaging/COMPARISON.md) · [Validation](packaging/VALIDATION.md) · [Build guide](packaging/BUILD.md)
 
 ![Omega Cast Studio](docs/studio.png)
 
@@ -12,9 +12,19 @@ This release candidate is for controlled rehearsals. Keep an independent hardwar
 
 ## Install
 
-1. Open Omega-Cast-Setup-RC40-x64.exe on a Windows 11 x64 computer with at least 3 GB free space. Close the old studio first. Setup is per user. It contains the .NET 10 runtime, Microsoft WebView2 x64 offline installer, FFmpeg 9.1, OmegaRenderer and the entire studio. Existing suitable WebView2 installations are reused. Windows provides Direct3D 11 and the graphics drivers. No separate package download is required.
-2. Launch Omega Cast from Start and open Preflight. For the first rehearsal use the sample project, no network, and an extended display without an audience. RC40 uses a self-signed Authenticode test certificate. Windows cannot confirm the publisher. Do not install the test certificate in any trust store. Observe your Windows security policies.
+1. Open Omega-Cast-Setup-RC41-x64.exe on a Windows 11 x64 computer with at least 3 GB free space. Close the old studio first. Setup is per user. It contains the .NET 10 runtime, Microsoft WebView2 x64 offline installer, FFmpeg 9.1, OmegaRenderer and the entire studio. Existing suitable WebView2 installations are reused. Windows provides Direct3D 11 and the graphics drivers. No separate package download is required.
+2. Launch Omega Cast from Start and open Preflight. For the first rehearsal use the sample project, no network, and an extended display without an audience. RC41 uses a self-signed Authenticode test certificate. Windows cannot confirm the publisher. Do not install the test certificate in any trust store. Observe your Windows security policies.
 3. Uninstall via Settings → Apps. The previous portable preview, if present, is a separate copy. Uninstall keeps project state in %LOCALAPPDATA%\OmegaCast, your recordings, Windows credentials and the shared Microsoft WebView2 runtime. Forget saved keys in Go Live or Windows Credential Manager before decommissioning a machine.
+
+## Sports replay and scoring
+
+Open **Live tools → Replay**. Pick six seconds at up to 15 fps or three seconds at up to 30 fps, then arm the buffer. Changing capture mode clears the rolling buffer. The actual rate depends on Studio cadence and machine load.
+
+- **Replay the last play.** Choose an angle, clip length and speed. Play on Program stops automatic switching. Use the on-air speed buttons from ⅛× to 1×, pause or step frames. Clean live capture continues behind the replay, including while paused. Return live keeps the recent action available. Program blackout clears playback and rolling frames.
+- **Build a reel.** Save short highlights, trim each one and select its angle. Use the arrows to reorder clips. Play reel on Program runs the trimmed clips at the chosen speed. Skip clip advances immediately. The last clip returns to live. Audio and graphics stay live throughout. Save files before closing the show.
+- **Score a game.** In Score, select Home or Away to show a yellow possession marker. Neither hides it. Undo score reverses the last points change, up to 50 changes. The 24 and 14 second shot clocks follow the game clock, turn red at five seconds and stop at zero. Reset clock hides the shot clock. No horn is transmitted. Once the scoreboard is on air, edits are live.
+
+[Highlight reel](docs/reel41.png) · [Score controls](docs/score41.png)
 
 ## Native NDI and DeckLink SDI audio and video
 
@@ -231,10 +241,10 @@ Settings reset on restart. If audio worklets are unavailable, the mixer passes a
 ## Multicamera replay
 
 1. Open **Live tools → Cameras**. Select a shot, then **Group preview** to assign a name. Use the same name on several shots and filter by Group. Groups save with the project. Leave a name blank to ungroup. **Single-click cut** takes a ready tile directly to Program. It resets when you reopen the bank or change groups.
-2. Open **Replay → Choose angles** and select up to two scenes. Apply clears the rolling buffer. Arm before the action. Program (640 × 360) and optional angles (320 × 180 each) share one capture tick at up to 15 fps. The views share software timing. Check camera latency separately. An unavailable angle falls back to Program.
-3. Choose two, four or six seconds and quarter, half or normal speed. Select a tile and **Play on Program**. Change angles or speed during playback, pause on air, resume or return live. Replay stops rotation and Show Runner. A take returns live. Program blackout clears playback and the rolling buffer. Audio and overlays remain live.
-4. **Save highlight** moves the selected duration into session storage and starts a fresh buffer. Name the clip, scrub and mark In and Out. Replay the trimmed selection or **Export WebM** at real time. Export uses the selected angle at 640 × 360 without audio or the replay badge. Check the downloaded file before removing the clip.
-5. Saved clips share a limit of 90 captured ticks in addition to the 90-tick rolling buffer. Disarm leaves saved clips available. Loading another show, reloading or exiting discards them. Test memory usage and output frame rates with your actual inputs.
+2. Open **Replay → Choose angles** and select up to two scenes. Apply clears the rolling buffer. Arm before the action. Program (640 × 360) and optional angles (320 × 180 each) share one capture tick at the selected rate. The views share software timing. Check camera latency separately. An unavailable angle falls back to Program.
+3. Choose one, two or three seconds in 30 fps mode, or two, four or six seconds in 15 fps mode. Select a tile and **Play on Program**. Change angles or speed during playback, pause on air, resume or return live. Replay stops rotation and Show Runner. A take returns live. Program blackout clears playback and the rolling buffer. Audio and overlays remain live.
+4. **Save highlight** moves the selected duration into session storage and starts a fresh buffer. Name the clip, scrub and mark In and Out. Replay the trimmed selection or **Export WebM** at real time. The adjacent speed export uses the selected replay rate. Export uses the selected angle at 640 × 360 without audio or the replay badge. Check the downloaded file before removing the clip.
+5. Saved clips share a limit of 90 captured ticks in addition to the 90-tick rolling buffer. A playing replay can retain up to 90 more ticks. Disarm leaves saved clips available. Loading another show, reloading or exiting discards them. Test memory usage and output frame rates with your actual inputs.
 
 ![Multicamera replay](docs/replay-studio.png)
 
@@ -365,7 +375,7 @@ Open **Present** in the footer. Select a cue to preview it. **Take to Program** 
 
 Open **Live tools** in the footer. Rehearse with the actual devices and watch CPU, GPU and audio levels. Replay, scores, connected CSV files, invitations, PTZ positions and MIDI assignments are session controls.
 
-- **Replay** captures up to six seconds of Program before graphics, at 640 × 360 and up to 15 fps. Arm before the event. Play the last two, four or six seconds at quarter, half or normal speed. The buffer pauses during playback and refills on return. Audio and graphics continue live. Blackout clears the buffer. Pinned outputs retain their own picture.
+- **Replay** captures up to six seconds of Program before graphics, at 640 × 360. The faster 30 fps mode covers up to three seconds. Arm before the event. The rolling buffer continues during playback. Audio and graphics continue live. Blackout clears the buffer. Pinned outputs retain their own picture.
 - **Score** previews the graphic before Take. Set two teams, points, period and countdown. Once live, edits appear on Program and outputs following Program. Clear before editing off air.
 - **Titles** accepts UTF-8 CSV up to 512 KB with an optional title,subtitle header. Quote commas inside values. Take replaces the lower third on all routes. Where supported, Connect local CSV and Watch live row read the selected row by position every second. Keep row order stable. Clearing or replacing that layer stops updates. Reconnect after a read error.
 - **Guest** creates a private VDO.Ninja link locally. Send it yourself. Opening the receiver uses an external service and may leave the link in browser history. Capture the receiver window or tab and verify audio separately. Close both sessions to end access. This workflow requires Internet access and does not include a dedicated return audio mix.

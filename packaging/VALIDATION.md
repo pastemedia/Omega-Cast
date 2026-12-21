@@ -1,3 +1,22 @@
+# RC41 validation record
+
+Installer SHA-256
+
+`c526e92a25fbc6abbe6e168ea01f186ae82c2455a48c557d572e93dbdafe6081`
+
+Test certificate
+
+`sha256 Fingerprint=88:EF:96:9D:5D:CF:2E:08:18:32:82:79:B0:1E:BA:36:91:34:91:78:0E:6C:BB:A3:FF:7E:EE:AD:FB:10:19:A8`
+
+- This is a test-signed prerelease. SHA-256 Authenticode signatures were verified against the temporary self-signed certificate for the host, Direct3D renderer, hardware worker, installer and installed uninstaller. The certificate has no public trust chain or timestamp. Do not install it in a trust store. Trusted publisher signing is untested.
+- The C++ protocol test and Windows cross-build passed. Installer extraction matched the staged payload. Under Wine with simulated WebView2 registration, RC40 installed, upgraded to RC41 and matched both staged payloads. Removal passed.
+- Portable tests covered Rec.709 YUV conversion, channel order and input stride. Chromium exercised simulated hardware routes and audio. No physical NDI or DeckLink equipment was available.
+- The sports test checked buffer rollover with an on-air frame held, speed changes while paused, ordered playback of two trimmed clips, return to live, shot-clock pause and expiry, possession, score undo and blackout. FFmpeg decoded a silent 640 × 360 VP8 half-speed WebM. Actual capture rate and memory use need measurement on target hardware.
+- Replay tests covered multiple angles, fallback, trim and highlight export. Director controls and score graphics were exercised in the sample show.
+- Chromium checked the Studio layout at 1024×768, 1280×720, 1366×768, 1440×960 and 1920×1080. With sample images loaded, toggling framing guides left the Preview and Program canvas pixels identical. Search, type filtering, empty results, shortcut handling, filter reset and selection of a filtered shot passed.
+- Regression suites passed for workspace, smoke, multiview, readiness, operator controls, camera, switcher, graphics, performance, render load, composition, show runner, playlists, pipeline, broadcast, audio, audio production and reliability.
+- This run used simulated sources and browser events. It did not verify a real WebView2 installation, GPU encoding, physical LED or stage screens, platform delivery or long-duration stability. Rehearse on the intended hardware and keep independent blackout available.
+
 # RC40 validation record
 
 Installer SHA-256

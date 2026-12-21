@@ -1,4 +1,4 @@
-# Omega Cast RC40 · Operator workflow comparison
+# Omega Cast RC41 · Operator workflow comparison
 
 This review compares documented features with RC1 source behaviour. It does not benchmark encoding speed or rank competitors by reliability.
 
@@ -340,3 +340,7 @@ For workflows that use OBS with NDI plugins, vMix or ProPresenter, Omega Cast ca
 ## RC40 embedded audio
 
 RC40 adds stereo hardware audio and per-route sync adjustments to the RC39 video paths. Hardware inputs follow Program via Screen audio. Hardware outputs share the Live A bus. Each output can delay audio or delay video by whole frames. The correction loop compensates for small clock differences using buffer occupancy. It does not provide timecode synchronization, genlock or independent multichannel matrices.
+
+## RC41 sports workflows
+
+The rolling capture supports an OBS-style save of recent action. The live desk adds vMix-style angle changes, immediate speed changes and an ordered reel of trimmed plays. The score graphic combines game and shot countdowns with possession and score correction. Replays are short in-memory pictures, with Program at 640 × 360 and two optional angles at 320 × 180. Audio remains live. Export is silent VP8. There is no full-resolution multichannel replay recording, frame interpolation or external scoreboard feed.

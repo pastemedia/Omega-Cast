@@ -146,3 +146,19 @@ body[data-mode='2'] {--rowH:29px;--shelfH:clamp(75px,10vh,125px)}
 .hardwareGrid select {width:100%;min-width:0}
 .hardwareGrid strong {color:var(--tint)}
 dialog:has(#hardwareDesk) {width:min(790px,94vw)}
+
+.sportsOptions {display:flex;gap:12px;flex-wrap:wrap}
+.sportsOptions label {flex:1;min-width:148px}
+.sportsOptions select {width:100%}
+.reelBank {display:grid;gap:8px;padding:12px;background:var(--bg);border-radius:14px;border:1px solid var(--line)}
+.reelBank .row {margin:0;flex-wrap:wrap}
+.reelItem {display:flex;align-items:center;gap:6px}
+.reelItem .reelClip {flex:1;min-width:0;justify-content:flex-start;height:auto;text-align:left;padding:6px}
+.reelClip canvas {width:80px;height:45px;border-radius:6px}
+.reelClip span {overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.reelClip small {display:block;color:var(--dim);margin-top:4px}
+#shotRead {background:var(--button);min-width:52px;padding:6px 10px;border-radius:8px;text-align:center;font-weight:700;font-variant-numeric:tabular-nums}
+#shotRead.urgent {background:#c5253d;color:white}
+#content #scoreDemo {aspect-ratio:690/80;background:transparent}
+#content .speedPads {display:flex;gap:5px;align-items:center;flex-wrap:wrap}
+.speedPads button {font-variant-numeric:tabular-nums;min-width:53px}

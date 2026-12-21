@@ -16,6 +16,7 @@ function resetDirector() {
     group: '',
     armed: false,
     frames: [],
+    cadence: 15,
     duration: 4,
     speed: 0.5,
   }
@@ -23,6 +24,9 @@ function resetDirector() {
     names: ['HOME', 'AWAY'],
     points: [0, 0],
     period: 'Q1',
+    history: [],
+    possession: -1,
+    shotEnd: null,
     remaining: 600,
     until: 0,
     live: false,
@@ -63,11 +67,12 @@ function directorPanel(tab = 0) {
         voicePanel,
       ][tab](),
   )
+  if (tab === 0) drawHighlightBank()
   directorStatus()
 }
 function returnLive() {
   const playing = replay.play
-  replay.frames.length = 0
+  if (!playing) replay.frames.length = 0
   replay.play = null
   if (playing && $('replayRead')) directorPanel()
   revision++
@@ -85,23 +90,19 @@ function playReplay() {
 }
 function replayFrame(canvas, c, w, h) {
   if ((!replay.armed && !replay.play) || fade || fadeTarget) return
-  const f = replay.play?.frames ?? replay.frames,
-    now = performance.now(),
-    play = replay.play
-  if (!play) {
-    if (canvas !== $('program') || now - (f.at(-1)?.time ?? -Infinity) < 65)
-      return
-    const frame =
-      f.length >= 90 || now - f[0]?.time > 6000
-        ? f.shift()
-        : { image: surface(640, replay.angles.some(Boolean) ? 540 : 360) }
-    captureReplay(frame, canvas, now)
-    f.push(frame)
-    while (f.length > 1 && now - f[0].time > 6000) f.shift()
-    return
+  const now = performance.now()
+  // Capture the clean live mix before drawing any replay, even while paused.
+  if (canvas === $('program') && replay.armed) bufferLiveFrame(canvas, now)
+  const play = replay.play
+  if (!play) return
+  let time = play.start + ((play.paused ?? now) - play.at) * play.speed
+  while (time >= play.end) {
+    if (!play.reel || play.part + 1 >= play.reel.length) return returnLive()
+    const over = time - play.end
+    loadReelPart(play, play.part + 1, now)
+    time = play.start += over
   }
-  const time = play.start + ((play.paused ?? now) - play.at) * play.speed
-  if (time >= f.at(-1).time + 1000 / 15) return returnLive()
+  const f = play.frames
   while (f[play.index + 1]?.time <= time) play.index++
   const width = Math.min(w, (h * 16) / 9),
     height = (width * 9) / 16
@@ -129,24 +130,12 @@ function replayPanel() {
     '<div class="directorReadout" id="replayRead"></div>' +
     angleStrip(replay.play?.names ?? angleNames()) +
     (replay.play ? replayTransport(replay.play) : '') +
-    select(
-      'Clip length',
-      'clipDuration',
-      ['2 seconds', '4 seconds', '6 seconds'],
-      replay.duration / 2 - 1,
-      'onchange="replay.duration=2+2*Number(this.value)"',
-    ) +
-    select(
-      'Playback speed',
-      'clipRate',
-      ['¼ speed', '½ speed', 'Real time'],
-      [0.25, 0.5, 1].indexOf(replay.speed),
-      'onchange="changeReplaySpeed([.25,.5,1][this.value])"',
-    ) +
+    replayOptions() +
     row(
       ...(replay.play
         ? [
             '<button id="replayPause" onclick="toggleReplayPause()">Pause</button>',
+            ...(replay.play.reel ? [btn('Skip clip','skipReel()')] : []),
             btn('Return live', 'returnLive()', 'danger'),
           ]
         : [
@@ -159,14 +148,8 @@ function replayPanel() {
             btn('Save highlight', 'saveHighlight()'),
           ]),
     ) +
-    (!replay.play
-      ? row(
-          ...replay.clips.map((q, i) =>
-            btn(esc(q.title), 'clipEditor(' + i + ')'),
-          ),
-        )
-      : '') +
-    '<p>Program and up to two scenes share six seconds at up to 15 fps. Choose a view before or during replay. Missing angles fall back to Program. Audio and graphics stay live. Highlights are session only.</p>'
+    (!replay.play ? highlightBank() : '') +
+    '<p>Capture continues behind replay. Audio and graphics stay live. Missing views use Program. Highlights last for this session.</p>'
   )
 }
 function gameSeconds() {
@@ -183,7 +166,11 @@ function toggleClock() {
   directorStatus()
 }
 function changeScore(i, n) {
-  score.points[i] = Math.min(999, Math.max(0, score.points[i] + n))
+  const points = Math.min(999, Math.max(0, score.points[i] + n))
+  if (points === score.points[i]) return
+  score.history.push(score.points.slice())
+  if (score.history.length > 50) score.history.shift()
+  score.points[i] = points
   revision++
   directorStatus()
 }
@@ -191,7 +178,7 @@ function paintScore(c, w, h) {
   const s = Math.ceil(gameSeconds())
   c.save()
   c.translate(w * 0.05, h * 0.055)
-  const scale = Math.min((w * 0.9) / 600, h / 420)
+  const scale = Math.min((w * 0.9) / (score.shotEnd == null ? 600 : 660), h / 420)
   c.scale(scale, scale)
   c.textAlign = 'center'
   c.textBaseline = 'middle'
@@ -206,6 +193,10 @@ function paintScore(c, w, h) {
   }
   score.names.forEach((name, i) => {
     block(name, 135, i ? '#b92c50' : '#1552b6')
+    if (score.possession === i) {
+      c.fillStyle = '#ffd65a'
+      c.fillRect(x - 135, 47, 135, 5)
+    }
     block(score.points[i], 65, '#101829')
   })
   block(score.period, 75, '#26334a')
@@ -214,6 +205,10 @@ function paintScore(c, w, h) {
     112,
     '#101829',
   )
+  if (score.shotEnd != null) {
+    const shot = shotSeconds()
+    block(shot, 60, shot <= 5 ? '#c5253d' : '#354259')
+  }
   c.restore()
 }
 function scorePanel() {
@@ -240,6 +235,7 @@ function scorePanel() {
         ),
       )
       .join('') +
+    sportsControls() +
     field(
       'Period',
       'periodName',
@@ -258,7 +254,7 @@ function scorePanel() {
       '<button id="gameToggle" onclick="toggleClock()"></button>',
       btn(
         'Reset clock',
-        "if($('gameTime').reportValidity()){score.until=0;score.initial=score.remaining=+$('gameTime').value;revision++;directorStatus()}",
+        "if($('gameTime').reportValidity()){score.shotEnd=null;score.until=0;score.initial=score.remaining=+$('gameTime').value;revision++;directorStatus()}",
       ),
       btn(
         score.live ? 'Clear scoreboard' : 'Take to Program',
@@ -274,11 +270,13 @@ function directorStatus() {
     score.until = score.remaining = 0
     revision++
   }
-  if (score.live && score.last !== Math.ceil(gameSeconds())) {
+  if (score.live && (score.last !== Math.ceil(gameSeconds()) || score.lastShot !== shotSeconds())) {
+    score.lastShot = shotSeconds()
     score.last = Math.ceil(gameSeconds())
     revision++
   }
   if ($('scoreDemo')) {
+    refreshSports()
     const c = $('scoreDemo').getContext('2d')
     c.clearRect(0, 0, 690, 80)
     paintScore(c, 690, 420)
@@ -301,6 +299,10 @@ function directorStatus() {
           (f.length ? (f.at(-1).time - f[0].time) / 1000 : 0).toFixed(1) +
           ' s'
         : 'Buffer off'
+  if ($('replayRead') && replay.play?.reel) {
+    const p = replay.play
+    $('replayRead').textContent += ' · ' + (p.part+1) + ' / ' + p.reel.length + ' · ' + p.reel[p.part].title
+  }
   $('liveTools').classList.toggle('danger', !!replay.play)
 }
 setInterval(directorStatus, 200)

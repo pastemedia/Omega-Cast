@@ -412,6 +412,7 @@ function black() {
   stopSlideClock()
   stopCycle()
   returnLive()
+  replay.frames.length = 0
   fadeTarget = 1 - fadeTarget
   $('black').classList.toggle('danger', !!fadeTarget)
 }
