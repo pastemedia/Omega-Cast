@@ -1326,3 +1326,24 @@ dialog:has(#replayRead){width:min(880px,95vw)}
 #broadcastMixes .broadcastRoutes label {display:grid;gap:6px}
 #broadcastMixes .broadcastRoutes select {width:100%}
 #broadcastMixes .duckGrid label:first-child {justify-content:flex-start;gap:8px}
+
+#miniLevels, .checkActions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap }
+#miniLevels > div { width: clamp(36px, 3.4vw, 62px) }
+#miniLevels .meter { width: 100%; height: 5px; margin: 3px 0 }
+#miniLevels small { display: block; font-size: 10px; margin: 0 }
+.tile small { white-space: normal; text-align: right; max-width: 70% }
+#checkSummary { font-size: 18px; font-weight: 600; margin-bottom: 12px }
+#checkRows { max-height: 49vh; overflow: auto; margin-top: 12px }
+.checkLine { display: flex; justify-content: space-between; gap: 12px; padding: 10px 6px; border-bottom: 1px solid var(--line); font-size: 13px }
+.checkLine strong { max-width: 60%; text-align: right; overflow-wrap: anywhere }
+.notice { color: #f5ae54 }
+/* Reserve space for the switcher, wall controls and footer on full pages. */
+.multi:has(#miniLevels > div) .tile canvas {
+  max-height: clamp(92px, calc(50vh - 8vw - 185px), 21vh);
+}
+@media (max-height: 880px) {
+  .multi:has(#miniLevels > div) .tile canvas {
+    max-height: clamp(92px, calc(50vh - 8vw - 151px), 18vh);
+  }
+  .multi:has(#miniLevels > div) #tiles { padding-bottom: 4px; row-gap: 8px }
+}

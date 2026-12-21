@@ -23,7 +23,7 @@ The build publishes the .NET host and native renderer, stages the FFmpeg executa
 
 ## Authenticode
 
-Install OpenSSL and osslsigncode 2.9. The default build creates a temporary self-signed test certificate valid for 90 days, uses SHA-256 Authenticode on the host, renderer, NSIS uninstaller and final installer, and verifies each against that certificate. The private key is discarded on exit. The public certificate is copied to deliverables/RC31-test.pem. Test signatures lack a trusted chain and timestamp. Never install this certificate as a trust anchor. Use the release checksum to check a downloaded installer.
+Install OpenSSL and osslsigncode 2.9. The default build creates a temporary self-signed test certificate valid for 90 days, uses SHA-256 Authenticode on the host, renderer, NSIS uninstaller and final installer, and verifies each against that certificate. The private key is discarded on exit. The public certificate is copied to deliverables/RC32-test.pem. Test signatures lack a trusted chain and timestamp. Never install this certificate as a trust anchor. Use the release checksum to check a downloaded installer.
 
 For a publisher build set SIGN_MODE=publisher, SIGN_PFX to a protected certificate bundle with chain, SIGN_PASSWORD_FILE to a protected password file, and SIGN_TSA to an HTTPS RFC 3161 timestamp service. Use a secured build environment with a CA store suitable for verifying the signer and timestamp. The script stops if signing or verification fails. Do not commit credentials or put secrets in shell arguments. Hardware or cloud signing providers that require their own signing tool need a provider-specific adapter in sign.sh. Verify on clean Windows with SignTool verify /pa /all /v on each first-party binary. Confirm the intended publisher and timestamp before publishing. This branch has only been exercised with a test certificate.
 
@@ -105,3 +105,10 @@ Run `node tests/reliability.cjs` for duplicate primary and backup route warnings
 With the same Windows prerequisites, run `REHEARSAL=1 bash tests/concurrent.sh`. Reserve local ports 19391 and 19392 and allow 2 GB of temporary space. This starts three independent .NET workers on one host for native Program recording, landscape RTMP and portrait RTMP. Each file must pass full decode, packet timing and dimension checks. The test checks capture start times and the portrait tone offset.
 
 Run `node tests/pipeline.cjs` with Chromium. The test simulates display buffers while a recording and two stream jobs deliver pictures. Check the lock, expired request, changed device state and independent restore. On an isolated Windows desktop, run the packaged renderer harness in `tests/renderer_windows.cpp`. After manual blackout it should remain black when Picture is selected without a new upload. Then verify a fresh red frame appears. Never run this harness on an audience display.
+
+## RC32 operator checks
+
+Run node tests/readiness.cjs and node tests/multiview.cjs with Playwright and Chromium.
+The first test simulates Windows notifications and uses local sample scenes.
+On Windows, check the reported recording drive space, disconnect and reconnect
+a screen, then select Refresh. Confirm that overlays appear only in the studio.

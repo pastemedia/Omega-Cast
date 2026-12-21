@@ -118,6 +118,11 @@ function renderBoard() {
       })
       .join('') || btn('Add source', 'addSource()')
   const free = 8 - $('tiles').children.length
+  $('cueHint').hidden = free < 2
+  $('miniLevels').innerHTML = free >= 2 ? '' : labels.map((name,i) =>
+    '<div title="' + name + '"><small>' + ['Mic','Media','Screen','Mix'][i] +
+    '</small><div class="meter"><div id="level' + i + '"></div></div></div>').join('')
+  boardSignals()
   if (free >= 2) {
     $('tiles').insertAdjacentHTML(
       'beforeend',
@@ -185,6 +190,16 @@ function boardLabels() {
   $('ledHold').classList.toggle('tab', wallMode === 'Hold')
   $('ledResume').disabled = wallMode === 'Live'
 }
+function boardSignals() {
+  if (!multiview) return
+  const sending = targets.filter(t => t.status === 'Sending').length
+  const failed = targets.filter(t => t.status === 'Failed').length
+  const label = sending + ' sending' + (failed ? ' · ' + failed + ' failed' : '') +
+    (active.has('record') ? ' · REC' : '')
+  const button = $('boardSignals')
+  if (button.textContent !== label) button.textContent = label
+  button.classList.toggle('danger', !!failed)
+}
 function boardFrames() {
   if (!multiview) return
   for (
@@ -197,17 +212,10 @@ function boardFrames() {
     draw(canvas, P.scenes[i])
     const state = $('state' + i)
     const offline = missing(i)
-    const label = offline
-      ? 'Offline'
-      : i === P.program
-        ? 'PGM'
-        : i === P.preview
-          ? 'PVW'
-          : i === P.wall
-            ? 'LED'
-            : i === P.vertical
-              ? '9:16'
-              : ''
+    const label = [
+      offline && 'Offline', i === P.program && 'PGM', i === P.preview && 'PVW',
+      i === P.wall && 'A', i === P.wallB && 'B', i === P.vertical && '9:16',
+    ].filter(Boolean).join(' · ')
     if (state.textContent !== label) state.textContent = label
     state.className = offline ? 'offline' : ''
   }

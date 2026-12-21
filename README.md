@@ -1,10 +1,10 @@
-# Omega Cast 0.2.0 RC31 · Windows 11 x64
+# Omega Cast 0.2.0 RC32 · Windows 11 x64
 
 Omega Cast is a Windows studio for LED walls, camera switching, recording and simultaneous landscape and portrait live streams.
 
 **Test-signed prerelease. Windows cannot verify the publisher.**
 
-**[Download the RC31 Windows installer](https://github.com/pastemedia/Omega-Cast/releases/download/v0.2.0-rc.31/Omega-Cast-Setup-RC31-x64.exe)** · [Release notes and checksum](https://github.com/pastemedia/Omega-Cast/releases/tag/v0.2.0-rc.31) · [Comparison](packaging/COMPARISON.md) · [Validation](packaging/VALIDATION.md) · [Build guide](packaging/BUILD.md)
+**[Download the RC32 Windows installer](https://github.com/pastemedia/Omega-Cast/releases/download/v0.2.0-rc.32/Omega-Cast-Setup-RC32-x64.exe)** · [Release notes and checksum](https://github.com/pastemedia/Omega-Cast/releases/tag/v0.2.0-rc.32) · [Comparison](packaging/COMPARISON.md) · [Validation](packaging/VALIDATION.md) · [Build guide](packaging/BUILD.md)
 
 ![Omega Cast Studio](docs/studio.png)
 
@@ -12,9 +12,23 @@ This release candidate is for controlled rehearsals. Keep an independent hardwar
 
 ## Install
 
-1. Open Omega-Cast-Setup-RC31-x64.exe on a Windows 11 x64 computer with at least 3 GB free space. Close the old studio first. Setup is per user. It contains the .NET 10 runtime, Microsoft WebView2 x64 offline installer, FFmpeg 9.1, OmegaRenderer and the entire studio. Existing suitable WebView2 installations are reused. Windows provides Direct3D 11 and the graphics drivers. No separate package download is required.
-2. Launch Omega Cast from Start and open Preflight. For the first rehearsal use the sample project, no network, and an extended display without an audience. RC31 uses a self-signed Authenticode test certificate. Windows cannot confirm the publisher. Do not install the test certificate in any trust store. Observe your Windows security policies.
+1. Open Omega-Cast-Setup-RC32-x64.exe on a Windows 11 x64 computer with at least 3 GB free space. Close the old studio first. Setup is per user. It contains the .NET 10 runtime, Microsoft WebView2 x64 offline installer, FFmpeg 9.1, OmegaRenderer and the entire studio. Existing suitable WebView2 installations are reused. Windows provides Direct3D 11 and the graphics drivers. No separate package download is required.
+2. Launch Omega Cast from Start and open Preflight. For the first rehearsal use the sample project, no network, and an extended display without an audience. RC32 uses a self-signed Authenticode test certificate. Windows cannot confirm the publisher. Do not install the test certificate in any trust store. Observe your Windows security policies.
 3. Uninstall via Settings → Apps. The previous portable preview, if present, is a separate copy. Uninstall keeps project state in %LOCALAPPDATA%\OmegaCast, your recordings, Windows credentials and the shared Microsoft WebView2 runtime. Forget saved keys in Go Live or Windows Credential Manager before decommissioning a machine.
+
+## Multiview and preflight
+
+Press M for Multiview. A tile can show Program (PGM), Preview (PVW), Wall A (A),
+Wall B (B) and portrait (9:16) together. A, B and 9:16 indicate explicit routes.
+A display following Program inherits PGM. Confirm physical output in Walls.
+With seven or eight tiles, the header keeps four meters visible. Select the
+sending count to inspect the broadcast monitor.
+
+Open Preflight before taking a cue. Review warnings at the top, including
+missing layers on the next take, wall locks and duplicate stream routes.
+Refresh requests new screen and recording drive data. Below 512 MiB free,
+clear space before recording. Check actual upload speed and platform playback
+separately. A connected network alone cannot confirm delivery.
 
 ## Audience blackout and recovery
 

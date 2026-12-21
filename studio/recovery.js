@@ -21,7 +21,7 @@ function blackoutRoom() {
   if (roomLocks[1]) setSecond('Blackout')
   refreshRecovery()
   toast(roomLocks.some(Boolean)
-    ? 'Audience blackout locked · open Recovery to restore each wall'
+    ? 'Audience blackout locked · open Walls to restore each wall'
     : 'No audience walls connected')
 }
 function audienceRecoveryPanel() {

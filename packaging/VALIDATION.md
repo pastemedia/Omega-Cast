@@ -1,3 +1,19 @@
+# RC32 validation record
+
+Installer SHA-256
+
+`7718db7953a2a71fb5b52de58d86adcdbbd2a67cffb26fb69d48419929e2bdd6`
+
+Test certificate
+
+`sha256 Fingerprint=84:7A:48:AA:56:AD:AB:E6:3A:EE:48:98:37:38:34:31:70:8C:C6:77:56:F3:6B:18:2C:DF:76:7B:12:2C:4C:5A`
+
+- This is a test-signed prerelease. SHA-256 Authenticode signatures were verified against the temporary self-signed certificate for the host, Direct3D renderer, installer and installed uninstaller. The certificate has no public trust chain or timestamp. Do not install it in a trust store. Trusted publisher signing is untested.
+- The C++ protocol test and Windows cross-build passed. Installer extraction matched the staged payload. Under Wine with simulated WebView2 registration, RC31 installed, upgraded to RC32 and matched both staged payloads. Removal passed.
+- Chromium exercised full-page multiview at 1024×768, 1280×720, 1440×900 and 1920×1080. The test checked simultaneous route labels, four meter elements and sending and failure counts. It verified that the wall controls fit on screen.
+- Simulated Windows replies updated disk warnings while Refresh retained focus. Tests covered a missing next-take Wall B layer, locked Wall A, duplicate stream routes, key redaction and clearing warnings. Multiview, smoke, pipeline, performance, workspace, production, reliability, broadcast, projection and mapping tests passed.
+- This run used simulated sources and browser events. It did not verify a real WebView2 installation, GPU encoding, physical LED or stage screens, platform delivery or long-duration stability. Rehearse on the intended hardware and keep independent blackout available.
+
 # RC31 validation record
 
 Installer SHA-256

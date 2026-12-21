@@ -1,4 +1,4 @@
-# Omega Cast RC31 · Operator workflow comparison
+# Omega Cast RC32 · Operator workflow comparison
 
 This review compares documented features with RC1 source behaviour. It does not benchmark encoding speed or rank competitors by reliability.
 
@@ -268,3 +268,13 @@ RC30 supports positive audio delay. It does not automatically measure lip sync o
 | [ProPresenter output routing](https://www.renewedvision.com/propresenter) | Keep stage information live during audience blackout. Restore Wall A and Wall B separately with an operator watching each physical screen. |
 
 The slot lock is an operator control within the Studio session. It does not replace the renderer watchdog, the individual global shortcuts or an independent hardware blackout.
+
+## RC32 operator checks
+
+| Reference workflow | Omega Cast rehearsal | Still to verify |
+| --- | --- | --- |
+| [OBS Studio](https://obsproject.com/) multiview | Fill all eight tiles. Confirm preview and program tallies alongside the four level meters. | Meter accuracy with real devices |
+| [vMix](https://www.vmix.com/) streaming | Check the sending and failed counts. Inspect duplicate routes and the upload estimate in Preflight. | Sustained upload and platform ingest |
+| [ProPresenter](https://www.renewedvision.com/propresenter) audience and stage screens | Check independent wall assignments, stage blackout and the next cue's routed layers. | Physical display identity, latency and recovery |
+
+These comparisons describe workflow goals. No side-by-side performance benchmark was conducted.

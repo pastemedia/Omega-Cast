@@ -376,75 +376,75 @@ function wallClosed() {
   if ($('led')) outputs()
 }
 function preflight() {
-  post('info')
-  const rows = [
-    [
-      'Available sources',
-      P.sources.filter((s, i) => sourceReady(i)).length +
-        ' / ' +
-        P.sources.length,
-    ],
-    ...P.sources.flatMap((s, i) =>
-      sourceReady(i) ? [] : [['Unavailable', esc(s.name)]],
-    ),
-    [
-      'Wall B',
-      wallB.buffer
-        ? wallB.mode + ' · ' + wallB.header[6] + ' frames'
-        : 'Disconnected',
-    ],
-    ['Extended screens', native ? info.screens.length : 'Desktop app only'],
-    [
-      'Direct3D renderer',
-      outputBuffer ? stats.backend : info.engine ? 'Installed' : 'Unavailable',
-    ],
-    ['LED frames uploaded', outputBuffer ? outputBuffer.header[6] : 0],
-    ['LED frames skipped while busy', stats.skipped],
-    [
-      'Independent stage',
-      confidence.buffer
-        ? confidence.backend +
-          ' · ' +
-          (confidence.blank ? 'Black' : 'Live') +
-          ' · ' +
-          confidence.header[6] +
-          ' frames'
-        : 'Disconnected',
-    ],
-    ['Stream profile', profileName(streamProfile())],
-    ['FFmpeg', info.encoder ? 'Found' : 'Unavailable'],
-    [
-      'Video capture',
-      typeof MediaRecorder !== 'undefined' &&
-      MediaRecorder.isTypeSupported('video/webm;codecs=vp8,opus')
-        ? 'Supported'
-        : 'Unavailable',
-    ],
-    ['Microphone', microphone?.active ? 'Connected' : 'Off'],
-    ['Internet', navigator.onLine ? 'Network connected' : 'Offline'],
-    [
-      'Free recording space',
-      native ? (info.free / 1073741824).toFixed(1) + ' GB' : 'Check Downloads',
-    ],
-    ['Stream keys', targets.filter((t) => t.key).length + ' configured'],
-  ]
   modal(
     'Preflight',
+    '<div id="checkSummary" role="status"></div>' +
+    '<div class="checkActions">' + btn('Refresh', "post('info');refreshChecks()") +
     btn('Broadcast readiness', 'reliabilityPanel()') +
-      rows
-        .map(
-          ([k, v]) =>
-            '<label>' +
-            k +
-            '<strong style="font-size:14px;text-align:right">' +
-            v +
-            '</strong></label>',
-        )
-        .join('') +
-      '<p>Test the actual upload capacity and confirm the feed in each platform dashboard before going public.</p>' +
-      btn('Refresh', 'preflight()') +
-      btn('Output designer', 'outputs()', 'blue'),
+    btn('Output designer', 'outputs()', 'blue') + '</div>' +
+    '<div id="checkRows"></div>' +
+    '<p>Refresh to check disk space and screens. Test upload capacity and verify each platform feed separately.</p>',
   )
+  refreshChecks()
+  post('info')
+}
+function refreshChecks() {
+  const box = $('checkRows')
+  if (!box) return
+  const rows = []
+  function check(label, value, attention = false) {
+    rows.push({ label, value, attention: !!attention })
+  }
+  function scene(label, index) {
+    const problem = missing(index)
+    check(label, problem ? 'Offline · ' + problem : P.scenes[index].name, problem)
+  }
+  scene('Program', P.program)
+  scene('Preview', P.preview)
+  for (const [key, name] of [['wall', 'Wall A'], ['wallB', 'Wall B'], ['vertical', 'Portrait']]) {
+    const route = P.scenes[P.preview]?.[key]
+    if (route >= 0) scene('On take · ' + name, route)
+    if (P[key] >= 0) scene(name + ' source', P[key])
+  }
+  const absent = P.sources.filter((s, i) => !sourceReady(i))
+  check('Available sources', (P.sources.length - absent.length) + ' / ' + P.sources.length)
+  for (const s of absent) check('Unavailable', s.name, true)
+  displayHealth().forEach((d, i) => {
+    const mode = [wallMode, wallB.mode, confidence.blank ? 'Black' : 'Live'][i]
+    const status = [roomLocks[i] && 'Locked', d.blackout,
+      d.connected ? mode + ' · ' + d.backend : 'Disconnected'].filter(Boolean)
+    check(d.label, status.join(' · '), roomLocks[i] || d.blackout || (d.connected && mode !== 'Live'))
+  })
+  const received = !!native && Number.isFinite(info.free)
+  check('Extended screens', native ? info.screens.length : 'Desktop app only')
+  check('Direct3D renderer', outputBuffer ? stats.backend : info.engine ? 'Installed' : 'Unavailable', received && !outputBuffer && !info.engine)
+  check('LED frames · uploaded / skipped', (outputBuffer?.header[6] || 0) + ' / ' + stats.skipped)
+  const profile = streamProfile()
+  const verified = tested?.fps === P.fps && tested.ids.includes(profile)
+  const needsTest = profile !== 'direct' && !verified && !!native
+  check('Stream profile', profileName(profile) + (needsTest ? ' · test at ' + P.fps + ' fps' : verified ? ' · tested' : ''), needsTest)
+  check('FFmpeg', info.encoder ? 'Found' : native ? 'Unavailable' : 'Desktop app only', received && !info.encoder)
+  const mime = native && nativeStreams ? 'audio/webm;codecs=opus' :
+    profile === 'direct' ? directMime : 'video/webm;codecs=vp8,opus'
+  const supported = !!window.MediaRecorder?.isTypeSupported(mime)
+  check('Stream capture', supported ? 'Supported' : 'Unavailable', !supported)
+  check('Microphone', microphone?.active ? 'Connected' : 'Off')
+  const low = received && info.free < 512 * 1024 ** 2
+  check('Free recording space', received ? (info.free / 1024 ** 3).toFixed(2) + ' GiB' + (low ? ' · low' : '') :
+    native ? 'Waiting for Windows' : 'Check Downloads', low || (native && !received))
+  const routes = targets.filter(t => t.srt || (t.url && t.key))
+  const conflict = duplicateRoute(routes)
+  check('Destinations', conflict ? 'Duplicate route · ' + conflict : routes.length + ' configured', conflict)
+  check('Network', navigator.onLine ? 'Connected' : 'Offline', routes.length && !navigator.onLine)
+  if (routes.length) check('Suggested upload', Math.ceil(routes.reduce((n,t) => n + t.rate + 160, 0) * 1.25 / 100) / 10 + ' Mbps')
+  const count = rows.filter(r => r.attention).length
+  const summary = count ? count + (count === 1 ? ' check needs attention' : ' checks need attention') : 'No issues detected in local checks'
+  if ($('checkSummary').textContent !== summary) $('checkSummary').textContent = summary
+  $('checkSummary').classList.toggle('notice', !!count)
+  const html = rows.sort((a,b) => b.attention - a.attention).map(r =>
+    '<div class="checkLine' + (r.attention ? ' notice' : '') + '"><span>' +
+    (r.attention ? '⚠ ' : '') + esc(r.label) + '</span><strong>' + esc(String(r.value)) + '</strong></div>').join('')
+  if (box.innerHTML !== html) box.innerHTML = html
 }
 function broadcast() {
   modal(
@@ -978,6 +978,7 @@ native?.addEventListener('message', ({ data: d }) => {
       break
     case 'info':
       info = d
+      refreshChecks()
       if ($('segmentMode')) reliabilityPanel()
       break
     case 'conversion':
@@ -1096,6 +1097,8 @@ window.addEventListener('beforeunload', (e) => {
 setInterval(() => {
   updateHealth()
   refreshMonitor()
+  refreshChecks()
+  boardSignals()
   $('time').textContent = timer(performance.now() - started)
   $('clock').textContent = new Date().toLocaleTimeString()
   for (const [id, job] of active)

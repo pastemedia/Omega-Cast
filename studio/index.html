@@ -139,7 +139,9 @@
       <section id="board" class="panel">
         <h2>
           <b data-lucide="layers"></b>Scene multiview
-          <small>Click to preview</small><span class="grow"></span>
+          <small id="cueHint">Click to preview</small>
+          <button id="boardSignals" onclick="monitorPanel()" title="Broadcast monitor"></button>
+          <div id="miniLevels"></div><span class="grow"></span>
           <button onclick="keyPanel()">
             <b data-lucide="keyboard"></b>Shortcuts
           </button>
