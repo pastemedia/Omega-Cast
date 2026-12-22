@@ -251,6 +251,7 @@ function audioDesk() {
     'Audio Studio',
     '<div class="audioTools">' +
       btn('Routing', 'audioRoutes()') +
+      btn('Mix snapshots', 'snapshotDesk()') +
       btn('Broadcast mixes', 'productionAudio()', 'blue') +
       btn('Input check', 'inputChecks()') +
       btn('Headphones', 'headphonePanel()') +
@@ -299,7 +300,7 @@ function showBus(i) {
             0,
             120,
             1,
-            ref + '.trim.gain.value=this.value/100',
+            ref + '.trim.gain.cancelScheduledValues(0).value=this.value/100',
             '%',
           ) +
           deskSlider(
@@ -309,7 +310,7 @@ function showBus(i) {
             -100,
             100,
             1,
-            ref + '.pan.pan.value=this.value/100',
+            ref + '.pan.pan.cancelScheduledValues(0).value=this.value/100',
           ) +
           '</section>'
         )

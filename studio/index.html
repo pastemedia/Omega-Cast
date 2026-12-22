@@ -46,6 +46,7 @@
     <script defer src="recovery.js"></script>
     <link rel="stylesheet" href="console.css" />
     <script defer src="console.js"></script>
+    <script defer src="studio-panels.js"></script>
     <script defer src="outputs.js"></script>
   </head>
   <body>
@@ -217,6 +218,7 @@
         <div class="panel">
           <h2>
             <b data-lucide="clapperboard"></b>Scenes<span class="grow"></span
+            <button title="Detach scene cues" onclick="detachStudio(1)"><b data-lucide="panels-top-left"></b></button>
             ><button onclick="runner()" title="Show runner">
               <b data-lucide="list-ordered"></b></button
             ><button onclick="scene()" title="Add scene">
@@ -230,6 +232,7 @@
             <b data-lucide="audio-lines"></b>Audio Mixer<span
               class="grow"
             ></span
+            <button title="Detach mixer" onclick="detachStudio(0)"><b data-lucide="panels-top-left"></b></button>
             ><button onclick="mic()" title="Add microphone">
               <b data-lucide="mic"></b></button
             ><button id="studioMixer" onclick="audioDesk()" title="Audio Studio"><b data-lucide="audio-waveform"></b></button
@@ -261,6 +264,7 @@
       ><i></i
       ><button id="roomRecovery" title="Audience recovery · Ctrl+Shift+B blacks out audience walls" onclick="audienceRecoveryPanel()"><b data-lucide="shield"></b>Walls</button
       ><button id="presentTools" onclick="presentPanel()"><b data-lucide="presentation"></b>Present</button
+      ><button id="floatTools" aria-label="Studio panels" title="Detached studio panels" onclick="floatingTools()"><b data-lucide="panels-top-left"></b>Panels</button
       ><button id="liveTools" onclick="directorPanel()"><b data-lucide="sliders-horizontal"></b>Live tools</button
       ><button onclick="preflight()">
         <b data-lucide="clipboard-check"></b>Preflight</button

@@ -1,6 +1,24 @@
 'use strict'
 
-// Workstation choices and session posters never enter a show or a video frame.
+// Store compressed shelf art with the show. Only the source shelf reads the decoded copy.
+async function restorePosters(project) {
+  for (const [i,source] of project.sources.entries()) {
+    const data = source.poster
+    if (typeof data !== 'string' || data.length > 48000 || !/^UklGR[A-Za-z0-9+/=]+$/.test(data)) continue
+    const image = new Image()
+    image.src = 'data:image/webp;base64,' + data
+    try { await image.decode() } catch { continue }
+    if (project !== P) return
+    if (source !== P.sources[i] || source.poster !== data ||
+        image.naturalWidth !== 384 || image.naturalHeight !== 216) continue
+    sourcePosters.set(source,image)
+    const tile = $('src' + i)
+    if (tile) {
+      tile.dataset.poster = 'true'
+      tile.getContext('2d').drawImage(image,0,0)
+    }
+  }
+}
 const sourcePosters = new WeakMap()
 function isOperator() {
   return document.body.dataset.studio === 'operator'
@@ -66,7 +84,7 @@ function posterPanel() {
   const source = P.sources[i]
   if (!source || source.audio) return toast('Preview a visual source first')
   modal('Source thumbnail', '<p>' + esc(source.name) +
-    ' · Choose a local JPEG or PNG for the shelf. The picture lasts for this session. Multiview and outputs keep showing the live source.</p>' +
+    ' · Choose a local JPEG or PNG for the shelf. The resized picture is saved in your show. Multiview and outputs keep showing the live source.</p>' +
     '<input type="file" aria-label="Thumbnail image" id="posterFile" accept="image/jpeg,image/png">' +
     '<button id="clearPoster" class="blue">Use live thumbnail</button>')
   $('posterFile').onchange = async (e) => {
@@ -84,6 +102,15 @@ function posterPanel() {
         const scale = Math.max(384 / bitmap.width, 216 / bitmap.height)
         const w = bitmap.width * scale, h = bitmap.height * scale
         canvas.getContext('2d').drawImage(bitmap, (384-w)/2, (216-h)/2, w, h)
+        const poster = canvas.toDataURL('image/webp', .78).split(',')[1]
+        if (poster.length > 48000) return toast('Choose a less detailed picture')
+        const old = source.poster
+        source.poster = poster
+        try { storeShow() } catch {
+          if (old) source.poster = old
+          else delete source.poster
+          return toast('Show storage full · thumbnail unchanged')
+        }
         sourcePosters.set(source, canvas)
         home()
         render()
@@ -91,6 +118,7 @@ function posterPanel() {
     } catch { toast('Cannot read this picture') }
   }
   function clear() {
+    delete source.poster
     sourcePosters.delete(source)
     home()
     render()

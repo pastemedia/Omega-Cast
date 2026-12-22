@@ -35,6 +35,7 @@ sealed partial class Studio
         var occupied = new[] { audience, second, stage }.Any(p => p != port && p.Device == device);
         port.Device = device;
         if (occupied || Target(port) is not Screen screen) { port.Device = null; Send(new { type = "selected", role = port.Role, ok = false }); return; }
+        foreach (var panel in toolPanels.Values) KeepPanelOffOutputs(panel);
         var session = ++port.Session;
         try
         {

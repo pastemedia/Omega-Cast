@@ -1,4 +1,4 @@
-# Omega Cast RC51 · Operator workflow comparison
+# Omega Cast RC52 · Operator workflow comparison
 
 This review compares documented features with RC1 source behaviour. It does not benchmark encoding speed or rank competitors by reliability.
 
@@ -450,3 +450,13 @@ Subjective workflow rating increased from 8.7 to 8.8 out of 10 for automatic sel
 | ProPresenter booth operation | Editing tools competed with cues. Monitor focus hid the mixer | Operator mode keeps cue navigation, four-channel mixing and audience recovery in reach. Advanced brings the editing panels back |
 
 Subjective workflow score rose from 8.8/10 to 9.0/10. The first 720p pass put wall controls below the fold. Sizing the grid to the space left by the monitors and switcher kept them visible. Custom posters still last only for the session, the mode switch is a layout preference, and broadcast presets require manually provisioned endpoints. This score covers operation of the sample show. It does not measure platform acceptance or Windows reliability.
+
+## RC52 studio workflow review
+
+| Reference workflow | RC51 weakness | RC52 change |
+|---|---|---|
+| OBS Studio movable docks | Mixer and cues occupied the same workspace as the switcher | Separate mixer and cue windows can be placed on a spare operator display |
+| vMix bus control | Switching between prepared send and pan settings required manual edits | Two show-specific snapshots cover all fifteen sends, with a quarter-second ramp and undo |
+| ProPresenter presentation cues | Custom shelf art disappeared when the session closed | Each saved show carries compressed thumbnails. Detached cues preview even in direct-cut mode |
+
+Subjective workflow score moved from 9.0 to 9.1 out of 10. Review caught a delayed scene refresh and a wrapped Unmute label. The revised panels refresh on scene changes, reject stale requests and fit the mixer label at 440 pixels. The remaining limits include two snapshot slots, fixed panel types and no physical workstation qualification. The comparison is a feature review, not a head-to-head reliability test.

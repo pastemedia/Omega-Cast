@@ -51,6 +51,7 @@ sealed partial class Studio : Form
                 var core = view.CoreWebView2;
                 Configure(core);
                 core.WebMessageReceived += Receive;
+                core.NavigationStarting += (_, _) => CloseStudioPanels();
                 core.NewWindowRequested += (_, eventArgs) => eventArgs.Handled = true;
                 core.Settings.IsPasswordAutosaveEnabled = false;
                 core.Settings.IsGeneralAutofillEnabled = false;
@@ -193,6 +194,7 @@ sealed partial class Studio : Form
             id = msg.TryGetProperty("id", out var key) ? key.GetString()! : "";
             switch (Get("action"))
             {
+                case "studioPanel": await OpenStudioPanel(id, Get("session")); break;
                 case "guestView":
                     if (System.Text.RegularExpressions.Regex.IsMatch(id, @"\A[a-f0-9]{32}\z"))
                         Process.Start(new ProcessStartInfo("https://vdo.ninja/?view=" + id + "&cleanoutput") { UseShellExecute = true });

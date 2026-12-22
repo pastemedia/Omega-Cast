@@ -1,3 +1,21 @@
+# RC52 validation record
+
+Installer SHA-256
+
+`67d87ff2880f02b18a264c450ca330f3e6ac52cc6d86b350624dfed191f55a56`
+
+Test certificate
+
+`sha256 Fingerprint=F6:C4:EE:63:16:3A:87:00:B9:03:3B:30:04:DB:CF:B2:93:2B:A4:49:35:17:E9:6E:DE:94:D4:3F:99:8E:9A:84`
+
+- The test-signed installer passed extraction and payload comparison. Six Authenticode signatures verified against the temporary test certificate. Wine with simulated WebView2 registration installed RC51, upgraded it to RC52 and removed RC52. The native protocol and wire tests ran during the Windows cross-build.
+- The workspace, sports, replay, director, interface, hardware, audio, audio production and performance regression suites passed.
+- The RC52 suite verified a saved thumbnail through reload and clearing, two simulated panel windows, live fader and mute control, stale cue rejection, preview isolation in direct-cut mode, panel locking, saved snapshots, canceled recall, confirmed recall, undo and manual send adjustment. The earlier RC51 desktop layout and broadcast setup checks also passed.
+- Production routing and local primary retry with decoded RTMP backup passed.
+- The cross-build matched 1,048,576 scalar reference pixels and passed 112 upload layout cases.
+
+The UI tests used sample media and a simulated native bridge. Physical Windows devices, receiver timing, real account ingest and an extended endurance run remain unverified for this release.
+
 # RC51 validation record
 
 Installer SHA-256

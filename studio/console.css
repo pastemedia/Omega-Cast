@@ -87,3 +87,7 @@ body[data-studio="operator"] .track>svg {display:none}
 .multi #tiles .tile {grid-template-columns:minmax(0,1fr)}
 body.simple #studioMode {color:var(--red)}
 body.simple .sources h2::before {content:'DIRECT CUT';color:var(--red);font-size:11px}
+@media(max-width:1280px) {
+  #floatTools {font-size:0;gap:0}
+  #save {display:none}
+}

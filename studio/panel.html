@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Omega Cast</title>
+<style>
+*{box-sizing:border-box}
+body{color:#f3f6ff;background:#0b1019;font:14px "Segoe UI",sans-serif;margin:16px}
+header,section,button{display:flex;align-items:center;gap:10px}
+header{position:sticky;top:0;background:#0b1019;padding:12px 0;z-index:1}
+header img{width:32px}
+strong{font-size:18px;letter-spacing:-.4px}
+small{margin-left:auto;color:#9fc8fc}
+fieldset{border:none;padding:0;margin:0;min-width:0}
+fieldset:disabled{opacity:.55}
+section,button{color:inherit;font:inherit;font-weight:600;background:#182231;border:1px solid #303d51;border-radius:12px;padding:12px;width:100%;margin-bottom:9px;text-align:left;overflow-wrap:anywhere}
+button{cursor:pointer}
+button:hover{background:#253851}
+button:focus-visible{outline:2px solid #84b8ff}
+section button{width:86px;flex-shrink:0;white-space:nowrap;padding:11px 6px;justify-content:center;background:#27364a;margin:0}
+div{flex:1;min-width:0}
+input{width:100%;margin:10px 0 0;accent-color:#4599ff}
+output{float:right;color:#b1c6e6;font-variant-numeric:tabular-nums}
+i,b{display:block;height:6px;border-radius:4px}
+i{background:#344155;margin-top:10px}
+b{background:linear-gradient(90deg,#32db97 65%,#ffd269 86%,#ff505f)}
+button[aria-pressed=true],.pgm{border-color:#ff6271;color:#ff98a0;background:#431e2b}
+.pvw{border-color:#38c99b;color:#65e7ba}
+p{color:#b6c2d6;line-height:1.4;font-size:13px}
+@media(max-height:505px){section{padding:9px;margin-bottom:7px}header{padding-top:0}}
+</style>
+<script defer src="panel.js"></script>
+</head>
+<body>
+<header><img alt="" src="assets/cast.svg"><strong></strong><small role="status">Connecting</small></header>
+<fieldset disabled></fieldset><p></p>
+</body>
+</html>

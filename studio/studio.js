@@ -209,6 +209,8 @@ async function load(p) {
   scenePage = 0
   media = []
   P = p
+  previousMix = null
+  restorePosters(p)
   $('sourceFind').value = $('sourceGroup').value = ''
   $('cards').scrollLeft = 0
   normalizeMaps()
@@ -339,6 +341,7 @@ function render() {
       .join('') || btn('Add Source', 'addSource()')
   $('format').textContent = '1080p · ' + P.fps + ' fps'
   decorateCards()
+  panelLinks[1]()
   watchThumbnails()
   renderBoard()
   routes()

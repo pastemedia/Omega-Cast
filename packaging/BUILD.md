@@ -25,7 +25,7 @@ The build publishes the .NET host, native renderer and hardware worker, stages t
 
 ## Authenticode
 
-Install OpenSSL and osslsigncode 2.9. The default build creates a temporary self-signed test certificate valid for 90 days, uses SHA-256 Authenticode on the host, renderer, hardware worker, NSIS uninstaller and final installer, and verifies each against that certificate. The private key is discarded on exit. The public certificate is copied to deliverables/RC51-test.pem. Test signatures lack a trusted chain and timestamp. Never install this certificate as a trust anchor. Use the release checksum to check a downloaded installer.
+Install OpenSSL and osslsigncode 2.9. The default build creates a temporary self-signed test certificate valid for 90 days, uses SHA-256 Authenticode on the host, renderer, hardware worker, NSIS uninstaller and final installer, and verifies each against that certificate. The private key is discarded on exit. The public certificate is copied to deliverables/RC52-test.pem. Test signatures lack a trusted chain and timestamp. Never install this certificate as a trust anchor. Use the release checksum to check a downloaded installer.
 
 For a publisher build set SIGN_MODE=publisher, SIGN_PFX to a protected certificate bundle with chain, SIGN_PASSWORD_FILE to a protected password file, and SIGN_TSA to an HTTPS RFC 3161 timestamp service. Use a secured build environment with a CA store suitable for verifying the signer and timestamp. The script stops if signing or verification fails. Do not commit credentials or put secrets in shell arguments. Hardware or cloud signing providers that require their own signing tool need a provider-specific adapter in sign.sh. Verify on clean Windows with SignTool verify /pa /all /v on each first-party binary. Confirm the intended publisher and timestamp before publishing. This branch has only been exercised with a test certificate.
 
@@ -245,3 +245,15 @@ Run `node tests/production.cjs` for simulated ranking and encoder failure. Run `
 ## RC51 studio checks
 
 Run `node tests/studio51.cjs` with Playwright and Chromium. Set `CHROME` for another Chromium executable and optionally point `SHOTS` to an existing screenshot directory. Tests use the bundled sample show, a simulated host and placeholder destinations. The start confirmation is dismissed. Check the same layouts at Windows display scaling settings on the intended workstation before a live show.
+
+## RC52 panel and audio bench
+
+Run `node tests/studio52.cjs` with the RC51 browser prerequisites. The test opens two more Chromium pages in the same context and uses the studio session identifier. It tests the UI message path. It does not launch Windows tool windows.
+
+On the target Windows 11 x64 workstation, record the GPU and driver, WebView2 version, audio interface, output cards, display scaling and sample rate. Use a private test show, a downstream monitor and a physical blackout switch. Retain a copy of the exported diagnostics before and after each run.
+
+1. Start with three extended displays. Detach the mixer and scene cues to the spare operator screen. Check mute, fader, and keyboard focus at 100%, 125% and 150% scaling. Open a studio dialog. Verify both panels lock, then unlock when it closes. Close and reopen each window.
+2. Put a recognizable test pattern on the audience output. Verify the tool panels minimize when moved onto a reserved output and when their display becomes reserved. Check an actual receiver during the move. A visible desktop or control window fails the run.
+3. Feed a left/right identification signal into Media. Save A with centered pan, B with the Live B media send reduced and panned left. Record both receiver feeds while switching A/B and undoing. Check the 250 ms ramp, unchanged Live A, master mute, and isolation of disabled routes. Check for clicks and sync drift.
+4. Import a JPEG thumbnail, export the show and open it on a second computer. Confirm only the source shelf uses the thumbnail. Check Preview, Program, LED and an independent recording against the original source.
+5. Use Performance to test GPU sharing while idle. Run the intended NDI or SDI sources, encoder and audience routes with panels open. Check the receiver after cable loss and reconnection. Archive the diagnostics, duration, dropped frame counts, receiver A/V offset and observed recovery time. Record untested devices explicitly.
