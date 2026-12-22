@@ -59,6 +59,13 @@ function message(data) {native.dispatchEvent(new MessageEvent('message',{data}))
   health.packets=[30,12]
   health.tick(1000,false)
   assert.equal(health.fps,12)
+  assert.deepEqual([...health.rates],[30,12])
+  const switched=run('new ReplayHealth(2,0)')
+  switched.packets=[30,10]
+  switched.tick(1000,false)
+  switched.packets=[30,40]
+  switched.tick(2000,false)
+  assert.equal(switched.fps,0)
   assert.equal(health.target,30)
   for(let i=0;i<3;i++) health.blocked()
   health.packets=[60,42]

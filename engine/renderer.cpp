@@ -10,6 +10,7 @@
 #include <cstring>
 #include "protocol.h"
 #include "upload.h"
+#include "texture_probe.h"
 #include "safety.h"
 using Microsoft::WRL::ComPtr;
 using namespace Cast;
@@ -223,6 +224,7 @@ LRESULT CALLBACK windowProc(HWND window,UINT msg,WPARAM w,LPARAM l){
     return DefWindowProcW(window,msg,w,l);
 }
 int wmain(int argc,wchar_t** argv){
+    if(argc==2 && !wcscmp(argv[1],L"--check-sharing"))return textureProbe();
     if(argc==2 && !wcscmp(argv[1],L"--check-shaders")){
         for(auto name:{"vs","ps"}){
             ComPtr<ID3DBlob> code,errors;

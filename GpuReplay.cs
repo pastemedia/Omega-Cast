@@ -7,7 +7,7 @@ using System.Runtime.InteropServices;
 sealed class GpuReplay : IDisposable
 {
     readonly Process child;
-    readonly byte[] frame = new byte[1920 * 1080 * 4];
+    const int FrameBytes = 1920 * 1080 * 4;
     readonly byte[] header = new byte[32];
     long next;
     readonly bool av1;
@@ -35,13 +35,14 @@ sealed class GpuReplay : IDisposable
         try
         {
             // Reject unavailable devices, delayed output and non-keyframe GOPs.
-            Exchange();
-            Array.Fill(frame,(byte)128);
-            Exchange();
+            var probe=new byte[FrameBytes];
+            Exchange(probe);
+            Array.Fill(probe,(byte)128);
+            Exchange(probe);
         }
         catch {Dispose();throw;}
     }
-    int Exchange()
+    int Exchange(Span<byte> frame)
     {
         using var timeout=new System.Threading.Timer(_=>Stop(),null,next<2?4000:1800,Timeout.Infinite);
         var input=child.StandardInput.BaseStream;
@@ -62,10 +63,10 @@ sealed class GpuReplay : IDisposable
         int size=BinaryPrimitives.ReadInt32LittleEndian(header);
         if (size<10 || size>frame.Length || BinaryPrimitives.ReadInt64LittleEndian(header.AsSpan(4))!=next++)
             throw new InvalidDataException("Invalid frame size or timestamp");
-        output.ReadExactly(frame,0,size);
+        output.ReadExactly(frame[..size]);
         if (av1)
         {
-            var config=CheckAv1(frame.AsSpan(0,size));
+            var config=CheckAv1(frame[..size]);
             Configuration ??= config;
             if (!Configuration.AsSpan().SequenceEqual(config)) throw new InvalidDataException("AV1 format changed");
         }
@@ -114,12 +115,12 @@ sealed class GpuReplay : IDisposable
         if(!picture || config==null) throw new InvalidDataException("Incomplete AV1 frame");
         return config;
     }
-    public int Encode(IntPtr memory)
+    // The host pins ownership of this exact-sized WebView mapping until
+    // Exchange returns. Read the reply only after the input write completes.
+    public unsafe int Encode(IntPtr memory)
     {
-        Marshal.Copy(memory,frame,0,frame.Length);
-        int count=Exchange();
-        Marshal.Copy(frame,0,memory,count);
-        return count;
+        if (memory==IntPtr.Zero) throw new ArgumentNullException(nameof(memory));
+        return Exchange(new Span<byte>(memory.ToPointer(),FrameBytes));
     }
     void Stop()
     {

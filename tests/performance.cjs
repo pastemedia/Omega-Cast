@@ -281,6 +281,14 @@ const { chromium } = require('playwright'),
     assert.match(await p.innerText('#previewStatus'), /Economy selected/)
     await p.selectOption('#previewMode','0')
     assert.equal(await run('previewMode'),0)
+    assert.match(await p.innerText('#replayBoard'), /Arm Full HD/)
+    assert.match(await run('sharingText(12)'), /unavailable/)
+    assert.match(await run('sharingText(0)'), /Six 1080p/)
+    const rates=await run(`replayChannels({clip:{},views:[{direct:true},{}],
+      rec:{health:{rates:[29.93,12.04],packets:[310,126]},
+      videos:[{encodeQueueSize:0},{encodeQueueSize:1,latency:48.2}]}})`)
+    assert.deepEqual(rates.map(v=>v.fps),[29.9,12])
+    assert.equal(rates[1].latencyMs,48)
     await p.locator('#panel').screenshot({ path: '/tmp/performance24.png' })
     assert.deepEqual(errors, [])
     console.log('Performance history, latch, release and redaction passed')

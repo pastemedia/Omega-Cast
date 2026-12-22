@@ -329,7 +329,8 @@ window.addEventListener('error', () => faultCount++)
 window.addEventListener('unhandledrejection', () => faultCount++)
 function diagnosticReport() {
   return {
-    release: 'RC48',
+    release: 'RC49',
+    textureSharing: sharingTest,
     displays: displayHealth(),
     performance: performanceHistory.slice(),
     time: new Date().toISOString(),

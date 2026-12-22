@@ -76,6 +76,18 @@ sealed partial class Studio
             Send(new {type="replayPacket",id,bytes=0,reason=ex is InvalidDataException ? "Unsupported encoder output" : "Device startup failed"});
         }
     }
+    async Task EncodeReplayBatch(string[] ids,bool key)
+    {
+        // Validate the whole group on the UI thread before starting workers.
+        if (ids.Distinct().Count()!=ids.Length ||
+            ids.Any(id=>!replaySlots.TryGetValue(id,out var slot) || slot.Busy || slot.Closing))
+        {
+            foreach (var id in ids.Distinct())
+                Send(new {type="replayPacket",id,bytes=0,reason="Replay group unavailable"});
+            return;
+        }
+        await Task.WhenAll(ids.Select(id=>EncodeReplayFrame(id,key)));
+    }
     async Task EncodeReplayFrame(string id, bool key)
     {
         if (!replaySlots.TryGetValue(id,out var slot) || slot.Busy) return;

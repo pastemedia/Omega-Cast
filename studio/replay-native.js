@@ -29,15 +29,18 @@ class NativeReplayVideo {
   }
   get encodeQueueSize() {return this.pending?1:0}
   submit(canvas,timestamp,key) {
+    this.prepare(canvas,timestamp,key,true).catch(e=>this.fail(e))
+  }
+  prepare(canvas,timestamp,key,single=false) {
     if (!this.memory || this.pending) throw Error('Replay encoder busy')
     this.began=performance.now()
     this.timestamp=timestamp
     this.requestKey=key
     this.pending=new Promise(resolve=>{this.done=resolve})
     this.watch()
-    this.transfer(canvas,key).catch(e=>this.fail(e))
+    return this.transfer(canvas,single)
   }
-  async transfer(canvas,key) {
+  async transfer(canvas,single) {
     const dest=new Uint8Array(this.memory)
     if (this.direct!==false && typeof VideoFrame==='function') {
       let frame
@@ -64,7 +67,7 @@ class NativeReplayVideo {
     }
     if (this.state==='closed') return
     if (!this.direct) dest.set(canvas.getContext('2d').getImageData(0,0,1920,1080).data)
-    post('replayEncode',this.id,{key})
+    if (single) post('replayEncode',this.id,{key:this.requestKey})
   }
   packet(bytes,reason) {
     if (!this.pending || !Number.isInteger(bytes) || !bytes ||
@@ -111,3 +114,15 @@ native?.addEventListener('message',({data})=>{
   if (data.type==='info') nativeReplayAvailable=!!data.replayNative
   if (data.type==='replayPacket') replaySlots.get(data.id)?.packet(data.bytes,data.reason)
 })
+
+// Snapshot every input synchronously before Program receives graphics.
+// Dispatch only after all asynchronous copies have completed successfully.
+function submitReplayBatch(videos,inputs,timestamp,key) {
+  const ids=videos.map(v=>v.id)
+  Promise.all(videos.map((v,i)=>v.prepare(inputs[i],timestamp,key))).then(()=>{
+    if (videos.some(v=>v.state==='closed')) return
+    post('replayBatch',ids[0],{ids,key})
+  }).catch(e=>{
+    for (const video of videos) video.fail(e)
+  })
+}

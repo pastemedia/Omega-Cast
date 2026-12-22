@@ -5,23 +5,25 @@
 class ReplayHealth {
   constructor(count,now) {
     this.packets=Array(count).fill(0)
+    this.previous=Array(count).fill(0)
+    this.rates=Array(count).fill(null)
     this.start=this.since=now
-    this.base=this.skips=this.busy=this.bad=this.good=0
+    this.skips=this.busy=this.bad=this.good=0
     this.target=30
     this.fps=null
   }
   tick(now,limited) {
     const elapsed=now-this.since
     if (elapsed<1000) return
-    const total=Math.min(...this.packets)
-    this.fps=(total-this.base)*1000/elapsed
+    this.rates=this.packets.map((count,i)=>(count-this.previous[i])*1000/elapsed)
+    this.previous=this.packets.slice()
+    this.fps=Math.min(...this.rates)
     const pressure=limited || this.busy>=3 || this.fps<this.target*.68
     this.bad=pressure?this.bad+1:0
     this.good=!pressure && this.fps>=this.target*.88?this.good+1:0
     if (this.bad>=2) this.target=15
     if (this.good>=4) this.target=30
     this.since=now
-    this.base=total
     this.busy=0
   }
   blocked() {this.skips++;this.busy++}

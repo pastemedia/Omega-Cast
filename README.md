@@ -1,10 +1,10 @@
-# Omega Cast 0.2.0 RC48 · Windows 11 x64
+# Omega Cast 0.2.0 RC49 · Windows 11 x64
 
 Omega Cast is a Windows studio for LED walls, camera switching, recording and simultaneous landscape and portrait live streams.
 
 **Test-signed prerelease. Windows cannot verify the publisher.**
 
-**[Download the RC48 Windows installer](https://github.com/pastemedia/Omega-Cast/releases/download/v0.2.0-rc.48/Omega-Cast-Setup-RC48-x64.exe)** · [Release notes and checksum](https://github.com/pastemedia/Omega-Cast/releases/tag/v0.2.0-rc.48) · [Comparison](packaging/COMPARISON.md) · [Validation](packaging/VALIDATION.md) · [Build guide](packaging/BUILD.md)
+**[Download the RC49 Windows installer](https://github.com/pastemedia/Omega-Cast/releases/download/v0.2.0-rc.49/Omega-Cast-Setup-RC49-x64.exe)** · [Release notes and checksum](https://github.com/pastemedia/Omega-Cast/releases/tag/v0.2.0-rc.49) · [Comparison](packaging/COMPARISON.md) · [Validation](packaging/VALIDATION.md) · [Build guide](packaging/BUILD.md)
 
 ![Omega Cast Studio](docs/studio.png)
 
@@ -12,11 +12,15 @@ This release candidate is for controlled rehearsals. Keep an independent hardwar
 
 ## Install
 
-1. Open Omega-Cast-Setup-RC48-x64.exe on a Windows 11 x64 computer with at least 3 GB free space. Close the old studio first. Setup is per user. It contains the .NET 10 runtime, Microsoft WebView2 x64 offline installer, FFmpeg 9.1, OmegaRenderer and the entire studio. Existing suitable WebView2 installations are reused. Windows provides Direct3D 11 and the graphics drivers. No separate package download is required.
-2. Launch Omega Cast from Start and open Preflight. For the first rehearsal use the sample project, no network, and an extended display without an audience. RC48 uses a self-signed Authenticode test certificate. Windows cannot confirm the publisher. Do not install the test certificate in any trust store. Observe your Windows security policies.
+1. Open Omega-Cast-Setup-RC49-x64.exe on a Windows 11 x64 computer with at least 3 GB free space. Close the old studio first. Setup is per user. It contains the .NET 10 runtime, Microsoft WebView2 x64 offline installer, FFmpeg 9.1, OmegaRenderer and the entire studio. Existing suitable WebView2 installations are reused. Windows provides Direct3D 11 and the graphics drivers. No separate package download is required.
+2. Launch Omega Cast from Start and open Preflight. For the first rehearsal use the sample project, no network, and an extended display without an audience. RC49 uses a self-signed Authenticode test certificate. Windows cannot confirm the publisher. Do not install the test certificate in any trust store. Observe your Windows security policies.
 3. Uninstall via Settings → Apps. The previous portable preview, if present, is a separate copy. Uninstall keeps project state in %LOCALAPPDATA%\OmegaCast, your recordings, Windows credentials and the shared Microsoft WebView2 runtime. Forget saved keys in Go Live or Windows Credential Manager before decommissioning a machine.
 
-## RC48 rehearsal checks
+## RC49 rehearsal checks
+
+Before starting a broadcast or replay capture, open **Performance → Test GPU sharing**. The Windows renderer tries six alternating colors on a shared 1080p texture using two Direct3D devices on the default adapter. A pass confirms that specific transfer only. Replay still uses shared system memory and an FFmpeg pipe for hardware encoding.
+
+Choose Program and up to two replay angles. Select a native encoder, arm Full HD replay and reopen **Performance**. Compare the frame rate, queued frames, last native frame latency and input path for each view. Amber rates are below 90% of the current target. Check the receiver separately. Export the diagnostic report to retain per-view measurements and the latest sharing test result.
 
 Connect Wall A to an extended monitor and follow Program with mapping off. Switch between images, videos or cameras with Fade, Wipe or Barn doors. On a hardware Direct3D device, the renderer can retain both textures and refresh only layers that change. Check the **Wall A D3D mix submissions** counter in Performance. It counts submissions, not confirmed presents. Keying, live graphics, open LED previews, multiview, software rendering and pairs exceeding the shared buffer use the canvas path. Single-image fades require an untitled incoming source.
 

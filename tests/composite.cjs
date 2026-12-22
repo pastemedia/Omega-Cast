@@ -15,7 +15,7 @@ const context={fillRect(){},clearRect(){},getImageData(){
   return {data:new Uint8Array(64*64*4).fill(++reads)}
 }}
 const env=vm.createContext({
-  HTMLVideoElement,HTMLImageElement,revision:1,splitScene:()=>false,cameraLook:()=>null,
+  HTMLVideoElement,HTMLImageElement,native:null,revision:1,splitScene:()=>false,cameraLook:()=>null,
   media:[new HTMLImageElement('a'),new HTMLImageElement('b')],paint(){},
   P:{scenes:[{src:0},{src:1}],sources:[{},{}],program:0,wall:-1,maps:[{}]},
   wallMode:'Live',performance:{now:()=>now},led:{width:64,height:64,getContext:()=>context},

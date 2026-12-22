@@ -1,3 +1,39 @@
+# RC49 validation record
+
+Installer SHA-256
+
+`86f114c27ca3ce951ba6a76a84d3bffb0e006e423233b9098d7fc3e8290e5567`
+
+Test certificate
+
+`sha256 Fingerprint=D8:52:0D:52:6D:39:0C:84:AB:ED:C7:BA:BA:6D:B1:41:CD:57:28:AA:A3:37:9D:4F:20:20:8E:C2:7A:A2:2D:CC`
+
+- The test-signed installer passed extraction and payload comparison. Six Authenticode signatures verified against the temporary test certificate. Wine with simulated WebView2 registration installed RC48, upgraded it to RC49 and removed RC49. The native protocol and wire tests ran during the Windows cross-build.
+- The workspace, sports, replay, director, interface, hardware, audio, audio production and performance regression suites passed.
+- The software transport decoded 12 VP9 and 12 AV1 frames. Chromium cued an AV1 clip from the software fixture and FFmpeg decoded the exported 1080p WebM with Opus. The simulated bridge tested NVIDIA mid-recording failure, fresh CPU capture, and Intel and AMD startup rejection. These checks do not establish performance with the physical devices.
+- All 112 texture upload layout cases passed, including alignment, driver padding, software fallback and guard bytes. The native Direct3D renderer cross-compiled. No physical display or GPU timings were available.
+- The browser batch test held the first two completed copies until the third arrived, published one group with a common timestamp, accepted packets out of order and released pending mappings safely during shutdown. A .NET harness used pinned buffers and three simultaneous FFmpeg software VP9 encoders. It rejected a missing slot and returned 12 packets with distinct pictures across views. Physical multicamera hardware and vendor GPU drivers were unavailable.
+- Wine on a virtual display passed ten Direct3D compositor pixel checks and compiled the production shaders. The two-device texture probe returned code 12, indicating that the shared texture or keyed mutex was unavailable. A successful sharing transfer still needs a physical Windows adapter. The probe is isolated from the live replay path.
+- RC49 sends a single bridge command per native multicamera picture group. The FFmpeg transport no longer retains a managed 8,294,400-byte frame array per angle or explicitly copies a whole input through Marshal.Copy. Startup still uses a temporary probe array. Process memory consumption and end-to-end throughput gains were not measured.
+
+The two-hour soak in the preceding record was run on RC48. It was not repeated on RC49.
+
+- Chromium kept all three video encoder instances across a cut. The test checked adjacent segment offsets, saved a frame range on an alternate view, reloaded, verified the in point and watched a take return live. FFmpeg decoded six exported files and checked dimensions, opening keyframes, distinct sample pictures, audio and frame timing within each set.
+
+3 unique angles, identical PCM and timestamps, 9 frames, 1.8 fps
+3 unique angles, identical PCM and timestamps, 19 frames, 4.0 fps
+
+Three separate Program-only recordings checked with a synthetic flash and tone. Positive offset means that audio followed the flash.
+
+1920x1080 VP8, stereo 48 kHz Opus. Flash 1.053s, tone 1.056s, audio offset +2.6 ms
+Last packet separation 14.0 ms, 11.9 fps
+1920x1080 VP8, stereo 48 kHz Opus. Flash 1.152s, tone 1.176s, audio offset +23.7 ms
+Last packet separation 49.0 ms, 8.7 fps
+1920x1080 VP8, stereo 48 kHz Opus. Flash 0.970s, tone 0.954s, audio offset -15.7 ms
+Last packet separation 60.0 ms, 8.6 fps
+
+The flash and multicamera tests used sample scenes, Chromium on a virtual Linux host and automatic encoder selection. They cannot verify Windows GPU acceleration, moving camera synchronization, frame-exact playout, uninterrupted long recordings or performance on real broadcast hardware. Use the installer for controlled rehearsals only.
+
 # RC48 validation record
 
 Installer SHA-256

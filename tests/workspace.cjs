@@ -99,7 +99,7 @@ const { chromium } = require('playwright'),
     await click('Export diagnostics')
     const report = fs.readFileSync(await (await pending).path(), 'utf8')
     assert(!report.includes('secret123') && !report.includes('Private show'))
-    assert.equal(JSON.parse(report).release, 'RC48')
+    assert.equal(JSON.parse(report).release, 'RC49')
     await run("home();localStorage.cast='corrupt'")
     await p.reload()
     await p.waitForFunction('media.length===6&&media.every(m=>m.naturalWidth)')

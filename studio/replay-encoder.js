@@ -147,7 +147,9 @@ class ReplayEncoder {
     if (!this.canSubmit(ms)) return false
     const begin=this.last<0 ? this.current.begin : ms-Math.min(65,Math.floor((ms-this.last)/2))
     const keyFrame=this.last<0 || ms-this.key>=2000
-    this.videos.forEach((video,i)=>{
+    if (this.native && this.videos.length>1)
+      submitReplayBatch(this.videos,canvases,begin*1000,keyFrame)
+    else this.videos.forEach((video,i)=>{
       if (this.native) return video.submit(canvases[i],begin*1000,keyFrame)
       const frame=new VideoFrame(canvases[i],{timestamp:begin*1000,alpha:'discard'})
       try {video.encode(frame,{keyFrame})} finally {frame.close()}

@@ -149,6 +149,38 @@ sealed partial class Studio : Form
         free = FreeSpace(),
         screens = Screen.AllScreens.Where(s => s.DeviceName != Screen.FromControl(this).DeviceName).Select(s => new { id = s.DeviceName, w = s.Bounds.Width, h = s.Bounds.Height })
     });
+    bool checkingSharing;
+    async Task CheckTextureSharing()
+    {
+        if (checkingSharing) return;
+        checkingSharing=true;
+        int result=-1;
+        try
+        {
+            var start=new ProcessStartInfo(Path.Combine(AppContext.BaseDirectory,"OmegaRenderer.exe"))
+            {
+                UseShellExecute=false,CreateNoWindow=true,Arguments="--check-sharing"
+            };
+            using var child=Process.Start(start) ?? throw new InvalidOperationException();
+            using var limit=new CancellationTokenSource(TimeSpan.FromSeconds(10));
+            try
+            {
+                await child.WaitForExitAsync(limit.Token);
+                result=child.ExitCode;
+            }
+            catch (OperationCanceledException)
+            {
+                if (!child.HasExited) child.Kill();
+                result=-2;
+            }
+        }
+        catch (Exception e) when (e is InvalidOperationException or System.ComponentModel.Win32Exception or IOException)
+        {
+            result=-1;
+        }
+        finally { checkingSharing=false; }
+        Send(new {type="sharingResult",result});
+    }
     async void Receive(object? sender, CoreWebView2WebMessageReceivedEventArgs e)
     {
         if (recoveringStudio || e.Source != Origin + "index.html") return;
@@ -166,10 +198,17 @@ sealed partial class Studio : Form
                         Process.Start(new ProcessStartInfo("https://vdo.ninja/?view=" + id + "&cleanoutput") { UseShellExecute = true });
                     break;
                 case "replayOpen": await OpenReplaySlot(id, Get("backend")); break;
+                case "replayBatch":
+                    var ids=msg.GetProperty("ids");
+                    if (ids.ValueKind==JsonValueKind.Array && ids.GetArrayLength() is 2 or 3)
+                        await EncodeReplayBatch(ids.EnumerateArray().Select(v=>v.GetString()??"").ToArray(),
+                            msg.GetProperty("key").GetBoolean());
+                    break;
                 case "replayEncode": await EncodeReplayFrame(id,msg.GetProperty("key").GetBoolean()); break;
                 case "replayClose": StopReplaySlot(id); break;
                 case "diskReplayBusy": diskReplayBusy = id == "busy"; break;
                 case "info": Info(); break;
+                case "checkSharing": await CheckTextureSharing(); break;
                 case "hardwareScan": await ScanHardware(); break;
                 case "hardwareOpen": await OpenHardware(id, msg); break;
                 case "hardwareStop": CloseHardware(id); break;

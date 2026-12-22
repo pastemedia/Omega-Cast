@@ -1,4 +1,4 @@
-# Omega Cast RC48 · Operator workflow comparison
+# Omega Cast RC49 · Operator workflow comparison
 
 This review compares documented features with RC1 source behaviour. It does not benchmark encoding speed or rank competitors by reliability.
 
@@ -419,3 +419,13 @@ Subjective score for the specific rendering, replay and rehearsal workflow rose 
 The targeted comparison covers operator workflows. No competitor was timed on this host. The three-angle sample results overlap RC47, so the tests support reduced copying but do not establish a frame-rate gain.
 
 Subjective workflow score rose from 8.5 to 8.6 out of 10. The independent layer updates, reduced staging and two-hour local continuity result support a small increase. Physical GPU performance and sustained multicamera cadence remain the main limitations.
+
+## RC49 workflow review
+
+| Reference | RC48 limitation | RC49 change | Remaining check |
+|---|---|---|---|
+| vMix multicamera replay | Separate bridge calls per view | One ordered submission after all inputs are ready, concurrent native workers | Frame cadence on physical cameras |
+| OBS Studio diagnostics | A changing slowest view could hide a stalled camera | Per-view rates, queue depth and last native frame latency in Performance and exported samples | Sustained rates under full show load |
+| ProPresenter output rehearsal | No default-adapter sharing check | Two-device Direct3D texture test with synchronization and pixel verification | Repeat on Windows hardware and verify scanout |
+
+Subjective workflow score increased from 8.6 to 8.7 out of 10 for the per-view diagnostics and synchronized native submission. The sample three-angle frame rate remains low. The GPU sharing check is separate from the system-memory replay transport. No competitor speed comparison was performed.

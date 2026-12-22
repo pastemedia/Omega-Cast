@@ -160,6 +160,7 @@ function recordPerformance(fps, now = Date.now(), intervalMs = null) {
   const sample = {
     outputs,
     availableMiB: machine?.availableMiB ?? null,
+    replayChannels: replayChannels(hd.capture),
     replayFps: hd.capture?.rec?.health?.fps ?? null,
     replayTarget: hd.capture?.rec?.health?.target ?? null,
     wallMix: stats.mixFrames || 0,
@@ -271,7 +272,70 @@ function productionCheck(data) {
     return 'Awaiting 30 consecutive samples with encoder reports'
   return 'Output reports stable for 30 samples · Verify the receiver separately'
 }
+// Export only numeric channel data, never source labels or device names.
+let sharingTest=null, sharingTimeout
+function sharingText(code) {
+  if (code===0) return 'Six 1080p texture transfers verified between two Direct3D devices'
+  if (code===null) return 'Checking the default adapter…'
+  if (code===10 || code===11) return 'Two hardware Direct3D devices unavailable'
+  if (code===12) return 'Shared texture or keyed mutex unavailable'
+  if (code===14 || code===-2) return 'Texture sharing timed out or lost synchronization'
+  if (code===13 || code===15 || code===16) return 'Texture readback failed'
+  return 'Renderer check unavailable'
+}
+function checkSharing() {
+  if (!native || sharingTest?.code===null) return
+  sharingTest={code:null,time:Date.now()}
+  sharingTimeout=setTimeout(()=>finishSharing(-2),12000)
+  refreshReplayBoard()
+  post('checkSharing')
+}
+function finishSharing(code) {
+  if (sharingTest?.code!==null || !Number.isInteger(code)) return
+  clearTimeout(sharingTimeout)
+  sharingTest={code,time:Date.now()}
+  refreshReplayBoard()
+}
+native?.addEventListener('message',({data})=>{
+  if (data.type==='sharingResult') finishSharing(data.result)
+})
+function replayChannels(cap) {
+  if (!cap?.clip || !cap.rec?.health) return []
+  const {health,videos}=cap.rec
+  return videos.map((v,i)=>({
+    fps:health.rates[i]==null?null:Math.round(health.rates[i]*10)/10,
+    packets:health.packets[i],queue:v.encodeQueueSize,
+    latencyMs:Number.isFinite(v.latency)?Math.round(v.latency):null,
+    direct:!!cap.views[i].direct
+  }))
+}
+function refreshReplayBoard() {
+  const panel=$('replayBoard')
+  if (!panel) return
+  const cap=hd.capture, channels=replayChannels(cap)
+  const sharing=$('sharingStatus')
+  sharing.textContent=sharingTest?sharingText(sharingTest.code):
+    native?'Run before rehearsal. The test uses synthetic pictures on the default adapter.':'Requires the Windows desktop app.'
+  $('sharingRun').disabled=!native || sharingTest?.code===null || !!cap || active.size>0
+  if (!channels.length) {
+    panel.textContent='Arm Full HD replay to compare Program and camera delivery.'
+    return
+  }
+  const health=cap.rec.health
+  const rows=channels.map((v,i)=>{
+    const fps=v.fps==null?'…':v.fps.toFixed(1)
+    const color=v.fps==null?'inherit':v.fps<health.target*.9?'#ffbf68':'#63e7b4'
+    return '<tr><td>'+(i?'Angle '+i:'Program')+'</td><td style="color:'+color+'">'+fps+
+      '</td><td>'+v.queue+'</td><td>'+(v.latencyMs==null?'—':v.latencyMs+' ms')+
+      '</td><td>'+(v.direct?'Direct':'Canvas')+'</td></tr>'
+  })
+  panel.innerHTML='<strong>'+esc(cap.encoderLabel)+' · Target '+health.target+' fps · '+health.skips+
+    ' busy skips</strong><table style="width:100%;text-align:left;font-variant-numeric:tabular-nums"><thead><tr>'+
+    '<th>View</th><th>fps</th><th>Queue</th><th>Last native frame</th><th>Input</th></tr></thead><tbody>'+
+    rows.join('')+'</tbody></table>'
+}
 function refreshPerformance() {
+  refreshReplayBoard()
   if (!$('performanceSummary')) return
   showPreviewStatus()
   const data = performanceHistory,
@@ -373,6 +437,7 @@ function performancePanel() {
     'Performance · Last five minutes',
     '<div class="directorReadout" id="performanceSummary">Collecting samples…</div>' +
       '<p class="notice" id="productionCheck"></p>' +
+      '<section><div id="replayBoard"></div><div class="row"><button id="sharingRun" onclick="checkSharing()">Test GPU sharing</button><small id="sharingStatus"></small></div></section>' +
       '<section id="frameHealth"><strong id="frameCost"></strong><p id="frameLoss"></p>' +
       '<div id="phaseCosts"></div><small>Bars show average main-thread time. P95 covers 95% of measured frames. Timings exclude GPU completion and platform delivery.</small>' +
       '<p id="frameAdvice" class="notice" hidden></p></section><strong id="recentLoss"></strong><div id="outputLoss"></div>' +
