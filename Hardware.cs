@@ -6,6 +6,7 @@ using System.Text.Json;
 
 sealed partial class Studio
 {
+    static readonly string[] ScanFailure = ["Scan failed. Check driver installation."];
     sealed class HardwareRoute(Process child, CoreWebView2SharedBuffer buffer)
     {
         public readonly Process Child = child;
@@ -43,7 +44,7 @@ sealed partial class Studio
         catch
         {
             try { process.Kill(); } catch { }
-            if (scanner == process) Send(new { type = "hardwareList", lines = new[] { "Scan failed. Check driver installation." } });
+            if (scanner == process) Send(new { type = "hardwareList", lines = ScanFailure });
         }
         finally { if (scanner == process) scanner = null; }
     }
@@ -58,14 +59,14 @@ sealed partial class Studio
             if (id is not ("ndiIn" or "ndiOut" or "sdiIn" or "sdiOut") ||
                 fps is not (25 or 29 or 30 or 50 or 59 or 60) ||
                 (id == "ndiOut" ? name != "" : !endpoints.Contains((id == "ndiIn" ? "NDI\t" : "SDI\t") + name)))
-                throw new ArgumentException();
+                throw new ArgumentException("Invalid hardware route, frame rate or device.");
             var core = view.CoreWebView2;
             var buffer = core.Environment.CreateSharedBuffer(64 + 1920 * 1080 * 4 + 32768 * 2 * sizeof(float));
             var child = owner = new Process { StartInfo = Worker() };
             var route = new HardwareRoute(child, buffer);
             hardware.Add(id, route);
             var handle = buffer.FileMappingHandle;
-            foreach (var arg in new[] { Environment.ProcessId.ToString(), handle.DangerousGetHandle().ToInt64().ToString(), id, name, fps.ToString() })
+            foreach (var arg in new[] { Environment.ProcessId.ToString(System.Globalization.CultureInfo.InvariantCulture), handle.DangerousGetHandle().ToInt64().ToString(System.Globalization.CultureInfo.InvariantCulture), id, name, fps.ToString(System.Globalization.CultureInfo.InvariantCulture) })
                 child.StartInfo.ArgumentList.Add(arg);
             child.Start();
             var line = await child.StandardOutput.ReadLineAsync().WaitAsync(TimeSpan.FromSeconds(12));

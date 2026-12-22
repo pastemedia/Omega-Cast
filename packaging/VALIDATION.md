@@ -1,3 +1,18 @@
+# 1.0.0 validation record
+
+Installer SHA-256
+
+`8abe84f869f683b836d0351b6569da9c4be06f3b94be90fad207f0e7ae6829a7`
+
+Test certificate
+
+`sha256 Fingerprint=1A:D4:6E:01:69:20:A8:E6:6C:35:53:73:8C:87:25:00:3E:11:03:81:93:F3:A4:82:52:37:56:19:89:94:32:EA`
+
+- The test-signed installer passed extraction and payload comparison. Six Authenticode signatures verified against the temporary test certificate. Wine with simulated WebView2 registration installed RC53, upgraded it to 1.0.0 and removed 1.0.0. The native protocol and wire tests ran during the Windows cross-build.
+- Simulated an interrupted swap with a foreign file in staging. Setup restored the RC53 payload and refused to activate the contaminated staging directory. After removing the test marker, the upgrade matched the packaged 1.0.0 files.
+- All 45 existing browser programs passed across runs. The initial three-angle HD run under concurrent compilation flagged a 669 ms mismatch. The unchanged test passed in isolation. The new import test passed, along with repeat checks for smoke, workspace, performance, studio51 and studio53.
+- The cross-build matched 1,048,576 scalar reference pixels and passed 112 upload layout cases. See the [audit](AUDIT-v1.md) for measurement methods, known limitations and remaining hardware validation.
+
 # RC53 validation record
 
 Installer SHA-256

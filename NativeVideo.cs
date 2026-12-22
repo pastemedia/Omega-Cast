@@ -21,7 +21,7 @@ sealed class NativeVideo : IDisposable
     // when its pipe backs up. Each JPEG gets its own timestamped cluster.
     static byte[] Element(string id, params byte[] data)
     {
-        if (data.Length >= 127) throw new ArgumentOutOfRangeException();
+        if (data.Length >= 127) throw new ArgumentOutOfRangeException(nameof(data));
         return [..Convert.FromHexString(id), (byte)(128 + data.Length), ..data];
     }
     static byte[] Number(string id, int value)
@@ -59,7 +59,7 @@ sealed class NativeVideo : IDisposable
     public NativeVideo(int width, int height, int fps)
     {
         if ((width, height) is not ((1920,1080) or (720,1280)) || fps is not (24 or 30 or 60))
-            throw new ArgumentException();
+            throw new ArgumentException("Unsupported video dimensions or cadence.");
         this.fps = fps;
         next = new byte[Size];
         pipe = new(name, PipeDirection.Out, 1, PipeTransmissionMode.Byte, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly,
@@ -73,7 +73,7 @@ sealed class NativeVideo : IDisposable
 
     public void Publish(ReadOnlySpan<byte> frame)
     {
-        if (frame.Length is < 1 or > Size) throw new ArgumentException();
+        if (frame.Length is < 1 or > Size) throw new ArgumentException("Invalid video packet size.");
         lock (gate)
         {
             if (pending) Replaced++;

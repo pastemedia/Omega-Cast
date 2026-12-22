@@ -358,12 +358,12 @@ async function exportHighlight(i, speed = 1) {
       if (state !== replay || recorder.state === 'inactive') break
       drawReplayView(c, frame, angle, 0, 0, 640, 360)
       const next = frames[index + 1]
-      await new Promise((resolve) =>
+      await new Promise((resolve) => {
         setTimeout(
           resolve,
           start + ((next?.time ?? replayEnd(frames)) - frames[0].time) / speed - performance.now(),
-        ),
-      )
+        )
+      })
     }
     if (recorder.state !== 'inactive') recorder.stop()
     if (!(await finished) || !chunks.length) throw Error()

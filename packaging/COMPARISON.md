@@ -1,4 +1,4 @@
-# Omega Cast RC53 · Operator workflow comparison
+# Omega Cast 1.0.0 · Operator workflow comparison
 
 This review compares documented features with RC1 source behaviour. It does not benchmark encoding speed or rank competitors by reliability.
 
@@ -470,3 +470,7 @@ Subjective workflow score moved from 9.0 to 9.1 out of 10. Review caught a delay
 | ProPresenter cue navigation | Long playlists required scrolling and the main Next control advanced Program | Search across cue content and notes, preview adjacent matches and locate the live cue |
 
 Subjective studio workflow rating rose from 9.1 to 9.2 out of 10. Review identified excess space above the template save controls and unnecessary redraws for clock titles on still scenes. The gallery now uses the artwork aspect ratio and static clock layers invalidate once per second. Data imports are local and manual. Network subscriptions, arbitrary keyframes and physical receiver checks remain outside this rating.
+
+## 1.0.0 audit
+
+OBS gives operators visibility into render and encoding pressure. Omega Cast now prioritizes visible preview work when the studio is busy. For the vMix multicamera workflow, the native JPEG handoff removes one managed copy per submitted frame. For the ProPresenter project workflow, switching shows cancels the effect of late manifest reads. See the [audit](AUDIT-v1.md) for measurements and limitations. These comparisons describe workflow goals. They do not establish equivalent hardware support or performance.

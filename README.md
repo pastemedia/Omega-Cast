@@ -1,22 +1,28 @@
-# Omega Cast 0.2.0 RC53 · Windows 11 x64
+# Omega Cast 1.0.0 · Windows 11 x64
 
 Omega Cast is a Windows studio for LED walls, camera switching, recording and simultaneous landscape and portrait live streams.
 
-**Test-signed prerelease. Windows cannot verify the publisher.**
+**Test-signed Windows build. Windows cannot verify the publisher.**
 
-**[Download the RC53 Windows installer](https://github.com/pastemedia/Omega-Cast/releases/download/v0.2.0-rc.53/Omega-Cast-Setup-RC53-x64.exe)** · [Release notes and checksum](https://github.com/pastemedia/Omega-Cast/releases/tag/v0.2.0-rc.53) · [Comparison](packaging/COMPARISON.md) · [Validation](packaging/VALIDATION.md) · [Build guide](packaging/BUILD.md)
+**[Download the 1.0.0 Windows installer](https://github.com/pastemedia/Omega-Cast/releases/download/v1.0.0/Omega-Cast-Setup-1.0.0-x64.exe)** · [Release notes and checksum](https://github.com/pastemedia/Omega-Cast/releases/tag/v1.0.0) · [Comparison](packaging/COMPARISON.md) · [Validation](packaging/VALIDATION.md) · [Build guide](packaging/BUILD.md)
 
 ![Omega Cast Studio](docs/studio.png)
 
-This release candidate is for controlled rehearsals. Keep an independent hardware blackout option available. A physical Windows production bench and private platform tests are required before public use.
+Rehearse before using this release on air. Keep an independent hardware blackout option available. A physical Windows production bench and private platform tests are required before public use.
+
+## Changes in 1.0.0
+
+Visible thumbnails refresh first. The native encoder skips an intermediate JPEG copy. Switching projects discards late imports, and MP4 exports only take their final name after conversion succeeds. Setup recovers an interrupted installation swap.
+
+[Read the code audit](packaging/AUDIT-v1.md)
 
 ## Install
 
-1. Open Omega-Cast-Setup-RC53-x64.exe on a Windows 11 x64 computer with at least 3 GB free space. Close the old studio first. Setup is per user. It contains the .NET 10 runtime, Microsoft WebView2 x64 offline installer, FFmpeg 9.1, OmegaRenderer and the entire studio. Existing suitable WebView2 installations are reused. Windows provides Direct3D 11 and the graphics drivers. No separate package download is required.
-2. Launch Omega Cast from Start and open Preflight. For the first rehearsal use the sample project, no network, and an extended display without an audience. RC53 uses a self-signed Authenticode test certificate. Windows cannot confirm the publisher. Do not install the test certificate in any trust store. Observe your Windows security policies.
+1. Open Omega-Cast-Setup-1.0.0-x64.exe on a Windows 11 x64 computer with at least 3 GB free space. Close the old studio first. Setup is per user. It contains the .NET 10 runtime, Microsoft WebView2 x64 offline installer, FFmpeg 9.1, OmegaRenderer and the entire studio. Existing suitable WebView2 installations are reused. Windows provides Direct3D 11 and the graphics drivers. No separate package download is required.
+2. Launch Omega Cast from Start and open Preflight. For the first rehearsal use the sample project, no network, and an extended display without an audience. 1.0.0 uses a self-signed Authenticode test certificate. Windows cannot confirm the publisher. Do not install the test certificate in any trust store. Observe your Windows security policies.
 3. Uninstall via Settings → Apps. The previous portable preview, if present, is a separate copy. Uninstall keeps project state in %LOCALAPPDATA%\OmegaCast, your recordings, Windows credentials and the shared Microsoft WebView2 runtime. Forget saved keys in Go Live or Windows Credential Manager before decommissioning a machine.
 
-## RC53 graphics and presentation
+## 1.0.0 graphics and presentation
 
 1. Open **Overlays → Graphics Studio**, choose Program, Portrait, Wall A or Wall B and select Lower third. Try Classic, Editorial, Signal or Marquee. Drag to position the design. Replay motion previews the entrance and exit. Cascade reveals the background, name and subtitle in sequence.
 2. For a guest list, import a UTF-8 CSV with the columns `title,subtitle` or a JSON array such as `[{"name":"Nora Patel","role":"Festival Director"}]`. Use up to 2,000 rows and 512 KB. JSON accepts up to 24 text or numeric fields per row. Use short identifier names starting with a letter or underscore.
@@ -50,7 +56,7 @@ Choose **Operator** for large switch controls, cue navigation and a four-channel
 
 ![Detached audio mixer](docs/mixer52.png) ![Detached scene cues](docs/cues52.png)
 
-## RC53 rehearsal checks
+## 1.0.0 rehearsal checks
 
 Apply **Auto** in Settings with replay and outputs stopped. If the current frame rate has no session result, Omega Cast times two seconds of synthetic 1080p H.264 per encoder and verifies the decoded frame count. The reported throughput includes startup and drain. Auto favors hardware meeting the target, then real-time software. Use **Test encoders** to refresh the results after a driver or device change. This check cannot predict several concurrent encodes.
 

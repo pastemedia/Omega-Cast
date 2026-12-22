@@ -261,14 +261,29 @@ function newPolicy(t) {
   }
 }
 
-// Keep output canvases and the switcher independent of scrolling in
-// the source and scene lists. Only skip previously painted thumbnails.
-const thumbnailObserver = new IntersectionObserver((entries) => {
-  for (const entry of entries) entry.target.offscreen = !entry.isIntersecting
+// Keep the hot path proportional to visible cards. Rebuild the ordered list
+// only when visibility changes, never while walking a frame budget.
+const visibleTiles = new Set()
+let tileSchedule = []
+const thumbnailObserver = new IntersectionObserver(entries => {
+  for (const {target, isIntersecting} of entries) {
+    if (!target.isConnected) continue
+    target.offscreen = !isIntersecting
+    if (isIntersecting) visibleTiles.add(target)
+    else visibleTiles.delete(target)
+  }
+  tileSchedule = Array.from(visibleTiles)
 })
 function watchThumbnails() {
   thumbnailObserver.disconnect()
-  document
-    .querySelectorAll('#cards canvas,#scenes canvas')
-    .forEach((tile) => thumbnailObserver.observe(tile))
+  visibleTiles.clear()
+  tileSchedule = []
+  thumbnailCursor = 0
+  document.querySelectorAll('#cards canvas,#scenes canvas').forEach(tile => {
+    const source = tile.id.startsWith('src')
+    const i = Number(tile.id.slice(source ? 3 : 5))
+    tile.thumbnailScene = source ? {src:i} : P.scenes[i]
+    tile.offscreen = false
+    thumbnailObserver.observe(tile)
+  })
 }

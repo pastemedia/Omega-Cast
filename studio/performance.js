@@ -44,8 +44,8 @@ function measuredRate(count, elapsedMs) {
 function sampleRenderRate(now = performance.now()) {
   const intervalMs = now - lastRateAt
   lastRateAt = now
-  const rate = measuredRate(frames, intervalMs)
-  frames = 0
+  const rate = measuredRate(renderedFrames, intervalMs)
+  renderedFrames = 0
   recordPerformance(rate, Date.now(), Math.round(intervalMs))
   $('fps').textContent = rate + ' fps rendered'
 }

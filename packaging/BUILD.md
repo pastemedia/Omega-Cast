@@ -1,6 +1,6 @@
 # Building Omega Cast on Linux
 
-This source snapshot builds a test-signed x64 Windows release candidate. The supplied Windows setup already contains the dependencies. Developing or rebuilding the installer needs the following tools.
+This source snapshot builds a test-signed x64 Windows release. The supplied Windows setup already contains the dependencies. Developing or rebuilding the installer needs the following tools.
 
 - .NET SDK 10.0.405 with Windows targeting enabled. Uses Microsoft.Web.WebView2 1.0.4402.50 and .NET 10.0.16 Windows runtime packs.
 - GCC and MinGW-w64 14.2 with Windows headers 12.0, NSIS 3.11 with amd64-unicode support, Python 3, unzip, sha256sum, 7-Zip.
@@ -25,7 +25,7 @@ The build publishes the .NET host, native renderer and hardware worker, stages t
 
 ## Authenticode
 
-Install OpenSSL and osslsigncode 2.9. The default build creates a temporary self-signed test certificate valid for 90 days, uses SHA-256 Authenticode on the host, renderer, hardware worker, NSIS uninstaller and final installer, and verifies each against that certificate. The private key is discarded on exit. The public certificate is copied to deliverables/RC53-test.pem. Test signatures lack a trusted chain and timestamp. Never install this certificate as a trust anchor. Use the release checksum to check a downloaded installer.
+Install OpenSSL and osslsigncode 2.9. The default build creates a temporary self-signed test certificate valid for 90 days, uses SHA-256 Authenticode on the host, renderer, hardware worker, NSIS uninstaller and final installer, and verifies each against that certificate. The private key is discarded on exit. The public certificate is copied to deliverables/1.0.0-test.pem. Test signatures lack a trusted chain and timestamp. Never install this certificate as a trust anchor. Use the release checksum to check a downloaded installer.
 
 For a publisher build set SIGN_MODE=publisher, SIGN_PFX to a protected certificate bundle with chain, SIGN_PASSWORD_FILE to a protected password file, and SIGN_TSA to an HTTPS RFC 3161 timestamp service. Use a secured build environment with a CA store suitable for verifying the signer and timestamp. The script stops if signing or verification fails. Do not commit credentials or put secrets in shell arguments. Hardware or cloud signing providers that require their own signing tool need a provider-specific adapter in sign.sh. Verify on clean Windows with SignTool verify /pa /all /v on each first-party binary. Confirm the intended publisher and timestamp before publishing. This branch has only been exercised with a test certificate.
 

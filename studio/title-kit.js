@@ -96,7 +96,7 @@ function resolveTitle(g) {
     const value = key==='scene' ? P.scenes[P.program]?.name :
       row && Object.hasOwn(row,key) ? row[key] : undefined
     if (value == null) missing.add(key)
-    return String(value ?? '…').replace(/[\x00-\x1f]/g,' ').slice(0,max)
+    return String(value ?? '…').replace(/\p{Cc}/gu,' ').slice(0,max)
   }).slice(0,max)
   const title = expand(g.title,g.type ? 600 : 100)
   const sub = g.type ? '' : expand(g.sub,120)

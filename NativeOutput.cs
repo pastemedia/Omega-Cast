@@ -48,9 +48,9 @@ sealed partial class Studio
                 UseShellExecute = false,
                 RedirectStandardOutput = true
             };
-            start.ArgumentList.Add(Environment.ProcessId.ToString());
+            start.ArgumentList.Add(Environment.ProcessId.ToString(System.Globalization.CultureInfo.InvariantCulture));
             var handle = port.Frames.FileMappingHandle;
-            start.ArgumentList.Add(handle.DangerousGetHandle().ToInt64().ToString());
+            start.ArgumentList.Add(handle.DangerousGetHandle().ToInt64().ToString(System.Globalization.CultureInfo.InvariantCulture));
             start.ArgumentList.Add(screen.DeviceName);
             if (port == stage) start.ArgumentList.Add("--stage");
             if (port == second) start.ArgumentList.Add("--second");
@@ -67,9 +67,9 @@ sealed partial class Studio
             var line = await child.StandardOutput.ReadLineAsync().WaitAsync(TimeSpan.FromSeconds(12));
             GC.KeepAlive(handle);
             if (session != port.Session || child != port.Child) return;
-            if (line == null || !line.StartsWith("READY ") || Target(port) == null) throw new IOException();
+            if (line == null || !line.StartsWith("READY ", StringComparison.Ordinal) || Target(port) == null) throw new IOException();
             core.PostSharedBufferToScript(port.Frames, CoreWebView2SharedBufferAccess.ReadWrite,
-                JsonSerializer.Serialize(new { role = port.Role, session, backend = line.Split(' ')[1], hotkey = line.EndsWith(" 1") }));
+                JsonSerializer.Serialize(new { role = port.Role, session, backend = line.Split(' ')[1], hotkey = line.EndsWith(" 1", StringComparison.Ordinal) }));
         }
         catch { if (session == port.Session) StopOutput(port, "Unable to initialize Direct3D output."); }
     }

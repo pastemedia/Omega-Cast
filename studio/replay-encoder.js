@@ -190,14 +190,14 @@ class ReplayEncoder {
       if (stop) drains.push((async()=>{
         // Drain already posted worklet blocks before the final Opus flush.
         for (let n=0;n<100 && !(this.audioAt>=end-65);n++)
-          await new Promise(resolve=>setTimeout(resolve,10))
+          await new Promise(resolve=>{ setTimeout(resolve,10) })
         await this.audio.flush()
       })())
       await Promise.race([Promise.all(drains),
         new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('Replay encoder timeout')),8000)})])
       // Allow the worklet and Opus packetizer to cross the cut on the same clock.
       for (let n=0;!stop && n<100 && !(this.audioAt>=end);n++)
-        await new Promise(resolve=>setTimeout(resolve,10))
+        await new Promise(resolve=>{ setTimeout(resolve,10) })
       if (part.bytes>64*1024*1024*this.videos.length || !this.opus)
         throw Error('Missing audio or excessive segment size')
       return part.views.map((frames,i)=>{

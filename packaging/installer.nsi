@@ -6,7 +6,7 @@ Target amd64-unicode
 !include WordFunc.nsh
 !include WinVer.nsh
 !define PRODUCT "Omega Cast"
-!define VERSION "0.2.0-rc.53"
+!define VERSION "1.0.0"
 !define REMOVEKEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\OmegaCast"
 !define EDGEKEY "Software\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}"
 Name "${PRODUCT}"
@@ -18,7 +18,7 @@ SetCompressor zlib
 !uninstfinalize 'bash "${SIGNER}" "%1"' = 0
 CRCCheck force
 ShowInstDetails show
-VIProductVersion "0.2.0.53"
+VIProductVersion "1.0.0.0"
 VIAddVersionKey "ProductName" "${PRODUCT}"
 VIAddVersionKey "FileDescription" "Omega Cast offline setup"
 VIAddVersionKey "FileVersion" "${VERSION}"
@@ -88,6 +88,16 @@ Section "Studio"
    Abort
   ${EndIf}
  ${EndIf}
+ ; Recover an interrupted directory swap before preparing a new payload.
+ IfFileExists "$INSTDIR\app\OmegaCast.exe" prepare
+ IfFileExists "$INSTDIR\previous\OmegaCast.exe" 0 prepare
+ ClearErrors
+ Rename "$INSTDIR\previous" "$INSTDIR\app"
+ IfErrors failure
+ prepare:
+ ; Never activate unknown files left in an interrupted staging directory.
+ !insertmacro ClearFiles "stage"
+ IfFileExists "$INSTDIR\stage\*.*" failure
  SetOutPath "$INSTDIR\stage"
  SetOverwrite on
  ClearErrors
@@ -95,8 +105,9 @@ Section "Studio"
  IfErrors failure
  SetOutPath "$INSTDIR"
  !insertmacro CheckRunning
- IfFileExists "$INSTDIR\previous\OmegaCast.exe" failure
  IfFileExists "$INSTDIR\app\OmegaCast.exe" 0 activate
+ IfFileExists "$INSTDIR\previous\*.*" failure
+ ClearErrors
  Rename "$INSTDIR\app" "$INSTDIR\previous"
  IfErrors failure
  activate:

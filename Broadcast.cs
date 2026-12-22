@@ -17,7 +17,7 @@ sealed partial class Studio
         if (!Regex.IsMatch(host, @"\A[A-Za-z0-9][A-Za-z0-9.-]{0,252}\z") ||
             port is < 1 or > 65535 || latency is < 20 or > 8000 ||
             (secret.Length != 0 && !Regex.IsMatch(secret, @"\A[A-Za-z0-9._~-]{10,79}\z")))
-            throw new ArgumentException();
+            throw new ArgumentException("Invalid SRT endpoint or latency.");
         return $"srt://{host}:{port}?mode=caller&transtype=live&latency={latency*1000}&pkt_size=1316" +
                (secret.Length == 0 ? "" : "&pbkeylen=32&passphrase=" + secret);
     }

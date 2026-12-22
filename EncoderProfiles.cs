@@ -21,7 +21,7 @@ static class EncoderProfiles
         };
         var bitrate = rate + "k";
         return ["-c:v", ..options, "-pix_fmt", options[0] == "libx264" ? "yuv420p" : "nv12",
-            "-bf", "0", "-g", (2 * Math.Clamp(fps, 24, 60)).ToString(),
+            "-bf", "0", "-g", (2 * Math.Clamp(fps, 24, 60)).ToString(System.Globalization.CultureInfo.InvariantCulture),
             "-b:v", bitrate, "-maxrate", bitrate, "-bufsize", (2 * rate) + "k"];
     }
 
@@ -43,7 +43,7 @@ static class EncoderProfiles
                 int count=2*fps;
                 var clock=Stopwatch.StartNew();
                 var encoded = await RunProbe(path, ["-n", "-f", "lavfi", "-i",
-                    $"testsrc2=size=1920x1080:rate={fps}", "-frames:v", count.ToString(),
+                    $"testsrc2=size=1920x1080:rate={fps}", "-frames:v", count.ToString(System.Globalization.CultureInfo.InvariantCulture),
                     ..Video(profile, fps, 6000), "-f", "h264", file]);
                 clock.Stop();
                 if (!encoded) continue;
@@ -61,11 +61,12 @@ static class EncoderProfiles
         return available;
     }
 
+    static readonly string[] ProbeOptions = ["-nostdin", "-v", "error"];
     static async Task<bool> RunProbe(string path, string[] args, int frames = 0)
     {
         using var job = new Process { StartInfo = new(path)
             { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true } };
-        foreach (var arg in new string[] { "-nostdin", "-v", "error" }.Concat(args))
+        foreach (var arg in ProbeOptions.Concat(args))
             job.StartInfo.ArgumentList.Add(arg);
         try
         {
@@ -74,7 +75,7 @@ static class EncoderProfiles
             await job.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(10));
             if (job.ExitCode != 0) return false;
             return frames == 0 || (await report).Split('\n', StringSplitOptions.TrimEntries)
-                .LastOrDefault(line => line.StartsWith("frame=")) == $"frame={frames}";
+                .LastOrDefault(line => line.StartsWith("frame=", StringComparison.Ordinal)) == $"frame={frames}";
         }
         catch (TimeoutException)
         {

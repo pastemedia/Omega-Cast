@@ -20,10 +20,10 @@ sealed class SystemLoad : IDisposable
     IntPtr query, cpu, gpu, memory;
     public SystemLoad()
     {
-        if (PdhOpenQueryW(IntPtr.Zero, 0, out query) != 0) return;
-        PdhAddEnglishCounterW(query, @"\Processor(_Total)\% Processor Time", 0, out cpu);
-        PdhAddEnglishCounterW(query, @"\Memory\Available MBytes", 0, out memory);
-        PdhAddEnglishCounterW(query, @"\GPU Engine(*)\Utilization Percentage", 0, out gpu);
+        if (PdhOpenQueryW(IntPtr.Zero, 0, out query) != 0) { query = IntPtr.Zero; return; }
+        if (PdhAddEnglishCounterW(query, @"\Processor(_Total)\% Processor Time", 0, out cpu) != 0) cpu = IntPtr.Zero;
+        if (PdhAddEnglishCounterW(query, @"\Memory\Available MBytes", 0, out memory) != 0) memory = IntPtr.Zero;
+        if (PdhAddEnglishCounterW(query, @"\GPU Engine(*)\Utilization Percentage", 0, out gpu) != 0) gpu = IntPtr.Zero;
     }
     double? GpuPeak()
     {
@@ -64,7 +64,12 @@ sealed class SystemLoad : IDisposable
         }
         return new { type="systemLoad", processor, peak, availableMiB };
     }
-    public void Dispose() { if (query != IntPtr.Zero) PdhCloseQuery(query); query = IntPtr.Zero; }
+    public void Dispose()
+    {
+        var handle = Interlocked.Exchange(ref query, IntPtr.Zero);
+        if (handle != IntPtr.Zero && PdhCloseQuery(handle) != 0)
+            System.Diagnostics.Trace.TraceWarning("Could not close the performance query.");
+    }
 }
 
 sealed partial class Studio

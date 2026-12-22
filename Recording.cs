@@ -6,6 +6,42 @@ using System.Globalization;
 sealed partial class Studio
 {
     bool recovering, exporting;
+    int finishingRecordings;
+
+    async Task ExportMp4()
+    {
+        var input = recent;
+        if (exporting || recovering || finishingRecordings != 0 || encoder == null ||
+            !File.Exists(input) || sinks.Keys.Any(IsRecording))
+        {
+            Send(new { type = "conversion", ok = false });
+            return;
+        }
+        var destination = Path.ChangeExtension(input, "mp4");
+        var partial = destination + "." + Guid.NewGuid().ToString("N") + ".partial";
+        exporting = true;
+        bool ok = false;
+        try
+        {
+            if (File.Exists(destination)) return;
+            var start = new ProcessStartInfo(encoder) { UseShellExecute = false, CreateNoWindow = true };
+            foreach (var arg in new[] { "-nostdin", "-n", "-i", input, "-c:v", "libx264", "-preset", "veryfast",
+                "-crf", "19", "-pix_fmt", "yuv420p", "-c:a", "aac", "-movflags", "+faststart", "-f", "mp4", partial })
+                start.ArgumentList.Add(arg);
+            using var job = Process.Start(start)!;
+            await job.WaitForExitAsync();
+            if (job.ExitCode != 0 || new FileInfo(partial).Length < 1024) return;
+            File.Move(partial, destination);
+            ok = true;
+        }
+        catch (Exception e) { Trace.TraceWarning("MP4 export failed: " + e.GetType().Name); }
+        finally
+        {
+            exporting = false;
+            if (!ok) try { File.Delete(partial); } catch (IOException) { } catch (UnauthorizedAccessException) { }
+            Send(new { type = "conversion", ok });
+        }
+    }
     const int TransferCapacity = 4 * 1024 * 1024;
 
     void OfferRecordingBuffer(Sink sink, JsonElement message)
@@ -29,7 +65,7 @@ sealed partial class Studio
     {
         void Notice(string text) => Send(new { type = "notice", text });
         var input = recent;
-        if (exporting || encoder == null || !File.Exists(input) || sinks.Keys.Any(IsRecording))
+        if (exporting || recovering || finishingRecordings != 0 || encoder == null || !File.Exists(input) || sinks.Keys.Any(IsRecording))
         {
             Notice("Finish recording and any audio-clock export first.");
             return;
@@ -69,7 +105,7 @@ sealed partial class Studio
     void StartSegments(Sink sink, int minutes)
     {
         if (encoder == null || minutes is not (1 or 5 or 15 or 30 or 60))
-            throw new ArgumentException();
+            throw new ArgumentException("Invalid recording segment duration or missing encoder.");
         var folder = Directory.CreateDirectory(Path.Combine(media,
             $"Cast-record-{DateTime.Now:yyyyMMdd-HHmmss-fff}-{Guid.NewGuid():N}"));
         var start = new ProcessStartInfo(encoder)
@@ -99,7 +135,7 @@ sealed partial class Studio
     async Task RecoverRecording()
     {
         void Notice(string text) => Send(new { type = "notice", text });
-        if (encoder == null || recovering || sinks.Keys.Any(IsRecording))
+        if (encoder == null || recovering || exporting || finishingRecordings != 0 || sinks.Keys.Any(IsRecording))
         {
             Notice("Stop recordings and wait for FFmpeg to become available.");
             return;

@@ -111,7 +111,7 @@ let revision = 0,
   fadeTarget = 0,
   started = performance.now(),
   last = 0,
-  frames = 0,
+  renderedFrames = 0,
   wallMode = 'Live',
   hold,
   wallWindow
@@ -169,7 +169,7 @@ function valid(p) {
       (x) =>
         Number.isInteger(x) && (p.scenes[x] || (!p.scenes.length && x === 0)),
     ) &&
-    [p.wall, p.vertical].every(
+    [p.wall, p.vertical, p.wallB ?? -1].every(
       (x) => x === -1 || (Number.isInteger(x) && p.scenes[x]),
     ) &&
     [p.width, p.height].every(
@@ -938,17 +938,19 @@ function draw(canvas, s, program = false, fit) {
 let thumbnailCursor = 0,
   deferredThumbnails = 0
 function drawThumbnails(budgetMs) {
-  const count = P.sources.length + P.scenes.length
+  const count = tileSchedule.length
   const until = performance.now() + budgetMs
+  let drawn = 0
   for (let n = 0; n < count; n++) {
-    const k = thumbnailCursor % count
-    thumbnailCursor = (k + 1) % count
-    const source = k < P.sources.length,
-      i = source ? k : k - P.sources.length
-    const tile = $((source ? 'src' : 'scene') + i)
-    if (!tile || tile.offscreen || tile.dataset.poster) continue
-    draw(tile, source ? { src: i } : P.scenes[i])
-    if (n + 1 < count && performance.now() >= until) {
+    const tile = tileSchedule[thumbnailCursor % count]
+    thumbnailCursor = (thumbnailCursor + 1) % count
+    if (tile.dataset.poster || !tile.thumbnailScene) continue
+    const cold = !tile.thumbnailPainted
+    draw(tile, tile.thumbnailScene)
+    tile.thumbnailPainted = true
+    drawn++
+    // Under load, allow one extra cold tile, then return to one per tick.
+    if (n + 1 < count && (!cold || drawn >= 2) && performance.now() >= until) {
       deferredThumbnails++
       break
     }
@@ -1007,7 +1009,7 @@ function frame(now) {
   const workStart = performance.now()
   let delta = now - last
   last = now
-  frames++
+  renderedFrames++
   nextOutputFrame()
   if (transition && now - transition.start >= transition.duration) {
     commitTake(transition)
@@ -1030,7 +1032,7 @@ function frame(now) {
     if ($('inspect')) draw($('inspect'), draft())
     if ($('graphicPreview')) previewGraphic(now)
   }
-  if (frames % 4 === 1) meters()
+  if (renderedFrames % 4 === 1) meters()
   if (tilesDue) {
     if (!multiview)
       drawThumbnails(
@@ -1059,12 +1061,12 @@ document.ondrop = (e) => {
   relink = -1
   importFiles([...e.dataTransfer.files])
 }
-async function importFiles(files) {
+async function importFiles(files, fitSlide = false) {
   home()
   resume()
   const projectAtStart = P
-  let target = relink
-  relink = -1
+  let target = fitSlide ? -1 : relink
+  if (!fitSlide) relink = -1
   for (const file of files) {
     if (P !== projectAtStart) return
     if (target >= 0 && !/^(video|image|audio)\//.test(file.type))
@@ -1078,9 +1080,11 @@ async function importFiles(files) {
       }
       continue
     }
-    if (file.name.endsWith('.ocast')) {
+    if (/\.ocast$/i.test(file.name)) {
+      if (file.size > packLimit) return toast('Project exceeds the 16 MB show limit')
       try {
-        await load(JSON.parse(await file.text()))
+        const incoming = JSON.parse(await file.text())
+        if (P === projectAtStart) await load(incoming)
       } catch {
         toast('Unable to open project')
       }
@@ -1091,6 +1095,7 @@ async function importFiles(files) {
       continue
     }
     const old = P.sources[target]
+    if (target >= 0 && !old) return toast('Source no longer available')
     const key = crypto.randomUUID()
     const s = {
       ...old,
@@ -1099,14 +1104,18 @@ async function importFiles(files) {
       kind: file.type.split('/')[0],
       audio: file.type.startsWith('audio'),
     }
+    // A relinked sample must only use the newly cached file on reload.
+    delete s.asset
     // Cache independent bytes so moving the source file cannot break a show.
     const chunks = []
     try {
       const step = 4 * 1024 * 1024
-      for (let start = 0; start < file.size; start += step)
+      for (let start = 0; start < file.size; start += step) {
+        if (P !== projectAtStart) return
         chunks.push(
           new Blob([await file.slice(start, start + step).arrayBuffer()]),
         )
+      }
     } catch {
       toast('Could not read ' + file.name)
       continue
@@ -1118,6 +1127,7 @@ async function importFiles(files) {
     if (!cached && old) return toast('Cache full. Original link retained.')
     if (!cached) toast('Could not cache media. Relink after opening.')
     const i = target < 0 ? append(s) : target
+    if (fitSlide) P.scenes[P.preview].fit = 0
     if (old) {
       const m = media[i]
       m?.pause?.()
@@ -1573,7 +1583,8 @@ function meters() {
   if ($('inputChecks')) readInputs()
   channels.forEach(({ meter }, i) => {
     meter.getFloatTimeDomainData(pcm)
-    let peak = Math.max(...pcm, -Math.min(...pcm))
+    let peak = 0
+    for (let j = 0; j < pcm.length; j++) peak = Math.max(peak, Math.abs(pcm[j]))
     if ($('stripPeak' + i))
       $('stripPeak' + i).value = Math.max(-60, 20 * Math.log10(peak))
     $('meter' + i).style.clipPath =
@@ -1634,6 +1645,7 @@ document.onkeydown = (e) => {
 }
 
 async function importDeck(file) {
+  const project = P
   const pdf = await import('./pdf.js')
   pdf.GlobalWorkerOptions.workerSrc = './pdf.worker.js'
   const doc = await pdf.getDocument({
@@ -1642,6 +1654,7 @@ async function importDeck(file) {
   }).promise
   try {
     for (let i = 1; i <= doc.numPages; i++) {
+      if (P !== project) return
       toast('Preparing slide ' + i + ' / ' + doc.numPages)
       const page = await doc.getPage(i),
         base = page.getViewport({ scale: 1 })
@@ -1654,12 +1667,13 @@ async function importDeck(file) {
       )
       await page.render({ canvasContext: canvas.getContext('2d'), viewport })
         .promise
-      let data = await new Promise((done) => canvas.toBlob(done))
+      const data = await new Promise(done => { canvas.toBlob(done) })
+      if (P !== project) return
+      if (!data) throw Error('Slide rendering failed')
       await importFiles([
         new File([data], file.name + ' · ' + i, { type: 'image/png' }),
-      ])
-      P.scenes[P.preview].fit = 0
-      save()
+      ], true)
+      if (P !== project) return
       page.cleanup()
     }
   } finally {

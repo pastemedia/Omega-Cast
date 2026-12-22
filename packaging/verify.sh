@@ -5,10 +5,11 @@ cd "$(dirname "$0")/.."
 : "${SEVENZIP:=7z}"
 stage="${1:?Supply build staging directory}"
 unpacked=$(mktemp -d)
-installer=deliverables/Omega-Cast-Setup-RC53-x64.exe
+trap 'rm -rf -- "$unpacked"' EXIT
+installer=deliverables/Omega-Cast-Setup-1.0.0-x64.exe
 "$SEVENZIP" x -y "-o$unpacked" "$installer" 'stage/*' >/dev/null
 diff -qr "$stage/payload" "$unpacked/stage"
 "$SEVENZIP" x -so "$installer" '$PLUGINSDIR/WebView2.exe' | cmp - "$DEPS/MicrosoftEdgeWebView2RuntimeInstallerX64.exe"
 diff -qr studio "$unpacked/stage/studio"
-sha256sum -c deliverables/SHA256SUMS-RC53.txt
+sha256sum -c deliverables/SHA256SUMS-1.0.0.txt
 echo "Installer payload verified."

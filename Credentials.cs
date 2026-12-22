@@ -30,7 +30,7 @@ static class Credentials
 
     public static object Handle(string id, string op, JsonElement message)
     {
-        if (id is not ("0" or "1" or "2" or "3")) throw new ArgumentException();
+        if (id is not ("0" or "1" or "2" or "3")) throw new ArgumentException("Unknown credential slot.");
         string target = "OmegaCast/Live/" + id;
         bool ok = false;
         string? server = null, key = null;

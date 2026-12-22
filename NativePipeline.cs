@@ -1,6 +1,5 @@
 using Microsoft.Web.WebView2.Core;
 using System.Diagnostics;
-using System.Runtime.InteropServices;
 using System.Text.Json;
 
 sealed partial class Studio
@@ -12,9 +11,9 @@ sealed partial class Studio
     {
         bool recording = id == "record";
         if (encoder == null || (!recording && id is not ("0" or "1" or "2" or "3")))
-            throw new ArgumentException();
+            throw new ArgumentException("Invalid pipeline slot or missing encoder.");
         var profile = msg.GetProperty("codec").GetString()!;
-        if (profile is not ("cpu" or "nvenc" or "qsv" or "amf")) throw new ArgumentException();
+        if (profile is not ("cpu" or "nvenc" or "qsv" or "amf")) throw new ArgumentException("Unsupported encoder profile.");
         var fps = msg.GetProperty("fps").GetInt32();
         var rate = Math.Clamp(msg.GetProperty("rate").GetInt32(), 500, 30000);
         sink.Session = msg.GetProperty("session").GetInt32();
@@ -34,13 +33,12 @@ sealed partial class Studio
         {
             url = msg.GetProperty("url").GetString()!;
             if (!Uri.TryCreate(url, UriKind.Absolute, out var u) || u.Scheme is not ("rtmp" or "rtmps") ||
-                string.IsNullOrEmpty(u.Host)) throw new ArgumentException();
+                string.IsNullOrEmpty(u.Host)) throw new ArgumentException("Invalid streaming endpoint.");
         }
         var video = sink.Video = new NativeVideo(msg.GetProperty("width").GetInt32(),
             msg.GetProperty("height").GetInt32(), fps);
         var core = view.CoreWebView2;
         sink.Pictures = core.Environment.CreateSharedBuffer(NativeVideo.Size);
-        sink.PictureCopy = new byte[NativeVideo.Size];
         var start = new ProcessStartInfo(encoder)
         {
             UseShellExecute = false, CreateNoWindow = true, RedirectStandardInput = true,
@@ -80,14 +78,17 @@ sealed partial class Studio
         catch { if (!shuttingDown && sinks.GetValueOrDefault(id) == sink) Fail(id); }
     }
 
-    void PublishPicture(string id, JsonElement msg)
+    unsafe void PublishPicture(string id, JsonElement msg)
     {
         if (!sinks.TryGetValue(id, out var sink) || sink.Video == null ||
             msg.GetProperty("session").GetInt32() != sink.Session) return;
         var length = msg.GetProperty("length").GetInt32();
         if (length is < 1 or > NativeVideo.Size) throw new InvalidDataException();
-        Marshal.Copy(sink.Pictures!.Buffer, sink.PictureCopy!, 0, length);
-        sink.Video.Publish(sink.PictureCopy.AsSpan(0, length));
+        // Publish copies synchronously into the producer slot under its lock.
+        // Keep the WebView mapping alive until the copy finishes, before ACK.
+        var pictures = sink.Pictures ?? throw new InvalidOperationException();
+        sink.Video.Publish(new ReadOnlySpan<byte>(pictures.Buffer.ToPointer(), length));
+        GC.KeepAlive(pictures);
         Send(new { type = "pictureAck", id, session = sink.Session });
     }
 

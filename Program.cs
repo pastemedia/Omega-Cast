@@ -95,6 +95,12 @@ sealed partial class Studio : Form
         };
         FormClosing += (_, e) =>
         {
+            if ((exporting || recovering || finishingRecordings > 0) && e.CloseReason == CloseReason.UserClosing)
+            {
+                e.Cancel = true;
+                MessageBox.Show(this, "Wait for recording finalization or export to complete before closing.", "Omega Cast");
+                return;
+            }
             if (diskReplayBusy && e.CloseReason == CloseReason.UserClosing)
             {
                 e.Cancel = true;
@@ -243,15 +249,7 @@ sealed partial class Studio : Form
                 case "recoverRecording": await RecoverRecording(); break;
                 case "syncMp4": await ExportWithAudioClock(); break;
                 case "mp4":
-                    if (encoder == null || !File.Exists(recent)) { Send(new { type = "conversion", ok = false }); break; }
-                    var destination = Path.ChangeExtension(recent, "mp4");
-                    var args = new ProcessStartInfo(encoder) { UseShellExecute = false, CreateNoWindow = true };
-                    foreach (var arg in new[] { "-nostdin", "-n", "-i", recent, "-c:v", "libx264", "-preset", "veryfast", "-crf", "19", "-pix_fmt", "yuv420p", "-c:a", "aac", "-movflags", "+faststart", destination }) args.ArgumentList.Add(arg);
-                    using (var mp4 = Process.Start(args)!)
-                    {
-                        await mp4.WaitForExitAsync();
-                        Send(new { type = "conversion", ok = mp4.ExitCode == 0 });
-                    }
+                    await ExportMp4();
                     break;
                 case "chooseFolder":
                     if (sinks.Keys.Any(IsRecording)) return;
@@ -278,7 +276,7 @@ sealed partial class Studio : Form
                 case "start":
                     if (sinks.ContainsKey(id)) return;
                     var sink = new Sink();
-                    if (!IsSink(id)) throw new ArgumentException();
+                    if (!IsSink(id)) throw new ArgumentException("Unknown output slot.");
                     if (msg.TryGetProperty("pipeline", out var pipeline) && pipeline.ValueKind == JsonValueKind.True)
                     {
                         sinks.Add(id, sink);
@@ -304,7 +302,7 @@ sealed partial class Studio : Form
                     {
                         var srt = id == "3" && msg.TryGetProperty("srt", out var endpoint) && endpoint.ValueKind == JsonValueKind.Object;
                         var url = srt ? SrtEndpoint(msg.GetProperty("srt")) : Get("url");
-                        if (encoder == null || !Uri.TryCreate(url, UriKind.Absolute, out var u) || (!srt && u.Scheme is not ("rtmp" or "rtmps")) || string.IsNullOrEmpty(u.Host)) throw new ArgumentException();
+                        if (encoder == null || !Uri.TryCreate(url, UriKind.Absolute, out var u) || (!srt && u.Scheme is not ("rtmp" or "rtmps")) || string.IsNullOrEmpty(u.Host)) throw new ArgumentException("Invalid stream endpoint or missing encoder.");
                         var rate = Math.Clamp(msg.GetProperty("rate").GetInt32(), 500, 30000);
                         var codec = Get("codec");
                         var start = new ProcessStartInfo(encoder) { UseShellExecute = false, CreateNoWindow = true, RedirectStandardInput = true, RedirectStandardOutput = true, RedirectStandardError = true };
@@ -357,33 +355,46 @@ sealed partial class Studio : Form
                 case "stop":
                     if (sinks.Remove(id, out var done))
                     {
-                        if (done.Video != null) { await FinishPipeline(id, done); break; }
-                        bool emptyRecording = done.FileName != null && done.Stream.Position == 0;
-                        done.Transfer?.Dispose();
-                        done.Stream.Close();
-                        if (emptyRecording)
+                        bool recording = IsRecording(id);
+                        if (recording) finishingRecordings++;
+                        try
                         {
+                            if (done.Video != null) { await FinishPipeline(id, done); break; }
+                            bool emptyRecording = done.FileName != null && done.Stream.Position == 0;
+                            done.Transfer?.Dispose();
+                            done.Stream.Close();
+                            if (emptyRecording)
+                            {
+                                Send(new { type = "failed", id });
+                                break;
+                            }
+                            if (done.Proc is Process p)
+                            {
+                                bool ended = await Task.Run(() => p.WaitForExit(done.Segments == null ? 5000 : 30000));
+                                if (!ended && !p.HasExited) p.Kill();
+                                bool incomplete = done.Segments != null && (!ended || p.ExitCode != 0 ||
+                                    !Directory.EnumerateFiles(done.Segments, "Program-*.mkv").Any());
+                                p.Dispose();
+                                done.Proc = null;
+                                if (incomplete) { Send(new { type = "failed", id }); break; }
+                            }
+                            if (id == "record" && done.FileName != null) recent = done.FileName;
+                            if (done.FileName != null && encoder != null)
+                            {
+                                var convert = new ProcessStartInfo(encoder) { UseShellExecute = false, CreateNoWindow = true };
+                                foreach (var a in new[] { "-nostdin", "-n", "-i", done.FileName, "-c", "copy", Path.ChangeExtension(done.FileName, done.FileName.EndsWith(".mkv", StringComparison.Ordinal) ? "indexed.mkv" : "mkv") }) convert.ArgumentList.Add(a);
+                                using var job = Process.Start(convert)!;
+                                await job.WaitForExitAsync();
+                                if (job.ExitCode != 0) Send(new { type = "remuxFailed" });
+                            }
+                        }
+                        catch
+                        {
+                            done.Abort();
                             Send(new { type = "failed", id });
                             break;
                         }
-                        if (done.Proc is Process p)
-                        {
-                            bool ended = await Task.Run(() => p.WaitForExit(done.Segments == null ? 5000 : 30000));
-                            if (!ended) p.Kill();
-                            bool incomplete = done.Segments != null && (!ended || p.ExitCode != 0 ||
-                                !Directory.EnumerateFiles(done.Segments, "Program-*.mkv").Any());
-                            p.Dispose();
-                            if (incomplete) { Send(new { type = "failed", id }); break; }
-                        }
-                        if (id == "record" && done.FileName != null) recent = done.FileName;
-                        if (done.FileName != null && encoder != null)
-                        {
-                            var convert = new ProcessStartInfo(encoder) { UseShellExecute = false, CreateNoWindow = true };
-                            foreach (var a in new[] { "-nostdin", "-n", "-i", done.FileName, "-c", "copy", Path.ChangeExtension(done.FileName, done.FileName.EndsWith(".mkv") ? "indexed.mkv" : "mkv") }) convert.ArgumentList.Add(a);
-                            using var job = Process.Start(convert)!;
-                            await job.WaitForExitAsync();
-                            if (job.ExitCode != 0) Send(new { type = "remuxFailed" });
-                        }
+                        finally { if (recording) finishingRecordings--; }
                     }
                     Send(new { type = "stopped", id }); break;
             }
@@ -401,7 +412,6 @@ sealed partial class Studio : Form
         public bool Writing;
         public NativeVideo? Video;
         public CoreWebView2SharedBuffer? Pictures;
-        public byte[]? PictureCopy;
         public Task? Writer;
         public string? EncodedFile;
         public Process? Proc;
@@ -410,11 +420,10 @@ sealed partial class Studio : Form
         public void Abort()
         {
             try { Proc?.Kill(); } catch { }
-            Video?.Dispose();
-            Pictures?.Dispose();
-            Transfer?.Dispose();
-            Stream.Dispose();
-            Proc?.Dispose();
+            // A broken pipe must not prevent the remaining handles being released.
+            foreach (var resource in new IDisposable?[] { Video, Pictures, Transfer, Stream, Proc })
+                try { resource?.Dispose(); }
+                catch (Exception e) { Trace.TraceWarning("Output cleanup failed: " + e.GetType().Name); }
         }
     }
 }
