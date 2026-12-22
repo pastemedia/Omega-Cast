@@ -26,22 +26,30 @@ static class EncoderProfiles
     }
 
     // Verify the bitstream, not just driver initialization. No user media or URLs.
-    public static async Task<List<string>> TestAsync(string path, int fps)
+    public static async Task<List<string>> TestAsync(string path, int fps) =>
+        (await BenchmarkAsync(path,fps)).Keys.ToList();
+
+    public static async Task<Dictionary<string,double>> BenchmarkAsync(string path, int fps)
     {
-        var available = new List<string>();
+        var available = new Dictionary<string,double>();
         if (fps is not (24 or 30 or 60)) return available;
         foreach (var profile in new[] { "nvenc", "qsv", "amf", "cpu" })
         {
             var file = Path.Combine(Path.GetTempPath(), $"OmegaProbe-{Guid.NewGuid():N}.h264");
             try
             {
+                // Include startup and drain so short-lived encoders are not
+                // ranked by FFmpeg's initial burst. Decode separately.
+                int count=2*fps;
+                var clock=Stopwatch.StartNew();
                 var encoded = await RunProbe(path, ["-n", "-f", "lavfi", "-i",
-                    $"testsrc2=size=1920x1080:rate={fps}", "-frames:v", fps.ToString(),
+                    $"testsrc2=size=1920x1080:rate={fps}", "-frames:v", count.ToString(),
                     ..Video(profile, fps, 6000), "-f", "h264", file]);
+                clock.Stop();
                 if (!encoded) continue;
                 if (await RunProbe(path, ["-xerror", "-i", file, "-map", "0:v:0",
-                    "-fps_mode", "passthrough", "-progress", "pipe:1", "-f", "null", "-"], fps))
-                    available.Add(profile);
+                    "-fps_mode", "passthrough", "-progress", "pipe:1", "-f", "null", "-"], count))
+                    available.Add(profile,Math.Round(count/Math.Max(.001,clock.Elapsed.TotalSeconds),1));
             }
             finally
             {

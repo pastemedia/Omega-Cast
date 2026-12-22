@@ -134,7 +134,7 @@ function settings() {
       '<p>Number keys select sources. Enter cuts, Space transitions, Ctrl+S exports and Esc blacks out the LED wall when no dialog is open.</p>' +
       btn(
         'Apply settings',
-        "if(active.size)return toast('Stop active encoders first');if(!applyPipelineSettings())return;directRecording=!!$('directRecording')?.checked;Object.assign(P,{light:$('light').checked,simple:$('simple').checked,fps:[24,30,60][+$('rate').value],codec:+$('codec').value});home();render()",
+        "if(active.size)return toast('Stop active encoders first');if(!applyPipelineSettings())return;directRecording=!!$('directRecording')?.checked;Object.assign(P,{light:$('light').checked,simple:$('simple').checked,fps:[24,30,60][+$('rate').value],codec:+$('codec').value});home();render();autoBenchmark()",
         'blue',
       ) +
       (native && info.encoder
@@ -997,9 +997,12 @@ native?.addEventListener('message', ({ data: d }) => {
       )
       break
     case 'profiles':
-      tested = {
-        fps: probingFps,
-        ids: d.available.filter((x) => profileIds.slice(0, 4).includes(x)),
+      if (!probingFps || (d.fps && d.fps!==probingFps)) break
+      {
+        const ids=d.available.filter(x=>profileIds.slice(0,4).includes(x))
+        const rates=d.rates && Object.fromEntries(ids.filter(id=>Number.isFinite(d.rates[id]) &&
+          d.rates[id]>=0).map(id=>[id,d.rates[id]]))
+        tested={fps:probingFps,ids:rankProfiles(ids,rates,probingFps),rates}
       }
       probingFps = 0
       if ($('probeStatus')) $('probeStatus').textContent = probeLabel()
@@ -1081,9 +1084,10 @@ native?.addEventListener('message', ({ data: d }) => {
         if (job.rec.state === 'recording') job.rec.stop()
         releasePictures(job)
         job.video?.stop()
-        if (job.policy) job.policy.softwareFallback = true
-        toast('Hardware stream failed to start · retrying with software')
-        start(d.id, 'cpu', null, job.policy)
+        const next=nextEncoder(job) || 'cpu'
+        if (job.policy) job.policy.softwareFallback = next==='cpu'
+        toast('Hardware stream failed to start · trying '+profileName(next))
+        start(d.id, next, null, job.policy)
         break
       }
       fail(d.id)

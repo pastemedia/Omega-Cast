@@ -13,7 +13,10 @@ using System.Diagnostics;
 using System.IO.Pipes;
 int fps = int.Parse(args[1]), seconds = int.Parse(args[2]);
 if (Environment.GetEnvironmentVariable("PROBE") == "1") {
-    var profiles = await EncoderProfiles.TestAsync(args[0], fps);
+    var rates = await EncoderProfiles.BenchmarkAsync(args[0], fps);
+    var profiles = rates.Keys;
+    foreach (var entry in rates) Console.WriteLine($"Measured {entry.Key} {entry.Value} fps");
+    if (rates.Any(r=>r.Value<=0)) return 1;
     Console.WriteLine($"Verified 1080p{fps} encoders: {string.Join(", ",profiles)}");
     return profiles.Contains("cpu") ? 0 : 1;
 }

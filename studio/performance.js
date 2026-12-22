@@ -304,7 +304,7 @@ function replayChannels(cap) {
   const {health,videos}=cap.rec
   return videos.map((v,i)=>({
     fps:health.rates[i]==null?null:Math.round(health.rates[i]*10)/10,
-    packets:health.packets[i],queue:v.encodeQueueSize,
+    packets:health.packets[i],reused:v.reused||0,queue:v.encodeQueueSize,
     latencyMs:Number.isFinite(v.latency)?Math.round(v.latency):null,
     direct:!!cap.views[i].direct
   }))
@@ -330,7 +330,7 @@ function refreshReplayBoard() {
       '</td><td>'+(v.direct?'Direct':'Canvas')+'</td></tr>'
   })
   panel.innerHTML='<strong>'+esc(cap.encoderLabel)+' · Target '+health.target+' fps · '+health.skips+
-    ' busy skips</strong><table style="width:100%;text-align:left;font-variant-numeric:tabular-nums"><thead><tr>'+
+    ' busy skips · '+channels.reduce((n,v)=>n+v.reused,0)+' reused keyframes</strong><table style="width:100%;text-align:left;font-variant-numeric:tabular-nums"><thead><tr>'+
     '<th>View</th><th>fps</th><th>Queue</th><th>Last native frame</th><th>Input</th></tr></thead><tbody>'+
     rows.join('')+'</tbody></table>'
 }

@@ -113,6 +113,20 @@ const { chromium } = require('playwright'),
       await run("stop('0')")
     }
     assert.equal(await run("tested.ids=['cpu'];streamProfile()"), 'cpu')
+    await run(`P.codec=4;tested=null;autoBenchmark()
+      reply('profiles',{fps:P.fps,available:['nvenc','amf','qsv','cpu'],
+        rates:{nvenc:85,amf:10,qsv:96,cpu:110}})`)
+    assert.deepEqual(await run('tested.ids'),['qsv','nvenc','cpu','amf'])
+    assert.match(await run('probeLabel()'),/below target/)
+    await run(`go([0]);reply('failed',{id:'0'})`)
+    assert.equal(await run("active.get('0').codec"),'nvenc')
+    await run(`reply('failed',{id:'0'})`)
+    assert.equal(await run("active.get('0').codec"),'cpu')
+    await run(`reply('failed',{id:'0'})`)
+    assert.deepEqual(await run("[active.get('0').retry,active.get('0').attempt,active.get('0').codec]"),[true,1,'cpu'])
+    await run("stop('0')")
+    assert.equal(await run('active.size'),0)
+    console.log('Auto benchmark ranking, alternate GPU, CPU fallback and retry budget passed')
     await run('layerPanel(1)')
     await p.selectOption('#layerSource', '2')
     await p.setInputFiles('input[type=file][accept=".json"]', {

@@ -484,6 +484,7 @@ function replayStill(scene) {
 // overlay is painted. Never borrow the on-air canvas during a fade to black.
 function replayInput(cap,view,program) {
   view.direct=false
+  view.cacheKey=null
   if (cap.black) {
     if (!cap.blackFrame) {
       cap.blackFrame=surface(1920,1080)
@@ -491,6 +492,7 @@ function replayInput(cap,view,program) {
       c.fillStyle='black'
       c.fillRect(0,0,1920,1080)
     }
+    view.cacheKey=cap.blackFrame
     return cap.blackFrame
   }
   const scene=view.scene
@@ -503,7 +505,7 @@ function replayInput(cap,view,program) {
     if (index<0 || missing(index)) throw Error('Replay angle unavailable · '+view.name)
     const m=media[scene.src]
     // Only unchanged, opaque capture tracks can bypass all canvas transforms.
-    if (!cap.rec.native && m instanceof HTMLVideoElement && m.readyState>=2 &&
+    if (m instanceof HTMLVideoElement && m.readyState>=2 &&
         m.videoWidth===1920 && m.videoHeight===1080 && m.srcObject?.active &&
         !scene.title && !scene.sub && !scene.design && !(scene.style>=18) &&
         !(scene.bg>=0) && !(scene.pip>=0) && !scene.green && !scene.draftLook &&
@@ -513,7 +515,13 @@ function replayInput(cap,view,program) {
       return m
     }
     const signature=replayStill(scene)
-    if (signature && view.source===m && view.still===signature) return view.canvas
+    if (signature && view.source===m && view.still===signature) {
+      view.cacheKey=view.token
+      return view.canvas
+    }
+    // Only an unchanged rendered still may reuse an encoded keyframe.
+    view.token=signature && m instanceof HTMLImageElement ? {} : null
+    view.cacheKey=view.token
     view.source=signature?m:null
     view.still=signature
   }
@@ -557,7 +565,7 @@ function diskFrame(canvas,c,w,h) {
             view.wasBlack=cap.black
           }
         }
-        if (cap.rec.picture(cap.surfaces,stamp)) {
+        if (cap.rec.picture(cap.surfaces,stamp,cap.views)) {
           cap.pictures++
           const r=cap.request
           if (r) finishDisk(r.keep,r.stop,false,r.cue,stamp+1)

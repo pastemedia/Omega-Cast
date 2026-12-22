@@ -100,10 +100,25 @@ const { chromium } = require('playwright'),
         const transformed=replayInput(cap,view,frame)===view.canvas
         scene.zoom=100
         cap.rec.native=true
-        const nativeCanvas=replayInput(cap,view,frame)===view.canvas
+        const nativeDirect=replayInput(cap,view,frame)===m && view.direct
         cap.black=true
+        const slot={memory:new ArrayBuffer(1920*1080*4),timestamp:1,state:'configured'}
+        const pixels=new Uint8Array(slot.memory)
+        const transfer=NativeReplayVideo.prototype.transfer.bind(slot)
+        await transfer(m,false)
+        const copied=slot.direct && pixels[0]>245 && pixels[2]<10
+        slot.direct=false
+        pixels.fill(0)
+        await transfer(m,false)
+        const fallback=slot.staging && pixels[0]>245 && pixels[2]<10
+        const resized=surface(640,360)
+        resized.getContext('2d').fillStyle='blue'
+        resized.getContext('2d').fillRect(0,0,640,360)
+        slot.direct=true
+        await transfer(resized,false)
+        const scaled=!slot.direct && pixels.at(-2)>245 && pixels.at(-4)<10
         const black=replayInput(cap,view,frame)
-        return [direct,program,red>245,mix,transformed,nativeCanvas,
+        return [direct,program,red>245,mix,transformed,nativeDirect,copied,fallback,scaled,
           read(black)===0 && replayInput(cap,{},frame)===black]
       } finally {
         media[1]=original
@@ -111,7 +126,7 @@ const { chromium } = require('playwright'),
         m.srcObject.getTracks().forEach(track=>track.stop())
       }
     })
-    assert.deepEqual(cameraResult,Array(7).fill(true))
+    assert.deepEqual(cameraResult,Array(10).fill(true))
     const pacing = await run(() => {
       const counts = [24, 25, 30, 50, 60].map((fps) => {
         const clock = new FramePacer()

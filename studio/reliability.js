@@ -179,6 +179,13 @@ function healthSignal(j) {
     return 'Encoder below real time'
   return 'Encoder reporting'
 }
+function nextEncoder(job) {
+  if (!job.autoHardware || !job.policy || tested?.fps!==P.fps) return null
+  const tried=job.policy.triedEncoders ??= new Set()
+  tried.add(job.codec)
+  return tested.ids.find(id=>!tried.has(id) &&
+    (id==='cpu' || !tested.rates || tested.rates[id]>=P.fps))
+}
 function retryStream(job) {
   if (!job.policy || job.stopping || job.retry) return false
   const { id, policy } = job
@@ -190,17 +197,16 @@ function retryStream(job) {
   if (policy.attempt >= 2 && policy.backup) policy.usingBackup = true
   // Keep the retry budget and endpoint schedule even when switching encoders.
   // A lost connection alone does not prove a hardware fault.
-  const fallback = job.autoHardware && job.connectedAt &&
-    tested?.fps === P.fps && tested.ids.includes('cpu')
+  const fallback = job.connectedAt && nextEncoder(job)
   if (fallback) {
-    policy.softwareFallback = true
-    toast('Stream interrupted · retrying this destination with verified software')
+    policy.softwareFallback = fallback==='cpu'
+    toast('Stream interrupted · retrying this destination with '+profileName(fallback))
   }
   const pending = {
     id,
     retry: true,
     policy,
-    codec: fallback ? 'cpu' : job.codec,
+    codec: fallback || job.codec,
     attempt: policy.attempt,
     retryAt: Date.now() + wait,
   }

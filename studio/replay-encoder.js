@@ -143,15 +143,22 @@ class ReplayEncoder {
   canSubmit(ms) {
     return ms>this.last && this.videos.every(v=>v.encodeQueueSize<(this.native?1:4))
   }
-  picture(canvases,ms) {
+  picture(canvases,ms,views=[]) {
     if (!this.canSubmit(ms)) return false
     const begin=this.last<0 ? this.current.begin : ms-Math.min(65,Math.floor((ms-this.last)/2))
     const keyFrame=this.last<0 || ms-this.key>=2000
     if (this.native && this.videos.length>1)
-      submitReplayBatch(this.videos,canvases,begin*1000,keyFrame)
+      submitReplayBatch(this.videos,canvases,begin*1000,keyFrame,views)
     else this.videos.forEach((video,i)=>{
       if (this.native) return video.submit(canvases[i],begin*1000,keyFrame)
-      const frame=new VideoFrame(canvases[i],{timestamp:begin*1000,alpha:'discard'})
+      const token=views[i]?.cacheKey
+      if (video.stillKey!==token) {
+        video.stillFrame?.close()
+        video.stillFrame=null
+        video.stillKey=token
+      }
+      const frame=new VideoFrame(video.stillFrame || canvases[i],{timestamp:begin*1000,alpha:'discard'})
+      if (token && !video.stillFrame) video.stillFrame=frame.clone()
       try {video.encode(frame,{keyFrame})} finally {frame.close()}
     })
     if (keyFrame) this.key=ms
@@ -167,6 +174,10 @@ class ReplayEncoder {
     try {this.audio.encode(data)} finally {data.close()}
   }
   close() {
+    for (const video of this.videos) {
+      video.stillFrame?.close()
+      video.stillFrame=null
+    }
     for (const enc of [...this.videos,this.audio]) if (enc.state!=='closed') enc.close()
   }
   async cut(end,stop) {

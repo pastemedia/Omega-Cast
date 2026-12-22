@@ -1,3 +1,40 @@
+# RC50 validation record
+
+Installer SHA-256
+
+`adbcec15b3d2589e8586856cc0ab5a6a955ff1d2a189eeeffd21dfd702739e35`
+
+Test certificate
+
+`sha256 Fingerprint=EE:72:7D:1E:97:FA:82:3C:7C:83:B4:1D:F9:C6:6D:86:15:20:AE:10:56:D2:D2:09:DA:53:35:62:43:D5:BE:C4`
+
+- The test-signed installer passed extraction and payload comparison. Six Authenticode signatures verified against the temporary test certificate. Wine with simulated WebView2 registration installed RC49, upgraded it to RC50 and removed RC50. The native protocol and wire tests ran during the Windows cross-build.
+- The workspace, sports, replay, director, interface, hardware, audio, audio production and performance regression suites passed.
+- The software transport decoded 12 VP9 and 12 AV1 frames. Chromium cued an AV1 clip from the software fixture and FFmpeg decoded the exported 1080p WebM with Opus. The simulated bridge tested NVIDIA mid-recording failure, fresh CPU capture, and Intel and AMD startup rejection. These checks do not establish performance with the physical devices.
+- All 112 texture upload layout cases passed, including alignment, driver padding, software fallback and guard bytes. The native Direct3D renderer cross-compiled. No physical display or GPU timings were available.
+- On Linux, the .NET H.264 benchmark verified 60 decoded frames at the 1080p30 setting. The software encoder measured 75.6 fps including startup and drain. No vendor encoder passed on this host. Simulated profile results exercised Quick Sync to NVENC to software fallback and kept the network retry budget intact.
+- A local FFmpeg RTMP primary was interrupted. A primary retry and switch to the backup produced decodable video and 410 ordered audio packets. No public platform was contacted.
+- Chromium exercised direct 1080p video transfer into a native-style slot, canvas fallback, resolution normalization and shared blackout. Two simulated AV1 views used 14 adapter submissions for 24 frames. Ten repeated stills reused independent keyframes, with matching source bytes and fresh timestamps. FFmpeg decoded both tracks. The three-worker managed VP9 harness also passed.
+- Ten Direct3D pixel checks passed under Wine. The renderer returned code 12 for shared textures on the virtual display. Native replay still transfers RGBA through shared system memory. Real hardware throughput and GPU texture sharing remain unverified.
+
+The earlier two-hour soak was run on RC48. It was not repeated on RC50.
+
+- Chromium kept all three video encoder instances across a cut. The test checked adjacent segment offsets, saved a frame range on an alternate view, reloaded, verified the in point and watched a take return live. FFmpeg decoded six exported files and checked dimensions, opening keyframes, distinct sample pictures, audio and frame timing within each set.
+
+3 unique angles, identical PCM and timestamps, 9 frames, 2.7 fps
+3 unique angles, identical PCM and timestamps, 14 frames, 3.4 fps
+
+Three separate Program-only recordings checked with a synthetic flash and tone. Positive offset means that audio followed the flash.
+
+1920x1080 VP8, stereo 48 kHz Opus. Flash 1.015s, tone 1.026s, audio offset +11.4 ms
+Last packet separation 17.0 ms, 12.4 fps
+1920x1080 VP8, stereo 48 kHz Opus. Flash 1.023s, tone 1.069s, audio offset +45.9 ms
+Last packet separation 48.0 ms, 7.9 fps
+1920x1080 VP8, stereo 48 kHz Opus. Flash 1.156s, tone 1.227s, audio offset +70.7 ms
+Last packet separation 59.0 ms, 4.4 fps
+
+The flash and multicamera tests used sample scenes, Chromium on a virtual Linux host and automatic encoder selection. They cannot verify Windows GPU acceleration, moving camera synchronization, frame-exact playout, uninterrupted long recordings or performance on real broadcast hardware. Use the installer for controlled rehearsals only.
+
 # RC49 validation record
 
 Installer SHA-256

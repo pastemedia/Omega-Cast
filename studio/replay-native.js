@@ -47,6 +47,11 @@ class NativeReplayVideo {
       this.copying=true
       try {
         frame=new VideoFrame(canvas,{timestamp:this.timestamp,alpha:'discard'})
+        // A capture device can renegotiate its size between selection and
+        // snapshot. A partial transfer would leave bytes from an older frame.
+        if (frame.visibleRect && (frame.visibleRect.width!==1920 || frame.visibleRect.height!==1080 ||
+            frame.displayWidth!==1920 || frame.displayHeight!==1080 || frame.rotation || frame.flip))
+          throw Error('Camera needs normalization')
         // Snapshot now, before Program receives graphics or a replay overlay.
         await frame.copyTo(dest,{format:'RGBA',layout:[{offset:0,stride:1920*4}]})
         this.direct=true
@@ -56,7 +61,7 @@ class NativeReplayVideo {
         // snapshot, never the current on-air picture, for this frame.
         if (frame && this.state!=='closed') {
           const temp=surface(1920,1080)
-          temp.getContext('2d').drawImage(frame,0,0)
+          temp.getContext('2d').drawImage(frame,0,0,1920,1080)
           canvas=temp
         }
       } finally {
@@ -66,13 +71,23 @@ class NativeReplayVideo {
       }
     }
     if (this.state==='closed') return
-    if (!this.direct) dest.set(canvas.getContext('2d').getImageData(0,0,1920,1080).data)
+    if (!this.direct) {
+      // Camera elements lack a 2D context. Only allocate a staging surface
+      // when snapshot transfer is unsupported on this WebView runtime.
+      if (!canvas.getContext) {
+        this.staging ??= surface(1920,1080)
+        this.staging.getContext('2d').drawImage(canvas,0,0,1920,1080)
+        canvas=this.staging
+      }
+      dest.set(canvas.getContext('2d').getImageData(0,0,1920,1080).data)
+    }
     if (single) post('replayEncode',this.id,{key:this.requestKey})
   }
   packet(bytes,reason) {
     if (!this.pending || !Number.isInteger(bytes) || !bytes ||
         Math.abs(bytes)>this.memory.byteLength || (this.requestKey && bytes<0))
       return this.fail(Error(reason || 'Native replay encoder failed'))
+    this.cachedBytes=this.gpu && this.cacheKey && bytes>0 ? bytes : 0
     this.latency=performance.now()-this.began
     clearTimeout(this.timer)
     const data=new Uint8Array(this.memory,0,Math.abs(bytes))
@@ -117,11 +132,30 @@ native?.addEventListener('message',({data})=>{
 
 // Snapshot every input synchronously before Program receives graphics.
 // Dispatch only after all asynchronous copies have completed successfully.
-function submitReplayBatch(videos,inputs,timestamp,key) {
-  const ids=videos.map(v=>v.id)
-  Promise.all(videos.map((v,i)=>v.prepare(inputs[i],timestamp,key))).then(()=>{
+function submitReplayBatch(videos,inputs,timestamp,key,views=[]) {
+  const ids=[], copies=[], cached=[]
+  videos.forEach((v,i)=>{
+    const token=views[i]?.cacheKey
+    // GPU IVF pictures are independently verified keyframes. The previous
+    // packet remains in the shared slot until another transfer overwrites it.
+    if (v.gpu && token && token===v.cacheKey && v.cachedBytes>0) {
+      cached.push(v)
+      return
+    }
+    v.cachedBytes=0
+    v.cacheKey=token
+    ids.push(v.id)
+    copies.push(v.prepare(inputs[i],timestamp,key))
+  })
+  Promise.all(copies).then(()=>{
     if (videos.some(v=>v.state==='closed')) return
-    post('replayBatch',ids[0],{ids,key})
+    for (const v of cached) {
+      const data=new Uint8Array(v.memory,0,v.cachedBytes)
+      v.reused=(v.reused||0)+1
+      v.output({type:'key',timestamp,byteLength:data.length,copyTo:dest=>dest.set(data)})
+    }
+    if (ids.length===1) post('replayEncode',ids[0],{key})
+    else if (ids.length) post('replayBatch',ids[0],{ids,key})
   }).catch(e=>{
     for (const video of videos) video.fail(e)
   })

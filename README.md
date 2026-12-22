@@ -1,10 +1,10 @@
-# Omega Cast 0.2.0 RC49 · Windows 11 x64
+# Omega Cast 0.2.0 RC50 · Windows 11 x64
 
 Omega Cast is a Windows studio for LED walls, camera switching, recording and simultaneous landscape and portrait live streams.
 
 **Test-signed prerelease. Windows cannot verify the publisher.**
 
-**[Download the RC49 Windows installer](https://github.com/pastemedia/Omega-Cast/releases/download/v0.2.0-rc.49/Omega-Cast-Setup-RC49-x64.exe)** · [Release notes and checksum](https://github.com/pastemedia/Omega-Cast/releases/tag/v0.2.0-rc.49) · [Comparison](packaging/COMPARISON.md) · [Validation](packaging/VALIDATION.md) · [Build guide](packaging/BUILD.md)
+**[Download the RC50 Windows installer](https://github.com/pastemedia/Omega-Cast/releases/download/v0.2.0-rc.50/Omega-Cast-Setup-RC50-x64.exe)** · [Release notes and checksum](https://github.com/pastemedia/Omega-Cast/releases/tag/v0.2.0-rc.50) · [Comparison](packaging/COMPARISON.md) · [Validation](packaging/VALIDATION.md) · [Build guide](packaging/BUILD.md)
 
 ![Omega Cast Studio](docs/studio.png)
 
@@ -12,11 +12,17 @@ This release candidate is for controlled rehearsals. Keep an independent hardwar
 
 ## Install
 
-1. Open Omega-Cast-Setup-RC49-x64.exe on a Windows 11 x64 computer with at least 3 GB free space. Close the old studio first. Setup is per user. It contains the .NET 10 runtime, Microsoft WebView2 x64 offline installer, FFmpeg 9.1, OmegaRenderer and the entire studio. Existing suitable WebView2 installations are reused. Windows provides Direct3D 11 and the graphics drivers. No separate package download is required.
-2. Launch Omega Cast from Start and open Preflight. For the first rehearsal use the sample project, no network, and an extended display without an audience. RC49 uses a self-signed Authenticode test certificate. Windows cannot confirm the publisher. Do not install the test certificate in any trust store. Observe your Windows security policies.
+1. Open Omega-Cast-Setup-RC50-x64.exe on a Windows 11 x64 computer with at least 3 GB free space. Close the old studio first. Setup is per user. It contains the .NET 10 runtime, Microsoft WebView2 x64 offline installer, FFmpeg 9.1, OmegaRenderer and the entire studio. Existing suitable WebView2 installations are reused. Windows provides Direct3D 11 and the graphics drivers. No separate package download is required.
+2. Launch Omega Cast from Start and open Preflight. For the first rehearsal use the sample project, no network, and an extended display without an audience. RC50 uses a self-signed Authenticode test certificate. Windows cannot confirm the publisher. Do not install the test certificate in any trust store. Observe your Windows security policies.
 3. Uninstall via Settings → Apps. The previous portable preview, if present, is a separate copy. Uninstall keeps project state in %LOCALAPPDATA%\OmegaCast, your recordings, Windows credentials and the shared Microsoft WebView2 runtime. Forget saved keys in Go Live or Windows Credential Manager before decommissioning a machine.
 
-## RC49 rehearsal checks
+## RC50 rehearsal checks
+
+Apply **Auto** in Settings with replay and outputs stopped. If the current frame rate has no session result, Omega Cast times two seconds of synthetic 1080p H.264 per encoder and verifies the decoded frame count. The reported throughput includes startup and drain. Auto favors hardware meeting the target, then real-time software. Use **Test encoders** to refresh the results after a driver or device change. This check cannot predict several concurrent encodes.
+
+On an Auto stream failure, Omega Cast can try another verified GPU meeting the target before falling back to software. Encoder choices are tracked separately for each destination. The configured primary retry and backup schedule remains in effect. Confirm video and audio at the receiver after any switch.
+
+Unmodified 1080p cameras can now feed native replay slots directly. WebView2 still transfers RGBA through system memory. Each unchanged alternate still can reuse a validated independent GPU keyframe. The counter in Performance shows reused packets. Moving pictures and graphics with effects continue to be captured.
 
 Before starting a broadcast or replay capture, open **Performance → Test GPU sharing**. The Windows renderer tries six alternating colors on a shared 1080p texture using two Direct3D devices on the default adapter. A pass confirms that specific transfer only. Replay still uses shared system memory and an FFmpeg pipe for hardware encoding.
 

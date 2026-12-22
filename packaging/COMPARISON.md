@@ -1,4 +1,4 @@
-# Omega Cast RC49 · Operator workflow comparison
+# Omega Cast RC50 · Operator workflow comparison
 
 This review compares documented features with RC1 source behaviour. It does not benchmark encoding speed or rank competitors by reliability.
 
@@ -429,3 +429,14 @@ Subjective workflow score rose from 8.5 to 8.6 out of 10. The independent layer 
 | ProPresenter output rehearsal | No default-adapter sharing check | Two-device Direct3D texture test with synchronization and pixel verification | Repeat on Windows hardware and verify scanout |
 
 Subjective workflow score increased from 8.6 to 8.7 out of 10 for the per-view diagnostics and synchronized native submission. The sample three-angle frame rate remains low. The GPU sharing check is separate from the system-memory replay transport. No competitor speed comparison was performed.
+
+## RC50 production-readiness audit
+
+| Reference workflow | RC49 weakness | RC50 result | Open production check |
+|---|---|---|---|
+| OBS Studio encoder configuration | First passing device won regardless of speed | Auto ranks verified H.264 profiles by measured 1080p throughput and hardware preference | Compare sustained rates under real show load |
+| vMix camera replay | Native camera slots always used an intermediate canvas | Eligible cameras transfer directly to the slot. Static alternate angles reuse independent GPU keyframes | Verify 1080p30 across physical cameras and hardware encoders |
+| vMix stream redundancy | Auto moved immediately to CPU | Another verified GPU can be tried while retaining destination retry state. Local backup decoded after interruption | Verify real ingest outages and measure viewer-visible gaps |
+| ProPresenter audience and stage separation | Replay must isolate blackout and avoid stale pictures | Camera fallback, resolution change and blackout tests passed | Verify on independent physical displays with emergency controls |
+
+Subjective workflow rating increased from 8.7 to 8.8 out of 10 for automatic selection and tested recovery. The short three-angle frame rates overlap RC49. No increase in sustained throughput is established. This is a workflow comparison without competitor speed measurements or production certification.

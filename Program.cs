@@ -231,8 +231,9 @@ sealed partial class Studio : Form
                         probing = true;
                         try
                         {
-                            var available = await EncoderProfiles.TestAsync(encoder, msg.GetProperty("fps").GetInt32());
-                            if (!shuttingDown) Send(new { type = "profiles", available });
+                            var fps=msg.GetProperty("fps").GetInt32();
+                            var rates = await EncoderProfiles.BenchmarkAsync(encoder, fps);
+                            if (!shuttingDown) Send(new { type = "profiles", available=rates.Keys, rates, fps });
                         }
                         finally { probing = false; }
                     }

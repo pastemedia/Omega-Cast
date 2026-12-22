@@ -154,10 +154,21 @@ function streamProfile() {
   if (preference !== 'auto') return preference
   return tested?.fps === P.fps ? tested.ids[0] || 'cpu' : 'cpu'
 }
-function probeProfiles() {
+function rankProfiles(ids,rates,fps) {
+  // Prefer hardware with real-time headroom, then real-time software.
+  // Keep the order of the legacy host when no measurement is available.
+  if (!rates) return ids
+  const score=id=>rates[id]>=fps ? (id==='cpu'?1:2) : 0
+  return ids.slice().sort((a,b)=>score(b)-score(a) || (rates[b]||0)-(rates[a]||0))
+}
+function autoBenchmark() {
+  if (P.codec===4 && native && info.encoder && !active.size && !hd.capture &&
+      tested?.fps!==P.fps && !probingFps) probeProfiles(P.fps)
+}
+function probeProfiles(rate) {
   if (probingFps) return
-  if (active.size) return toast('Stop active outputs before testing encoders')
-  probingFps = $('rate') ? [24, 30, 60][+$('rate').value] : P.fps
+  if (active.size || hd.capture) return toast('Stop active outputs and replay capture before testing encoders')
+  probingFps = rate || ($('rate') ? [24, 30, 60][+$('rate').value] : P.fps)
   post('probe', '', { fps: probingFps })
   if ($('probeStatus'))
     $('probeStatus').textContent = 'Encoding and decoding 1080p test video…'
@@ -170,7 +181,8 @@ function probeLabel() {
     'Verified at 1080p · ' +
     tested.fps +
     ' fps · ' +
-    (tested.ids.map(profileName).join(', ') || 'None') +
+    (tested.ids.map(id=>profileName(id)+(tested.rates?.[id]!=null?
+      ' '+tested.rates[id]+' fps'+(tested.rates[id]<tested.fps?' (below target)':''):'')).join(', ') || 'None') +
     (tested.ids.length === 4
       ? ''
       : ' · Unverified: ' + profileIds.slice(0, 4)
