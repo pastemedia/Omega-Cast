@@ -1,3 +1,20 @@
+# RC53 validation record
+
+Installer SHA-256
+
+`36c12a87705cfb4f71b3c357e92b25094fd5b22d310d56a9b2252e71f3ce4d86`
+
+Test certificate
+
+`sha256 Fingerprint=98:78:FF:CE:C8:E6:E2:CA:3D:AD:8E:02:22:7C:85:65:DF:0C:AB:53:AF:9D:5E:8B:FE:AF:79:90:42:52:B2:FB`
+
+- The test-signed installer passed extraction and payload comparison. Six Authenticode signatures verified against the temporary test certificate. Wine with simulated WebView2 registration installed RC52, upgraded it to RC53 and removed RC53. The native protocol and wire tests ran during the Windows cross-build.
+- The workspace, sports, replay, director, interface, hardware, audio, audio production and performance regression suites passed.
+- The new studio test exercised four visually distinct layouts, CSV and JSON binding, invalid import recovery, missing-field blocking, draft isolation, clock cache refresh and filtered cue browsing. Existing graphics, composition, presentation, presentation design and the previous two studio suites passed. The RC51 thumbnail wait timed out twice while browser tests or packaging ran concurrently. It passed in isolation with the original timeout.
+- The cross-build matched 1,048,576 scalar reference pixels and passed 112 upload layout cases.
+
+The UI tests used sample media and a simulated native bridge. Physical Windows devices, receiver timing, real account ingest and an extended endurance run remain unverified for this release.
+
 # RC52 validation record
 
 Installer SHA-256

@@ -1,10 +1,10 @@
-# Omega Cast 0.2.0 RC52 · Windows 11 x64
+# Omega Cast 0.2.0 RC53 · Windows 11 x64
 
 Omega Cast is a Windows studio for LED walls, camera switching, recording and simultaneous landscape and portrait live streams.
 
 **Test-signed prerelease. Windows cannot verify the publisher.**
 
-**[Download the RC52 Windows installer](https://github.com/pastemedia/Omega-Cast/releases/download/v0.2.0-rc.52/Omega-Cast-Setup-RC52-x64.exe)** · [Release notes and checksum](https://github.com/pastemedia/Omega-Cast/releases/tag/v0.2.0-rc.52) · [Comparison](packaging/COMPARISON.md) · [Validation](packaging/VALIDATION.md) · [Build guide](packaging/BUILD.md)
+**[Download the RC53 Windows installer](https://github.com/pastemedia/Omega-Cast/releases/download/v0.2.0-rc.53/Omega-Cast-Setup-RC53-x64.exe)** · [Release notes and checksum](https://github.com/pastemedia/Omega-Cast/releases/tag/v0.2.0-rc.53) · [Comparison](packaging/COMPARISON.md) · [Validation](packaging/VALIDATION.md) · [Build guide](packaging/BUILD.md)
 
 ![Omega Cast Studio](docs/studio.png)
 
@@ -12,11 +12,25 @@ This release candidate is for controlled rehearsals. Keep an independent hardwar
 
 ## Install
 
-1. Open Omega-Cast-Setup-RC52-x64.exe on a Windows 11 x64 computer with at least 3 GB free space. Close the old studio first. Setup is per user. It contains the .NET 10 runtime, Microsoft WebView2 x64 offline installer, FFmpeg 9.1, OmegaRenderer and the entire studio. Existing suitable WebView2 installations are reused. Windows provides Direct3D 11 and the graphics drivers. No separate package download is required.
-2. Launch Omega Cast from Start and open Preflight. For the first rehearsal use the sample project, no network, and an extended display without an audience. RC52 uses a self-signed Authenticode test certificate. Windows cannot confirm the publisher. Do not install the test certificate in any trust store. Observe your Windows security policies.
+1. Open Omega-Cast-Setup-RC53-x64.exe on a Windows 11 x64 computer with at least 3 GB free space. Close the old studio first. Setup is per user. It contains the .NET 10 runtime, Microsoft WebView2 x64 offline installer, FFmpeg 9.1, OmegaRenderer and the entire studio. Existing suitable WebView2 installations are reused. Windows provides Direct3D 11 and the graphics drivers. No separate package download is required.
+2. Launch Omega Cast from Start and open Preflight. For the first rehearsal use the sample project, no network, and an extended display without an audience. RC53 uses a self-signed Authenticode test certificate. Windows cannot confirm the publisher. Do not install the test certificate in any trust store. Observe your Windows security policies.
 3. Uninstall via Settings → Apps. The previous portable preview, if present, is a separate copy. Uninstall keeps project state in %LOCALAPPDATA%\OmegaCast, your recordings, Windows credentials and the shared Microsoft WebView2 runtime. Forget saved keys in Go Live or Windows Credential Manager before decommissioning a machine.
 
-## RC52 studio controls
+## RC53 graphics and presentation
+
+1. Open **Overlays → Graphics Studio**, choose Program, Portrait, Wall A or Wall B and select Lower third. Try Classic, Editorial, Signal or Marquee. Drag to position the design. Replay motion previews the entrance and exit. Cascade reveals the background, name and subtitle in sequence.
+2. For a guest list, import a UTF-8 CSV with the columns `title,subtitle` or a JSON array such as `[{"name":"Nora Patel","role":"Festival Director"}]`. Use up to 2,000 rows and 512 KB. JSON accepts up to 24 text or numeric fields per row. Use short identifier names starting with a letter or underscore.
+3. Choose **Use row** or type bindings like `{{name}}` and `{{role}}`. Choose `{{scene}}` for the Program scene name and `{{clock}}` for local time. A new import replaces the session table across drafts. Saved templates contain the bindings. Reimport the table when reopening a show.
+4. Review the draft, then Take. Each live output keeps its own row and scene name until another Take. The clock keeps running. Missing fields block Take. Clear removes a layer immediately, while Animate out plays its exit.
+5. In **Present**, search by title, text, notes or cue number. Preview arrows move between matches off air and stop timed playback. Find live clears the search and locates the current slide. Previous and Next still take cues in the full playlist.
+
+[Sample CSV](docs/guests53.csv) · [Sample JSON](docs/guests53.json)
+
+![Graphics Studio](docs/graphics53.png)
+
+![Filtered presentation playlist](docs/playlist53.png)
+
+## Studio controls
 
 Open **Panels** in the footer to detach the audio mixer or scene cues. The mixer changes live levels and mute states. Scene buttons change Preview only, including in direct-cut mode. Use the main switcher to take a cue to Program. Close studio dialogs to resume panel control. Use a spare operator display and keep the audience screens clear.
 
@@ -36,7 +50,7 @@ Choose **Operator** for large switch controls, cue navigation and a four-channel
 
 ![Detached audio mixer](docs/mixer52.png) ![Detached scene cues](docs/cues52.png)
 
-## RC52 rehearsal checks
+## RC53 rehearsal checks
 
 Apply **Auto** in Settings with replay and outputs stopped. If the current frame rate has no session result, Omega Cast times two seconds of synthetic 1080p H.264 per encoder and verifies the decoded frame count. The reported throughput includes startup and drain. Auto favors hardware meeting the target, then real-time software. Use **Test encoders** to refresh the results after a driver or device change. This check cannot predict several concurrent encodes.
 
@@ -369,6 +383,8 @@ Open **Overlays → Graphics Studio**. Choose Program, Portrait, Wall A or Wall 
 - For a watermark, import an image through Media library first. Choose Logo and select the image. Transparent PNGs work best. Taking a logo snapshots the current image at up to 2,048 pixels on its longest side. Relink the image and take it again to update it.
 - Save up to 32 named templates per show. Load a template into the selected output's draft to reuse it. Templates reference library images. Export a portable show to include cached originals. Live states and unsaved drafts reset on show load.
 - **Clear layer** removes the selected graphic. **Clear all Studio graphics** clears all four feeds. **Clear all** in Overlays clears both the original overlays and Studio graphics. Clear third-party plugins separately.
+
+[Sample CSV](docs/guests53.csv) · [Sample JSON](docs/guests53.json)
 
 ![Graphics Studio](docs/graphics.png)
 

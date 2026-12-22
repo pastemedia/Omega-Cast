@@ -1,4 +1,4 @@
-# Omega Cast RC52 · Operator workflow comparison
+# Omega Cast RC53 · Operator workflow comparison
 
 This review compares documented features with RC1 source behaviour. It does not benchmark encoding speed or rank competitors by reliability.
 
@@ -460,3 +460,13 @@ Subjective workflow score rose from 8.8/10 to 9.0/10. The first 720p pass put wa
 | ProPresenter presentation cues | Custom shelf art disappeared when the session closed | Each saved show carries compressed thumbnails. Detached cues preview even in direct-cut mode |
 
 Subjective workflow score moved from 9.0 to 9.1 out of 10. Review caught a delayed scene refresh and a wrapped Unmute label. The revised panels refresh on scene changes, reject stale requests and fit the mixer label at 440 pixels. The remaining limits include two snapshot slots, fixed panel types and no physical workstation qualification. The comparison is a feature review, not a head-to-head reliability test.
+
+## RC53 graphics and playlist review
+
+| Reference workflow | RC52 limitation | RC53 change |
+|---|---|---|
+| OBS Studio preview and program separation | Styling a guest title took manual design edits | Four selectable visual designs and a staged entrance can be previewed on each output |
+| vMix data-driven titles | The CSV overlay workflow accepted a fixed pair of columns | Graphics Studio binds local CSV or JSON values to lower thirds and tickers. Take isolates on-air values from later row changes |
+| ProPresenter cue navigation | Long playlists required scrolling and the main Next control advanced Program | Search across cue content and notes, preview adjacent matches and locate the live cue |
+
+Subjective studio workflow rating rose from 9.1 to 9.2 out of 10. Review identified excess space above the template save controls and unnecessary redraws for clock titles on still scenes. The gallery now uses the artwork aspect ratio and static clock layers invalidate once per second. Data imports are local and manual. Network subscriptions, arbitrary keyframes and physical receiver checks remain outside this rating.

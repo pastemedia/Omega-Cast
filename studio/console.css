@@ -91,3 +91,28 @@ body.simple .sources h2::before {content:'DIRECT CUT';color:var(--red);font-size
   #floatTools {font-size:0;gap:0}
   #save {display:none}
 }
+#lookGallery {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:12px}
+#lookGallery button {display:grid;gap:5px;height:auto;padding:7px;font-size:12px;color:var(--dim);border:1px solid var(--line)}
+#lookGallery button[aria-pressed=true] {background:var(--sel);color:var(--text);border-color:var(--tint)}
+#lookGallery canvas {width:100%;aspect-ratio:320/72;border-radius:4px;background:transparent}
+#dataBar {flex-wrap:nowrap}
+#dataBar button {padding-inline:8px;font-size:12px;flex:0 0 auto}
+#dataBar select {min-width:0;flex:1}
+#dataState {overflow-wrap:anywhere;color:var(--dim);line-height:1.5}
+@media(min-width:811px) {
+  #gfxTools {max-height:72vh;overflow:auto;padding-right:7px}
+  #gfxTools>* {flex-shrink:0}
+}
+#cueSearch {width:100%;margin-bottom:8px}
+.serviceList button[hidden] {display:none}
+#cueBrowse {display:flex;align-items:center;gap:6px;margin:9px 0}
+#cueBrowse button {flex:1;padding:0 6px}
+#cueBrowse small {font-variant-numeric:tabular-nums}
+#content:has(.gfxDesk) {gap:10px;padding:16px}
+#content .gfxBank {margin-top:10px;padding:10px;gap:6px}
+@media(min-width:811px) {
+  .gfxStage {max-height:42vh;aspect-ratio:auto;height:min(42vh,35vw,398px)}
+  #graphicPreview {height:auto;width:auto;max-width:100%;max-height:100%;object-fit:contain;aspect-ratio:auto}
+  #gfxTools {max-height:calc(90vh - 174px)}
+}
+#cueEmpty {padding:12px;color:var(--dim)}

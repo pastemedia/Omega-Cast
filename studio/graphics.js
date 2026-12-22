@@ -11,7 +11,7 @@ const gfxFonts = [
   'Consolas',
   'Impact',
 ]
-const gfxMotion = ['Cut', 'Fade', 'Slide', 'Reveal', 'Rise']
+const gfxMotion = ['Cut', 'Fade', 'Slide', 'Reveal', 'Rise', 'Cascade']
 const gfxSlots = gfxOutputs.map(() => [null, null, null])
 const gfxDrafts = new Map()
 let gfxFeed = 0,
@@ -36,6 +36,7 @@ function movingGraphics(feed) {
 }
 function resetGraphics() {
   clearGraphics()
+  resetTitleData()
   gfxDrafts.clear()
   gfxFeed = gfxType = 0
 }
@@ -66,6 +67,7 @@ function graphicSettings(raw = {}) {
   const type = n('type', 0, 0, 2)
   return {
     type,
+    layout: n('layout', 0, 0, 3),
     title: str(
       'title',
       type === 1
@@ -113,6 +115,10 @@ function graphicBox(g, w, h) {
   }
 }
 function paintGraphic(c, g, w, h, now) {
+  if (g.clock) {
+    const time = new Date().toTimeString().slice(0,8)
+    g = {...g,title:g.title.replaceAll('\0',time),sub:g.sub.replaceAll('\0',time)}
+  }
   const box = graphicBox(g, w, h),
     elapsed = Math.max(0, now - g.start)
   const amount = g.motion ? 1 - (1 - Math.min(1, elapsed / 420)) ** 3 : 1
@@ -133,13 +139,36 @@ function paintGraphic(c, g, w, h, now) {
     c.restore()
     return
   }
+  const style = g.type === 0 ? g.layout : 0
+  const cascade = 1 - travel(5)
+  if (style === 3) {
+    c.beginPath()
+    c.roundRect(0,0,W,H,H/2)
+    c.clip()
+  }
+  c.beginPath()
+  c.rect(0,0,W * Math.min(1,cascade*1.4),H)
+  c.clip()
   const gradient = c.createLinearGradient(0, 0, W, H)
   gradient.addColorStop(0, g.from)
   gradient.addColorStop(1, g.to)
   c.fillStyle = gradient
   c.fillRect(0, 0, W, H)
   c.fillStyle = g.accent
-  if (g.type === 0) c.fillRect(0, 0, H * 0.052, H)
+  if (style === 1) c.fillRect(0,H*.925,W,H*.075)
+  else if (style === 2) {
+    c.beginPath()
+    c.moveTo(0,0)
+    c.lineTo(W*.115,0)
+    c.lineTo(W*.052,H)
+    c.lineTo(0,H)
+    c.fill()
+    c.fillRect(W*.982,0,W*.018,H)
+  } else if (style === 3) {
+    c.beginPath()
+    c.arc(Math.min(W*.14,H*.51),H/2,Math.min(W*.07,H*.17),0,Math.PI*2)
+    c.fill()
+  } else if (g.type === 0) c.fillRect(0, 0, H * 0.052, H)
   else c.fillRect(0, 0, W, H * 0.055)
   c.textBaseline = 'middle'
   c.textAlign = 'left'
@@ -151,16 +180,21 @@ function paintGraphic(c, g, w, h, now) {
     H * (g.type === 1 ? 0.52 : 0.38) +
     'px ' +
     face
+  c.globalAlpha *= Math.max(0,Math.min(1,(cascade-.32)*2.4))
+  c.translate(0,(1-cascade)*H*.35)
   if (g.type === 1) {
     const period = c.measureText(g.title).width + W * 0.16
     const offset = (((elapsed / 1000) * w * g.speed) / 100) % period
     for (let x = -offset; x < W; x += period) c.fillText(g.title, x, H * 0.53)
   } else {
-    const pad = Math.min(H * 0.24, W * 0.08)
-    c.fillText(g.title, pad, g.sub ? H * 0.37 : H * 0.5, W - 2 * pad)
+    const pad = style === 2 ? W*.145 : style === 3 ? Math.min(H*.92,W*.25) : Math.min(H*.24,W*.08)
+    if (style === 1) c.textAlign = 'center'
+    const anchor = style === 1 ? W/2 : pad
+    c.fillText(g.title, anchor, g.sub ? H * 0.37 : H * 0.5, W - 2 * pad)
     if (g.sub) {
       c.font = '500 ' + H * 0.225 + 'px ' + face
-      c.fillText(g.sub, pad, H * 0.735, W - 2 * pad)
+      c.globalAlpha *= Math.max(0,(cascade-.65)/.35)
+      c.fillText(g.sub, anchor, H * 0.735, W - 2 * pad)
     }
   }
   c.restore()
@@ -184,7 +218,8 @@ function retireGraphic(feed, type) {
 }
 function takeGraphic() {
   if (!$('gfx_seconds').reportValidity()) return
-  const g = { ...currentGraphic(), start: performance.now() }
+  const g = { ...resolveTitle(currentGraphic()), start: performance.now() }
+  if (g.missing?.length) return toast('Resolve missing fields before Take')
   if (g.type === 2) {
     const img = logoSource(g)
     if (!img) return toast('Select a loaded image from the media library')
@@ -371,6 +406,7 @@ function graphicsDesk(feed = gfxFeed, type = gfxType) {
       '<button id="gfxClear" onclick="clearGraphics(gfxFeed,gfxType)">Clear layer</button>' +
       btn('Take to ' + gfxOutputs[feed], 'takeGraphic()', 'blue') +
       '</div>' +
+      (type === 0 ? titleGallery() : '') +
       '<div class="gfxBank">' +
       select(
         'Templates',
@@ -394,6 +430,7 @@ function graphicsDesk(feed = gfxFeed, type = gfxType) {
         )
         .join('') +
       '</div>' +
+      (logo ? '' : titleDataControls()) +
       tools +
       slider('Width', 'width', 5, 100) +
       slider('Opacity', 'opacity', 5, 100) +
@@ -410,6 +447,8 @@ function graphicsDesk(feed = gfxFeed, type = gfxType) {
       btn('Clear all Studio graphics', 'clearGraphics()') +
       '</div></div>',
   )
+  paintGallery()
+  populateTitleRows()
   $('gfxTools').oninput = ({ target }) => {
     if (!target.id.startsWith('gfx_')) return
     const key = target.id.slice(4)
@@ -417,6 +456,7 @@ function graphicsDesk(feed = gfxFeed, type = gfxType) {
     const value =
       typeof g[key] === 'number' ? Number(target.value) : target.value
     g[key] = graphicSettings({ ...g, [key]: value })[key]
+    refreshBindings()
     if (key === 'motion' || key === 'exit') gfxDemoStart = performance.now()
   }
   const canvas = $('graphicPreview')
@@ -470,7 +510,7 @@ function previewGraphic(now) {
   gfxSlots[gfxFeed].forEach((live, i) => {
     const replay = Number.isFinite(gfxDemoStart) && now - gfxDemoStart < 1600
     const item = i === gfxType ? {
-      ...g,
+      ...resolveTitle(g),
       start: Number.isFinite(gfxDemoStart) ? gfxDemoStart : now - 500,
       leaving: replay && g.exit ? gfxDemoStart + 1100 : null,
     } : live

@@ -623,6 +623,7 @@ function graphics() {
   modal(
     'Graphics · Preview scene',
     btn(icon('palette') + 'Title designer', 'titleDesigner()') +
+      btn('Graphics Studio', 'graphicsDesk()') +
       select('Template', 'template', titles, s.style || 0) +
       field('Title', 'title', s.title) +
       field('Subtitle', 'sub', s.sub) +
@@ -809,7 +810,7 @@ function draw(canvas, s, program = false, fit) {
     media[s?.pip]?.naturalWidth,
     media[s?.bg]?.naturalWidth,
     media[P.sources[s?.src]?.look?.backdrop]?.naturalWidth,
-    s?.style >= 18 ? Math.floor(Date.now() / 1000) : 0,
+    (s?.style >= 18 || (feed >= 0 && gfxSlots[feed][0]?.clock)) ? Math.floor(Date.now() / 1000) : 0,
     program ? fade : 0,
     fit,
     canvas.width,

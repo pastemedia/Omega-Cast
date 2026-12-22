@@ -38,7 +38,35 @@ function changeService(list, index) {
   save()
   presentPanel()
 }
+function filterCues() {
+  const term = $('cueSearch').value.toLocaleLowerCase().trim()
+  const list = service()
+  let count = 0
+  document.querySelectorAll('.serviceList button').forEach((button,i) => {
+    const q = list[i]
+    button.hidden = ![q.title,q.kind,q.text,q.note,String(i+1)].some(v=>v.toLocaleLowerCase().includes(term))
+    if (!button.hidden) count++
+  })
+  $('cueEmpty').hidden = count > 0 || !list.length
+  $('cueMatches').textContent = count + ' / ' + list.length
+}
+function browseCue(delta) {
+  const matches = [...document.querySelectorAll('.serviceList button')]
+  const index = delta > 0
+    ? matches.findIndex((b,i)=>i>presentation.index && !b.hidden)
+    : matches.findLastIndex((b,i)=>i<presentation.index && !b.hidden)
+  if (index < 0) return toast('No more matching cues')
+  stopSlideClock()
+  presentPanel(index)
+}
+function locateLiveCue() {
+  const i = service().indexOf(presentation.live?.source)
+  if (i < 0) return toast('No live cue in this playlist')
+  $('cueSearch').value = ''
+  presentPanel(i)
+}
 function presentPanel(index = presentation.index) {
+  const search = $('cueSearch')?.value || ''
   const list = service(),
     s = list[index]
   presentation.index = index
@@ -55,7 +83,10 @@ function presentPanel(index = presentation.index) {
       btn('Export', 'exportService()'),
       '<input hidden id="pptFile" type="file" accept=".pptx" onchange="readService(this.files[0],true)"><input hidden id="listFile" type="file" accept=".json" onchange="readService(this.files[0],false)">',
     ) +
-      '<div class="serviceDesk"><div class="serviceList">' +
+      '<div class="serviceDesk"><div><input type="search" id="cueSearch" aria-label="Search playlist" placeholder="Find title, lyrics, notes or cue number" oninput="filterCues()">' +
+      '<div id="cueBrowse"><small id="cueMatches"></small>' +
+      btn('Preview ‹','browseCue(-1)') + btn('Preview ›','browseCue(1)') +
+      btn('Find live','locateLiveCue()') + '</div><div class="serviceList">' +
       (list
         .map((q, i) =>
           btn(
@@ -71,7 +102,7 @@ function presentPanel(index = presentation.index) {
         )
         .join('') ||
         '<p>Add lyrics, a reading or PowerPoint text to begin. Blank lines separate cues.</p>') +
-      '</div><div class="serviceMonitor"><strong>Preview · ' +
+      '</div><div id="cueEmpty" hidden>No matching cues</div></div><div class="serviceMonitor"><strong>Preview · ' +
       (s ? esc(s.title || s.kind) : 'No cue') +
       '</strong><canvas id="slidePreview" width="960" height="540"></canvas>' +
       (s
@@ -106,6 +137,8 @@ function presentPanel(index = presentation.index) {
       ) +
       '</div></div><p>Take displays text over Program and its following outputs. Play timed takes Preview immediately. A zero-second cue holds. Preview-only clicker navigation pauses timed slides. PowerPoint and PDF import editable text. For original layouts, export to PDF and import as media.</p>',
   )
+  $('cueSearch').value = search
+  filterCues()
   slideClockControls()
   const c = $('slidePreview').getContext('2d')
   paint(c, P.scenes[P.program], 960, 540)
