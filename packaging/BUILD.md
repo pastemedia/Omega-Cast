@@ -25,7 +25,7 @@ The build publishes the .NET host, native renderer and hardware worker, stages t
 
 ## Authenticode
 
-Install OpenSSL and osslsigncode 2.9. The default build creates a temporary self-signed test certificate valid for 90 days, uses SHA-256 Authenticode on the host, renderer, hardware worker, NSIS uninstaller and final installer, and verifies each against that certificate. The private key is discarded on exit. The public certificate is copied to deliverables/RC50-test.pem. Test signatures lack a trusted chain and timestamp. Never install this certificate as a trust anchor. Use the release checksum to check a downloaded installer.
+Install OpenSSL and osslsigncode 2.9. The default build creates a temporary self-signed test certificate valid for 90 days, uses SHA-256 Authenticode on the host, renderer, hardware worker, NSIS uninstaller and final installer, and verifies each against that certificate. The private key is discarded on exit. The public certificate is copied to deliverables/RC51-test.pem. Test signatures lack a trusted chain and timestamp. Never install this certificate as a trust anchor. Use the release checksum to check a downloaded installer.
 
 For a publisher build set SIGN_MODE=publisher, SIGN_PFX to a protected certificate bundle with chain, SIGN_PASSWORD_FILE to a protected password file, and SIGN_TSA to an HTTPS RFC 3161 timestamp service. Use a secured build environment with a CA store suitable for verifying the signer and timestamp. The script stops if signing or verification fails. Do not commit credentials or put secrets in shell arguments. Hardware or cloud signing providers that require their own signing tool need a provider-specific adapter in sign.sh. Verify on clean Windows with SignTool verify /pa /all /v on each first-party binary. Confirm the intended publisher and timestamp before publishing. This branch has only been exercised with a test certificate.
 
@@ -241,3 +241,7 @@ Run `PORTABLE=1 PROBE=1 FPS=30 DURATION=2 bash tests/native-video.sh` for a loca
 Create a scratch directory, set REPLAY_FIXTURES to its absolute path and export it. Run `bash tests/qsv-pipe.sh` followed by `node tests/replay-still.cjs`. The latter uses a simulated adapter backed by real AV1 keyframes. The alternate angle changes halfway through the test. Both output tracks must decode, preserve timestamps and match their source pictures. Run `node tests/performance.cjs` for direct capture, canvas fallback, resize normalization and blackout isolation.
 
 Run `node tests/production.cjs` for simulated ranking and encoder failure. Run `node tests/reliability.cjs` for local RTMP interruption and backup decoding. On the production machine, repeat with private primary and backup destinations and a separate receiver. Verify that the selected audio bus, delay and routing persist. Observe any interruption during reconnect.
+
+## RC51 studio checks
+
+Run `node tests/studio51.cjs` with Playwright and Chromium. Set `CHROME` for another Chromium executable and optionally point `SHOTS` to an existing screenshot directory. Tests use the bundled sample show, a simulated host and placeholder destinations. The start confirmation is dismissed. Check the same layouts at Windows display scaling settings on the intended workstation before a live show.

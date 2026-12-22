@@ -1,0 +1,89 @@
+/* Console-only styling. Keep broadcast canvases free of overlays. */
+header nav { position:static; transform:none; margin:auto }
+header > .grow {display:none}
+header #studioMode, #bankSize {
+  border:1px solid var(--line);border-radius:9px;color:var(--tint);
+  background-color:var(--bg);font-weight:600;font-size:12px;padding-inline:8px
+}
+body:not(.light) {
+  --bg:#0a0e16;--panel:#161d29;--line:#2b3648;--button:#222e40;
+  --hover:#304059;--tint:#91c4ff;--dim:#afbdd1;
+}
+header nav .tab {background:var(--sel);color:var(--tint)}
+.monitors h3 label {font-size:11px}
+.monitors article h3 {padding-inline:0}
+#time {font-variant-numeric:tabular-nums;letter-spacing:.6px}
+.switch {
+  justify-self:center;padding:4px;border-radius:14px;
+  background:var(--panel);box-shadow:inset 0 0 0 1px var(--line)
+}
+.switch button[data-key] {min-width:116px;justify-content:space-between}
+.switch button[data-key]:first-child {background:var(--hover)}
+#cards .card {padding:4px;border-radius:12px}
+#cards .card.now {background:color-mix(in srgb,var(--red) 13%,transparent)}
+#cards .card.next {background:color-mix(in srgb,var(--green) 13%,transparent)}
+#cards .card div {padding:6px 4px 2px}
+#cards .card div svg {flex-shrink:0;color:var(--tint)}
+#cards .card small {font:600 11px Consolas,monospace}
+#cards .card:has([data-poster]) .sourceKind {background:var(--sel);color:var(--tint)}
+#cards .card:has([data-poster]) .sourceKind::before {content:'◆ '}
+#cards .card:hover {background:var(--hover)}
+#tiles .tile {border-radius:12px}
+#tiles .tile.programTile div {background:color-mix(in srgb,var(--red) 15%,transparent)}
+#tiles .tile.previewTile div {background:color-mix(in srgb,var(--green) 15%,transparent)}
+#tiles .tile:hover {border-color:var(--tint)}
+#bankSize {height:28px}
+.quickSetup {display:flex;align-items:center;gap:14px;justify-content:space-between;
+  padding:16px;margin-bottom:14px;border:1px solid var(--line);border-radius:14px;
+  background:linear-gradient(110deg,var(--sel),var(--bg))}
+.quickSetup p {margin:5px 0 0}
+.operatorCue {display:none}
+body[data-studio="operator"] .operatorCue {display:inline-flex;background:var(--button);color:var(--text)}
+body[data-studio="operator"] :is(#posterButton,#deskButton,[title="Add scene"],[title="Edit preview"],[title="Audio processing"],[title="Add microphone"],[onclick="graphics()"],[onclick="library()"],[onclick="addSource()"],#studioMixer) {display:none}
+body[data-studio="operator"] {--shelfH:clamp(96px,15vh,225px)}
+body[data-studio="operator"] .switch button[data-key] {height:42px;min-width:150px;font-size:15px}
+@media(max-width:1380px) {
+  header {gap:5px;padding-inline:12px}
+  header nav button,header button {padding-inline:7px;gap:5px}
+  header #name {max-width:95px}
+  #board h2 {gap:5px}
+  #board h2 button {padding-inline:6px}
+}
+@media(max-width:1210px) {
+  header strong,header>i,#cueHint,#board [onclick="keyPanel()"] {display:none}
+  header nav button svg {display:none}
+}
+@media(max-width:1060px) {
+  header #studioMode {width:90px}
+  header #name {max-width:65px}
+}
+body[data-studio="operator"]:not(.multi):not(.simple) .monitors {align-content:center}
+body[data-studio="operator"]:not(.multi):not(.simple) main {grid-template-rows:minmax(0,1fr) auto auto auto}
+body[data-studio="operator"]:not(.multi):not(.simple) .bottom {display:block}
+body[data-studio="operator"] .bottom :is(.panel:first-child,.panel:last-child,h2) {display:none}
+body[data-studio="operator"] .bottom .panel #mixer {
+  display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;height:auto
+}
+body[data-studio="operator"] .track {border:0;gap:5px}
+body[data-studio="operator"] .track span {width:30%}
+body[data-studio="operator"] .track>svg {display:none}
+.multi main {height:calc(100dvh - var(--barH) - var(--footH));grid-template-rows:auto auto minmax(0,1fr);gap:7px;padding-bottom:6px}
+.multi #board {display:grid;grid-template-rows:auto minmax(0,1fr) auto}
+.multi #tiles {min-height:0;grid-auto-rows:minmax(0,1fr);padding:3px 12px 5px;gap:8px}
+.multi #tiles .tile {min-height:0;display:grid;grid-template-rows:minmax(0,1fr) auto}
+.multi #board #tiles .tile canvas {height:100%;width:100%;max-height:none;object-fit:contain}
+.multi #tiles .booth {min-height:0;grid-template-rows:repeat(5,minmax(0,1fr))}
+.multi .booth button {min-height:0}
+.multi .boardTools {padding-block:4px}
+@media(max-height:820px) {
+  .multi .monitors h3 {height:30px}
+  .multi #board h2 {height:32px}
+  .multi #board .booth h2 {height:auto}
+  .multi .switch button[data-key] {height:30px}
+  .multi #tiles .tile div {padding:3px 6px}
+  .multi .monitors article canvas,.multi .extraFeed>div {max-height:26vh;object-fit:contain}
+  .multi .booth {padding-block:1px}
+}
+.multi #tiles .tile {grid-template-columns:minmax(0,1fr)}
+body.simple #studioMode {color:var(--red)}
+body.simple .sources h2::before {content:'DIRECT CUT';color:var(--red);font-size:11px}

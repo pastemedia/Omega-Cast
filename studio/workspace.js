@@ -109,7 +109,13 @@ $('sourceFind').addEventListener('keydown', e => {
 })
 function decorateCards() {
   document.querySelectorAll('#cards .card').forEach((card, i) => {
-    card.draggable = !P.sources[i].audio
+    card.draggable = !isOperator() && !P.sources[i].audio
+    const poster = sourcePosters.get(P.sources[i])
+    if (poster) {
+      const canvas = card.querySelector('canvas')
+      canvas.dataset.poster = 'true'
+      canvas.getContext('2d').drawImage(poster, 0, 0)
+    }
     card.dataset.source = i
     card.dataset.kind = sourceIcon(P.sources[i], i)
     if (P.sources[i].audio && media[i]) {
@@ -329,7 +335,7 @@ window.addEventListener('error', () => faultCount++)
 window.addEventListener('unhandledrejection', () => faultCount++)
 function diagnosticReport() {
   return {
-    release: 'RC50',
+    release: 'RC51',
     textureSharing: sharingTest,
     encoderBenchmark: tested,
     displays: displayHealth(),

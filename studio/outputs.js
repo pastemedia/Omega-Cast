@@ -455,7 +455,8 @@ function refreshChecks() {
 function broadcast() {
   modal(
     'Live destinations',
-    btn('Readiness and recording', 'reliabilityPanel()') +
+    setupBanner() +
+      btn('Readiness and recording', 'reliabilityPanel()') +
       btn('Broadcast monitor', 'monitorPanel()') +
       btn('Broadcast mixes', 'productionAudio()') +
       targets

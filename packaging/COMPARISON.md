@@ -1,4 +1,4 @@
-# Omega Cast RC50 · Operator workflow comparison
+# Omega Cast RC51 · Operator workflow comparison
 
 This review compares documented features with RC1 source behaviour. It does not benchmark encoding speed or rank competitors by reliability.
 
@@ -440,3 +440,13 @@ Subjective workflow score increased from 8.6 to 8.7 out of 10 for the per-view d
 | ProPresenter audience and stage separation | Replay must isolate blackout and avoid stale pictures | Camera fallback, resolution change and blackout tests passed | Verify on independent physical displays with emergency controls |
 
 Subjective workflow rating increased from 8.7 to 8.8 out of 10 for automatic selection and tested recovery. The short three-angle frame rates overlap RC49. No increase in sustained throughput is established. This is a workflow comparison without competitor speed measurements or production certification.
+
+## RC51 studio review
+
+| Reference workflow | RC50 friction | RC51 change |
+|---|---|---|
+| OBS Studio preview and multiview | Fixed eight-scene grid made it harder to find Program in long shows | Four or eight slots, matching number keys and a Find PGM button that leaves both buses untouched |
+| vMix input monitoring and streaming | Operators had to check individual profile settings | One action sets landscape and portrait rates for configured social routes. The review lists hosts, mixes, delay and estimated upload before the send confirmation |
+| ProPresenter booth operation | Editing tools competed with cues. Monitor focus hid the mixer | Operator mode keeps cue navigation, four-channel mixing and audience recovery in reach. Advanced brings the editing panels back |
+
+Subjective workflow score rose from 8.8/10 to 9.0/10. The first 720p pass put wall controls below the fold. Sizing the grid to the space left by the monitors and switcher kept them visible. Custom posters still last only for the session, the mode switch is a layout preference, and broadcast presets require manually provisioned endpoints. This score covers operation of the sample show. It does not measure platform acceptance or Windows reliability.

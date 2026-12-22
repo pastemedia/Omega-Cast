@@ -1,10 +1,11 @@
 'use strict'
 let multiview = false,
   scenePage = 0,
+  bankSize = 8,
   editing
 function toggleMultiview() {
   multiview = !multiview
-  scenePage = Math.floor(P.preview / 8)
+  scenePage = Math.floor(P.preview / bankSize)
   render()
 }
 function sourceReady(i) {
@@ -87,16 +88,17 @@ function renderBoard() {
   $('multiToggle').setAttribute('aria-pressed', String(multiview))
   $('studioTab').classList.toggle('tab', !multiview)
   if (!multiview) return
-  const pages = Math.max(1, Math.ceil(P.scenes.length / 8))
+  const pages = Math.max(1, Math.ceil(P.scenes.length / bankSize))
   scenePage = Math.max(0, Math.min(scenePage, pages - 1))
+  $('findProgram').disabled = Math.floor(P.program / bankSize) === scenePage
   $('pageNum').textContent = scenePage + 1 + ' / ' + pages
   $('backPage').disabled = !scenePage
   $('forwardPage').disabled = scenePage === pages - 1
   $('tiles').innerHTML =
     P.scenes
-      .slice(scenePage * 8, scenePage * 8 + 8)
+      .slice(scenePage * bankSize, scenePage * bankSize + bankSize)
       .map((scene, n) => {
-        const i = scenePage * 8 + n
+        const i = scenePage * bankSize + n
         return (
           '<button class="tile ' +
           (i === P.program
@@ -118,7 +120,7 @@ function renderBoard() {
         )
       })
       .join('') || btn('Add source', 'addSource()')
-  const free = 8 - $('tiles').children.length
+  const free = bankSize - $('tiles').children.length
   $('cueHint').hidden = free < 2
   $('miniLevels').innerHTML = free >= 2 ? '' : labels.map((name,i) =>
     '<div title="' + name + '"><small>' + ['Mic','Media','Screen','Mix'][i] +
@@ -204,8 +206,8 @@ function boardSignals() {
 function boardFrames() {
   if (!multiview) return
   for (
-    let i = scenePage * 8;
-    i < Math.min(P.scenes.length, scenePage * 8 + 8);
+    let i = scenePage * bankSize;
+    i < Math.min(P.scenes.length, scenePage * bankSize + bankSize);
     i++
   ) {
     const canvas = $('tile' + i)

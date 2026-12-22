@@ -296,7 +296,7 @@ function render() {
           state +
           '" onclick="choose(' +
           i +
-          ')" ondblclick="edit()" title="' +
+          ')" ondblclick="if(!isOperator()) edit()" title="' +
           esc(s.name) +
           '"><canvas width="384" height="216" id="src' +
           i +
@@ -307,7 +307,7 @@ function render() {
             ? '<b class="badge">' + (state === 'now' ? 'PGM' : 'PVW') + '</b>'
             : '') +
           '<div>' +
-          icon(sourceIcon(s, i)) +
+          sourceGlyph(sourceIcon(s, i)) +
           '<span>' +
           esc(s.name) +
           '</span></div></button>'
@@ -322,7 +322,7 @@ function render() {
           (i === P.preview ? 'active' : '') +
           '" onclick="cue(' +
           i +
-          ')" ondblclick="edit()"><small>' +
+          ')" ondblclick="if(!isOperator()) edit()"><small>' +
           String(i + 1).padStart(2, '0') +
           '</small><canvas width="144" height="81" id="scene' +
           i +
@@ -942,7 +942,7 @@ function drawThumbnails(budgetMs) {
     const source = k < P.sources.length,
       i = source ? k : k - P.sources.length
     const tile = $((source ? 'src' : 'scene') + i)
-    if (!tile || tile.offscreen) continue
+    if (!tile || tile.offscreen || tile.dataset.poster) continue
     draw(tile, source ? { src: i } : P.scenes[i])
     if (n + 1 < count && performance.now() >= until) {
       deferredThumbnails++
@@ -1617,7 +1617,7 @@ document.onkeydown = (e) => {
   if (e.altKey || e.ctrlKey || e.metaKey || e.repeat || e.isComposing) return
   if (/^[1-9]$/.test(e.key)) {
     if (multiview) {
-      if (+e.key <= 8) cue(scenePage * 8 + Number(e.key) - 1)
+      if (+e.key <= bankSize) cue(scenePage * bankSize + Number(e.key) - 1)
     } else if (!$('src' + (+e.key - 1))?.closest('.card')?.hidden)
       choose(+e.key - 1)
   }

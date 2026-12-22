@@ -44,6 +44,8 @@
     <script defer src="camera.js"></script>
     <script defer src="performance.js"></script>
     <script defer src="recovery.js"></script>
+    <link rel="stylesheet" href="console.css" />
+    <script defer src="console.js"></script>
     <script defer src="outputs.js"></script>
   </head>
   <body>
@@ -69,7 +71,9 @@
         </button>
       </nav>
       <span class="grow"></span
-      ><button id="deskButton" onclick="workspacePanel()" title="Workspace and recovery" class="plain"><b data-lucide="panels-left-bottom"></b></button
+      ><select id="studioMode" aria-label="Studio mode" onchange="setStudioMode(this.value)">
+        <option value="advanced">Advanced</option><option value="operator">Operator</option>
+      </select><button id="deskButton" onclick="workspacePanel()" title="Workspace and recovery" class="plain"><b data-lucide="panels-left-bottom"></b></button
       ><button onclick="settings()" title="Settings" class="plain">
         <b data-lucide="settings"></b>
       </button>
@@ -84,7 +88,8 @@
           <h3>
             <label class="pv"><em></em>PREVIEW</label><span id="pvName"></span
             ><span class="grow"></span
-            ><button id="guideToggle" aria-pressed="false" title="Preview safe areas · 5% and 10%" onclick="toggleGuides()">
+            ><button id="posterButton" title="Customize source thumbnail" onclick="posterPanel()"><b data-lucide="image"></b></button>
+            <button id="guideToggle" aria-pressed="false" title="Preview safe areas · 5% and 10%" onclick="toggleGuides()">
               <b data-lucide="scan"></b></button
             ><button onclick="edit()" title="Edit preview">
               <b data-lucide="sliders-horizontal"></b></button
@@ -155,6 +160,10 @@
           <small id="cueHint">Click to preview</small>
           <button id="boardSignals" onclick="monitorPanel()" title="Broadcast monitor"></button>
           <div id="miniLevels"></div><span class="grow"></span>
+          <button id="findProgram" title="Locate Program without switching" onclick="locateProgram()">Find PGM</button>
+          <select id="bankSize" aria-label="Scenes per page" onchange="resizeBank(+this.value)">
+            <option value="8">8 scenes</option><option value="4">4 scenes</option>
+          </select>
           <button onclick="keyPanel()">
             <b data-lucide="keyboard"></b>Shortcuts
           </button>
@@ -191,7 +200,9 @@
           <button title="Clear source filters" id="clearShelf" onclick="resetShelf()" hidden><b data-lucide="x"></b></button>
           <span class="grow"></span
           ><button id="layers" onclick="layerPanel()" title="Live overlays"><b data-lucide="captions"></b>Overlays</button
-          ><button onclick="graphics()">
+          ><button class="operatorCue" onclick="stepCue(-1)">Previous cue</button>
+          <button class="operatorCue" onclick="stepCue(1)">Next cue</button>
+          <button onclick="graphics()">
             <b data-lucide="pen-tool"></b>Graphics</button
           ><button onclick="library()">
             <b data-lucide="folder-open"></b>Media</button
