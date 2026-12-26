@@ -39,6 +39,7 @@ function layoutTools(slot = 0) {
     row(
       btn('Save draft', 'storeLayout()'),
       btn('Load into preview', 'recallLayout()'),
+      btn('Clear slot', 'clearLayoutSlot()', 'danger'),
     ) +
     '<small>Layouts keep mapping and color. The chart stays in Preview.</small></div>'
   )
@@ -47,14 +48,40 @@ function selectLayoutSlot() {
   $('projectionName').value =
     layoutsForShow()[+$('projectionSlot').value]?.name || ''
 }
-function storeLayout() {
+async function clearLayoutSlot() {
+  const list = layoutsForShow(),
+    index = +$('projectionSlot').value
+  if (!list[index]) return toast('Slot is already empty')
+  if (
+    !(await askConfirm('Clear projection layout “' + list[index].name + '”?', {
+      title: 'Clear slot',
+      confirmText: 'Clear',
+      danger: true,
+    }))
+  )
+    return
+  list[index] = null
+  P.projectionLayouts = list
+  save()
+  $('projectionSlot').options[index].textContent = index + 1 + ' · Empty'
+  $('projectionName').value = ''
+  $('mapError').textContent = 'Slot cleared · live outputs unchanged'
+}
+async function storeLayout() {
   readMap()
   const list = layoutsForShow(),
     index = +$('projectionSlot').value,
     name = $('projectionName').value.trim()
   if (!name || mapping.invalid)
     return toast('Enter a name and check the draft values')
-  if (list[index] && !confirm('Replace ' + list[index].name + '?')) return
+  if (
+    list[index] &&
+    !(await askConfirm('Replace ' + list[index].name + '?', {
+      title: 'Replace layout',
+      confirmText: 'Replace',
+    }))
+  )
+    return
   list[index] = { name, map: structuredClone(mapping.m) }
   P.projectionLayouts = list
   save()

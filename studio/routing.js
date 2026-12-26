@@ -72,14 +72,20 @@ function buildBuses() {
   monitorGain.connect(ctx.destination)
   installBusProcessors()
 }
+let routingToken = 0
 async function audioRoutes() {
   resume()
+  const token = ++routingToken
+  const prevKind = panelKind
+  const wasOpen = $('panel').open
   let devices = []
   try {
     devices = (await navigator.mediaDevices.enumerateDevices()).filter(
       (d) => d.kind === 'audiooutput' && d.deviceId,
     )
   } catch {}
+  if (token !== routingToken) return
+  if (wasOpen && (!$('panel').open || panelKind !== prevKind)) return
   const table = mixes
     .map(
       (mix, m) =>
@@ -106,7 +112,10 @@ async function audioRoutes() {
     .join('')
   modal(
     'Audio routing',
-    '<table class="routing"><thead><tr><th>Mix</th><th>Mic</th><th>Media</th><th>Screen</th></tr></thead><tbody>' +
+    '<div class="audioTools">' +
+      btn('‹ Audio Studio', 'audioDesk()') +
+      '</div>' +
+      '<table class="routing"><thead><tr><th>Mix</th><th>Mic</th><th>Media</th><th>Screen</th></tr></thead><tbody>' +
       table +
       '</tbody></table>' +
       check('Lower music under speech', 'duck', duckEnabled) +
@@ -125,7 +134,9 @@ async function audioRoutes() {
         .join('') +
       '</select></label>' +
       '<p>Use headphones for monitoring. Select a dedicated sound device for the venue. Master mute silences every mix. Routing resets on restart.</p>' +
-      btn('Apply audio routing', 'applyRoutes()', 'blue'),
+      '<div class="modalFooter row"><span class="grow"></span>' +
+      btn('Apply audio routing', 'applyRoutes()', 'blue') +
+      '</div>',
   )
 }
 async function applyRoutes() {

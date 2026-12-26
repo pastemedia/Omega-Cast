@@ -27,28 +27,36 @@ sealed class SystemLoad : IDisposable
     }
     double? GpuPeak()
     {
+        if (gpu == IntPtr.Zero) return null;
         uint size = 0;
-        if (gpu == IntPtr.Zero || PdhGetFormattedCounterArrayW(gpu, FormatDouble, ref size, out _, IntPtr.Zero) != MoreData ||
-            size == 0 || size > 16*1024*1024) return null;
-        var ptr = Marshal.AllocHGlobal((int)size);
-        try
+        var status = PdhGetFormattedCounterArrayW(gpu, FormatDouble, ref size, out _, IntPtr.Zero);
+        if (status != MoreData || size == 0 || size > 16 * 1024 * 1024) return null;
+        var stride = Marshal.SizeOf<Item>();
+        for (int attempt = 0; attempt < 3; attempt++)
         {
-            var stride = Marshal.SizeOf<Item>();
-            if (PdhGetFormattedCounterArrayW(gpu, FormatDouble, ref size, out var count, ptr) != 0 || count > size/stride) return null;
-            var engines = new Dictionary<string,double>();
-            for (int i=0; i<count; ++i)
+            if (size == 0 || size > 16 * 1024 * 1024) return null;
+            var ptr = Marshal.AllocHGlobal((int)size);
+            try
             {
-                var item = Marshal.PtrToStructure<Item>(ptr+i*stride);
-                if (item.Data.Status > 1 || !double.IsFinite(item.Data.Number)) continue;
-                var name = Marshal.PtrToStringUni(item.Name) ?? "";
-                var index = name.IndexOf("luid_", StringComparison.OrdinalIgnoreCase);
-                if (index < 0) continue;
-                var engine = name[index..];
-                engines[engine] = engines.GetValueOrDefault(engine) + item.Data.Number;
+                status = PdhGetFormattedCounterArrayW(gpu, FormatDouble, ref size, out var count, ptr);
+                if (status == MoreData) continue;
+                if (status != 0 || count > size / stride) return null;
+                var engines = new Dictionary<string, double>();
+                for (int i = 0; i < count; ++i)
+                {
+                    var item = Marshal.PtrToStructure<Item>(ptr + i * stride);
+                    if (item.Data.Status > 1 || !double.IsFinite(item.Data.Number)) continue;
+                    var name = Marshal.PtrToStringUni(item.Name) ?? "";
+                    var index = name.IndexOf("luid_", StringComparison.OrdinalIgnoreCase);
+                    if (index < 0) continue;
+                    var engine = name[index..];
+                    engines[engine] = engines.GetValueOrDefault(engine) + item.Data.Number;
+                }
+                return engines.Count == 0 ? null : Math.Round(Math.Clamp(engines.Values.Max(), 0, 100));
             }
-            return engines.Count == 0 ? null : Math.Round(Math.Clamp(engines.Values.Max(), 0, 100));
+            finally { Marshal.FreeHGlobal(ptr); }
         }
-        finally { Marshal.FreeHGlobal(ptr); }
+        return null;
     }
     public object Read()
     {

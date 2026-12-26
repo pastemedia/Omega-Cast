@@ -7,6 +7,7 @@ using System.Text.Json;
 sealed partial class Studio
 {
     static readonly string[] ScanFailure = ["Scan failed. Check driver installation."];
+    static readonly string[] MissingWorker = ["OmegaHardware.exe is missing from the installation folder."];
     sealed class HardwareRoute(Process child, CoreWebView2SharedBuffer buffer)
     {
         public readonly Process Child = child;
@@ -15,7 +16,8 @@ sealed partial class Studio
     readonly Dictionary<string, HardwareRoute> hardware = new();
     readonly HashSet<string> endpoints = new();
     Process? scanner;
-    static ProcessStartInfo Worker() => new(Path.Combine(AppContext.BaseDirectory, "OmegaHardware.exe"))
+    static readonly string WorkerPath = Path.Combine(AppContext.BaseDirectory, "OmegaHardware.exe");
+    static ProcessStartInfo Worker() => new(WorkerPath)
     {
         UseShellExecute = false, CreateNoWindow = true,
         RedirectStandardOutput = true, StandardOutputEncoding = Encoding.UTF8
@@ -24,6 +26,11 @@ sealed partial class Studio
     async Task ScanHardware()
     {
         if (scanner != null) return;
+        if (!File.Exists(WorkerPath))
+        {
+            Send(new { type = "hardwareList", lines = MissingWorker });
+            return;
+        }
         var start = Worker();
         start.ArgumentList.Add("scan");
         using var process = new Process { StartInfo = start };
@@ -51,6 +58,11 @@ sealed partial class Studio
     async Task OpenHardware(string id, JsonElement msg)
     {
         if (hardware.ContainsKey(id)) return;
+        if (!File.Exists(WorkerPath))
+        {
+            Send(new { type = "hardwareClosed", id, message = "OmegaHardware.exe is missing from the installation folder." });
+            return;
+        }
         Process? owner = null;
         try
         {
@@ -86,22 +98,27 @@ sealed partial class Studio
             else if (owner == null) Send(new { type = "hardwareClosed", id, message = "Scan again and select an available device." });
         }
     }
-    void CloseHardware(string id, string? message = null)
+    void CloseHardware(string id, string? message = null, bool sync = false)
     {
         if (!hardware.Remove(id, out var route)) return;
         Marshal.WriteInt32(route.Buffer.Buffer, 4, 1);
         route.Buffer.Dispose();
-        _ = Task.Run(() =>
+        if (sync)
+        {
+            using var child = route.Child;
+            try { if (!child.WaitForExit(1500)) child.Kill(); } catch (InvalidOperationException) { } catch (System.ComponentModel.Win32Exception) { }
+        }
+        else _ = Task.Run(() =>
         {
             using var child = route.Child;
             try { if (!child.WaitForExit(2000)) child.Kill(); } catch (InvalidOperationException) { }
         });
         if (!shuttingDown) Send(new { type = "hardwareClosed", id, message });
     }
-    void StopHardware()
+    void StopHardware(bool sync = false)
     {
         try { scanner?.Kill(); } catch (InvalidOperationException) { }
         scanner = null;
-        foreach (var id in hardware.Keys.ToArray()) CloseHardware(id);
+        foreach (var id in hardware.Keys.ToArray()) CloseHardware(id, null, sync);
     }
 }

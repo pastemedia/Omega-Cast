@@ -43,7 +43,7 @@ function pluginPanel() {
       '<div class="row"><strong id="pluginName"></strong><span class="grow"></span>' +
       btn('Try sample', 'loadPlugin()') +
       '</div>' +
-      '<label>Load .wasm<input type="file" accept=".wasm" onchange="if(this.files.length)loadPlugin(this.files[0])"></label>' +
+      '<label>Load .wasm<input type="file" accept=".wasm" onchange="if(this.files.length){loadPlugin(this.files[0]);this.value=\'\'}"></label>' +
       field(
         'Caption',
         'pluginTitle',
@@ -51,24 +51,34 @@ function pluginPanel() {
         'text',
         'maxlength="80"',
       ) +
-      field(
-        'Value · 0–100',
-        'pluginValue',
-        d?.value ?? 68,
-        'range',
-        'min="0" max="100"',
-      ) +
+      '<label>Value <output id="pluginValueOut">' +
+      (d?.value ?? 68) +
+      '</output><input id="pluginValue" type="range" min="0" max="100" value="' +
+      (d?.value ?? 68) +
+      '" oninput="$(\'pluginValueOut\').textContent=this.value"></label>' +
       field('Accent', 'pluginColor', d?.color ?? '#357aff', 'color') +
       check('Program and recording', 'pluginMain', d?.main ?? true) +
       check('Portrait', 'pluginPortrait', d?.vertical ?? false) +
       check('LED in Live mode', 'pluginWall', d?.wall ?? false) +
-      '<div class="row"><button id="pluginTake" class="blue" onclick="takePlugin()">Take plugin</button>' +
+      '<div class="modalFooter row"><button id="pluginTake" class="blue" onclick="takePlugin()">Take plugin</button>' +
       btn('Unload preview', 'unloadPreview()') +
-      btn('Stop all plugins', 'resetPlugins()') +
+      btn('Stop all plugins', 'stopAllPluginsConfirm()', 'danger') +
       '</div>' +
       '<p>Omega graphics ABI 1 · Load trusted WebAssembly files up to 64 KiB. A take replaces the live plugin. Plugins unload when you open another show.</p>',
   )
   pluginStatus()
+}
+async function stopAllPluginsConfirm() {
+  if (
+    pluginLive &&
+    !(await askConfirm('Stop the live graphics plugin and clear preview?', {
+      title: 'Stop all plugins',
+      confirmText: 'Stop all',
+      danger: true,
+    }))
+  )
+    return
+  resetPlugins()
 }
 function unloadPreview() {
   pluginRequest++
@@ -193,6 +203,7 @@ function pluginFrame(now) {
   tickPlugin(pluginLive, now)
   const canvas = $('pluginDemo')
   if (!canvas || !$('panel').open) return
+  const previewSlot = pluginDraft || pluginLive
   if (pluginDraft) {
     Object.assign(pluginDraft, pluginInputs())
     tickPlugin(pluginDraft, now)
@@ -201,6 +212,8 @@ function pluginFrame(now) {
   c.fillStyle = 'black'
   c.fillRect(0, 0, 800, 450)
   paint(c, P.scenes[P.program], 800, 450)
-  if (pluginDraft || pluginLive)
-    paintPlugin(c, pluginDraft || pluginLive, 800, 450)
+  if (previewSlot) {
+    const shown = pluginDraft ? pluginDraft : { ...pluginLive, ...pluginInputs() }
+    paintPlugin(c, shown, 800, 450)
+  }
 }

@@ -91,6 +91,9 @@ const { chromium } = require('playwright'),
     await run(
       "$('srtHost').value='127.0.0.1';$('srtKey').value='temporaryTest';$('streamDelay').value='90';applySrt(false);targets[3].audioBus=4;go([3])",
     )
+    await p.waitForSelector('#confirmDialog[open]')
+    await p.click('#confirmOk')
+    await p.waitForFunction("active.has('3')")
     assert.equal(
       await run("calls.find(x=>x.action==='start')?.codec"),
       'direct',

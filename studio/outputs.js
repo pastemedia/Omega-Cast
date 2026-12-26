@@ -131,16 +131,16 @@ function settings() {
           '</p>'
         : '') +
       '<p>Direct H.264 skips VP8. WebView2 chooses the encoder. Use Auto if unsupported.</p>' +
-      '<p>Number keys select sources. Enter cuts, Space transitions, Ctrl+S exports and Esc blacks out the LED wall when no dialog is open.</p>' +
+      '<p>Number keys select sources. Enter cuts, Space transitions, Ctrl+S exports and Ctrl+Shift+B blacks out audience walls.</p>' +
       btn(
         'Apply settings',
-        "if(active.size)return toast('Stop active encoders first');if(!applyPipelineSettings())return;directRecording=!!$('directRecording')?.checked;Object.assign(P,{light:$('light').checked,simple:$('simple').checked,fps:[24,30,60][+$('rate').value],codec:+$('codec').value});home();render();autoBenchmark()",
+        'applyStudioSettings()',
         'blue',
       ) +
       (native && info.encoder
         ? btn(
             'Convert last recording to MP4',
-            "post('mp4');toast('Converting the latest recording from this session…')",
+            "post('mp4')",
           ) +
           btn('Export audio-clock MP4', "post('syncMp4')") +
           '<p>Audio-clock export makes a separate 30 fps copy of the last full recording. It fills picture gaps with repeated frames and ends at the audio track. Keep the original if video runs longer.</p>'
@@ -257,7 +257,46 @@ function setMode(mode) {
   led.cached = null
   wallMode = mode
   routes()
-  if ($('led')) outputs()
+  if ($('led')) {
+    document.querySelectorAll('#ledModes button').forEach((b) => {
+      b.classList.toggle('blue', b.dataset.mode === wallMode)
+    })
+    if ($('stageMsgRow')) $('stageMsgRow').hidden = wallMode !== 'Stage'
+    if ($('wallConnectBtn')) {
+      $('wallConnectBtn').textContent = wallWindow ? 'Disconnect LED' : 'Connect LED'
+      $('wallConnectBtn').className = wallWindow ? 'danger' : 'blue'
+    }
+  }
+}
+function applyStudioSettings() {
+  const fps = [24, 30, 60][+$('rate').value]
+  const codec = +$('codec').value
+  const light = $('light').checked
+  const simple = $('simple').checked
+  const direct = !!$('directRecording')?.checked
+  const encoderChanged =
+    fps !== P.fps ||
+    codec !== P.codec ||
+    direct !== directRecording
+  if (active.size) {
+    if (encoderChanged) {
+      P.light = light
+      P.simple = simple
+      render()
+      return toast('Appearance updated. Stop active encoders to change FPS, codec or recording format.')
+    }
+    P.light = light
+    P.simple = simple
+    home()
+    render()
+    return
+  }
+  if (!applyPipelineSettings()) return
+  directRecording = direct
+  Object.assign(P, { light, simple, fps, codec })
+  home()
+  render()
+  autoBenchmark()
 }
 function outputs() {
   const items = ['Follow program', ...P.scenes.map((x) => x.name)]
@@ -296,24 +335,24 @@ function outputs() {
       field('Canvas height', 'h', P.height, 'number') +
       btn('Apply resolution', 'resolution()') +
       (native ? btn('LED calibration', 'calibration()') : '') +
-      '<div class="row">' +
+      '<div class="row" id="ledModes">' +
       ['Live', 'Stage', 'Hold', 'Bars', 'Grid', 'Standby', 'Blackout']
         .map((m) =>
-          btn(m, "setMode('" + m + "')", m === wallMode ? 'blue' : ''),
+          '<button data-mode="' + m + '" class="' + (m === wallMode ? 'blue' : '') + '" onclick="setMode(\'' + m + '\')">' + m + '</button>',
         )
         .join('') +
       '</div>' +
-      (wallMode === 'Stage'
-        ? field(
-            'Stage message · visible on LED',
-            'stageText',
-            stageMessage,
-            'text',
-            'maxlength="120"',
-          ) +
-          btn('Send to stage', "stageMessage=$('stageText').value.trim()") +
-          btn('Clear message', "stageMessage=$('stageText').value=''")
-        : '') +
+      '<div id="stageMsgRow" ' + (wallMode === 'Stage' ? '' : 'hidden') + '>' +
+      field(
+        'Stage message · visible on LED',
+        'stageText',
+        stageMessage,
+        'text',
+        'maxlength="120"',
+      ) +
+      btn('Send to stage', "stageMessage=$('stageText').value.trim()") +
+      btn('Clear message', "stageMessage=$('stageText').value=''") +
+      '</div>' +
       (native
         ? select(
             'Extended display',
@@ -327,11 +366,9 @@ function outputs() {
             ),
           )
         : '<p>Browser rehearsal opens a separate window. Move it to the extended display and press F11.</p>') +
-      btn(
-        wallWindow ? 'Disconnect LED' : 'Connect LED',
-        wallWindow ? 'disconnect()' : 'connectWall()',
-        wallWindow ? 'danger' : 'blue',
-      ) +
+      '<button id="wallConnectBtn" class="' + (wallWindow ? 'danger' : 'blue') + '" onclick="' + (wallWindow ? 'disconnect()' : 'connectWall()') + '">' +
+      (wallWindow ? 'Disconnect LED' : connecting ? 'Connecting…' : 'Connect LED') +
+      '</button>' +
       btn('Streaming destinations', 'broadcast()') +
       (native ? stageControls() : ''),
   )
@@ -357,8 +394,11 @@ function connectWall() {
     selected = device
     if (!selected)
       return toast('Connect a second display and enable Extend in Windows.')
-    if (connecting) return toast('Renderer is starting')
     connecting = true
+    if ($('wallConnectBtn')) {
+      $('wallConnectBtn').textContent = 'Connecting…'
+      $('wallConnectBtn').disabled = true
+    }
     post('select', selected)
   } else openWall()
 }
@@ -379,7 +419,11 @@ function wallClosed() {
   wallWindow = null
   stageMessage = ''
   routes()
-  if ($('led')) outputs()
+  if ($('wallConnectBtn')) {
+    $('wallConnectBtn').textContent = 'Connect LED'
+    $('wallConnectBtn').className = 'blue'
+    $('wallConnectBtn').disabled = false
+  }
 }
 function preflight() {
   modal(
@@ -477,7 +521,9 @@ function broadcast() {
             '</small><div class="grow"></div>' +
             (active.get(String(i))?.networkDeadline
               ? btn('Retry now', 'retryNow(' + i + ')')
-              : btn('Configure', 'destinationDialog(' + i + ')')) +
+              : active.has(String(i))
+                ? '<button disabled title="Stop this stream before editing its settings">Configure</button>'
+                : btn('Configure', 'destinationDialog(' + i + ')')) +
             (active.has(String(i))
               ? btn('Stop', 'stopLive(' + i + ')', 'danger')
               : btn('Start', 'go([' + i + '])', 'blue')) +
@@ -490,24 +536,50 @@ function broadcast() {
         : '') +
       btn(
         'Start all configured',
-        'go(targets.map((t,i)=>t.key||t.srt?i:-1).filter(i=>i>=0))',
+        'startAllConfigured()',
         'blue',
       ) +
       btn('Stop all streams', 'stopLive(-1)', 'danger'),
   )
 }
+function startAllConfigured() {
+  const readyIds = []
+  let partial = 0
+  targets.forEach((t, i) => {
+    if (t.srt || (t.url && t.key)) readyIds.push(i)
+    else if (t.key || t.url) partial++
+  })
+  if (partial) toast('Skipped ' + partial + ' incomplete destination' + (partial > 1 ? 's' : '') + ' (missing server or key)')
+  if (!readyIds.length) return toast('Configure a server and stream key first')
+  go(readyIds)
+}
+function toggleSecret(id, el) {
+  const input = $(id)
+  if (!input) return
+  const show = input.type === 'password'
+  input.type = show ? 'text' : 'password'
+  if (el) el.textContent = show ? 'Hide' : 'Show'
+}
+let activeDestinationDialog = -1
 function destinationDialog(i) {
   const t = targets[i]
-  if (active.has(String(i))) return broadcast()
+  if (active.has(String(i))) {
+    toast('Stop this stream before editing its settings')
+    return broadcast()
+  }
+  activeDestinationDialog = i
   modal(
     t.name,
     (i === 3 ? btn('Configure SRT caller', 'srtPanel()') : '') +
       field('RTMP(S) server', 'server', t.url) +
+      '<div class="row secretRow">' +
       field('Stream key', 'key', t.key, 'password', 'autocomplete="off"') +
+      '<button type="button" onclick="toggleSecret(\'key\',this)">Show</button></div>' +
       '<details ' +
       (t.backup ? 'open' : '') +
       '><summary>Automatic backup · optional</summary><p>Session only. After one primary retry, the next two attempts use this endpoint. Supply its own key. Leave both fields empty to disable.</p>' +
       field('Backup RTMP(S) server', 'backupUrl', t.backup?.url) +
+      '<div class="row secretRow">' +
       field(
         'Backup key',
         'backupKey',
@@ -515,6 +587,7 @@ function destinationDialog(i) {
         'password',
         'autocomplete="off"',
       ) +
+      '<button type="button" onclick="toggleSecret(\'backupKey\',this)">Show</button></div>' +
       '</details>' +
       select(
         'Layout',
@@ -532,16 +605,25 @@ function destinationDialog(i) {
       delayField(t) +
       btn('Use for this session', 'configure(' + i + ')', 'blue') +
       (native
-        ? '<div class="row">' +
+        ? '<small>Note: Loading a saved key resets audio delay to 0 ms and clears backup routes.</small><div class="row">' +
           btn('Save in Windows', 'configure(' + i + ',true)') +
           btn('Load saved', 'vault(' + i + ',1)') +
           btn('Forget saved', 'vault(' + i + ',2)') +
           '</div>'
         : '') +
       btn('All destinations', 'broadcast()'),
+    { kind: 'dest:' + i },
   )
 }
-function vault(i, action) {
+async function vault(i, action) {
+  if (
+    action === 2 &&
+    !(await askConfirm(
+      'Delete the saved Windows credential for ' + targets[i].name + '?',
+      { title: 'Forget saved credential', confirmText: 'Forget', danger: true },
+    ))
+  )
+    return
   post('credential', String(i), { op: action === 1 ? 'read' : 'forget' })
 }
 function configure(i, persist = false) {
@@ -568,8 +650,8 @@ function configure(i, persist = false) {
     targets[i].backup.key === secret
   )
     return toast('Enter a new backup key for the changed server')
-  if (url && !/^rtmps?:\/\/[^\s/]+/i.test(url))
-    return toast('Use an RTMP or RTMPS server URL')
+  if (url && !serverHost(url))
+    return toast('Use a valid RTMP or RTMPS server URL (no username/password or #)')
   if (!Number.isInteger(rate) || rate < 500 || rate > 30000)
     return toast('Use 500–30000 kbps')
   if (persist && (!url || !$('key').value.trim()))
@@ -601,7 +683,7 @@ function configure(i, persist = false) {
   broadcast()
   routes()
 }
-function go(ids) {
+async function go(ids) {
   if (!canTake(P.program)) return
   if (
     P.vertical >= 0 &&
@@ -613,7 +695,14 @@ function go(ids) {
   if (!info.encoder) return toast('FFmpeg is required in the Windows app')
   ids = ids.filter((i) => !active.has(String(i)))
   const conflict = duplicateRoute(targets.filter((t,i) => ids.includes(i) || active.has(String(i))))
-  if (conflict && !confirm('Duplicate stream route · ' + conflict + '. Primary or backup keys overlap. Continue anyway?')) return
+  if (
+    conflict &&
+    !(await askConfirm(
+      'Duplicate stream route · ' + conflict + '. Primary or backup keys overlap. Continue anyway?',
+      { title: 'Duplicate route', confirmText: 'Continue', danger: true },
+    ))
+  )
+    return
   if (
     streamProfile() === 'direct' &&
     !MediaRecorder.isTypeSupported(directMime)
@@ -625,7 +714,7 @@ function go(ids) {
   )
     return toast('Configure a server and stream key first')
   if (
-    !confirm(
+    !(await askConfirm(
       'Send program video and selected audio mixes using ' +
         profileName(streamProfile()) +
         ' to ' +
@@ -637,7 +726,8 @@ function go(ids) {
           )
           .join(', ') +
         '?',
-    )
+      { title: 'Go live', confirmText: 'Start stream' },
+    ))
   )
     return
   home()
@@ -645,17 +735,29 @@ function go(ids) {
     start(String(i), streamProfile(), null, newPolicy(targets[i])),
   )
 }
-function stopLive(i) {
-  if (!confirm('Stop ' + (i < 0 ? 'all streams' : targets[i].name) + '?'))
+async function stopLive(i) {
+  if (
+    !(await askConfirm(
+      'Stop ' + (i < 0 ? 'all streams' : targets[i].name) + '?',
+      { title: 'Stop stream', confirmText: 'Stop', danger: true },
+    ))
+  )
     return
   targets.forEach((_, j) => {
     if (i === j || i < 0) stop(String(j))
   })
   home()
 }
-function record() {
+async function record() {
   if (active.has('record')) {
-    if (confirm('Stop and save the recording?')) stop('record')
+    if (
+      await askConfirm('Stop and save the recording?', {
+        title: 'Stop recording',
+        confirmText: 'Stop & save',
+        danger: true,
+      })
+    )
+      stop('record')
     return
   }
   start('record')
@@ -798,7 +900,12 @@ function start(
               ...(t.srt
                 ? { srt: t.srt }
                 : {
-                    url: endpoint.url.replace(/\/$/, '') + '/' + endpoint.key,
+                    url: (() => {
+                      const q = endpoint.url.indexOf('?')
+                      return q >= 0
+                        ? endpoint.url.slice(0, q).replace(/\/$/, '') + '/' + endpoint.key + endpoint.url.slice(q)
+                        : endpoint.url.replace(/\/$/, '') + '/' + endpoint.key
+                    })(),
                   }),
               audioDelayMs: policy?.audioDelayMs ?? t.audioDelayMs ?? 0,
               rate: t.rate,
@@ -966,7 +1073,13 @@ native?.addEventListener('message', ({ data: d }) => {
       break
     case 'credential':
       if (!d.ok) {
-        toast('No saved credential found or Windows could not store this key.')
+        toast(
+          d.reason === 'tooLarge'
+            ? 'Server and key exceed Windows Credential Manager size limit.'
+            : d.reason === 'notFound'
+              ? 'No saved credential found for this destination.'
+              : 'Windows Credential Manager could not complete the request.',
+        )
         break
       }
       if (d.op === 'read' && !active.has(d.id)) {
@@ -978,11 +1091,18 @@ native?.addEventListener('message', ({ data: d }) => {
           audioDelayMs: 0,
           backup: null,
         })
-        destinationDialog(Number(d.id))
+        if ($('panel').open && panelKind === 'dest:' + d.id)
+          destinationDialog(Number(d.id))
+        toast('Saved credential loaded · audio delay reset to 0 ms')
       } else if (d.op === 'forget') {
-        targets[d.id].key = ''
-        destinationDialog(Number(d.id))
-        toast('Saved credential removed')
+        if (d.existed !== false) {
+          targets[d.id].key = ''
+          toast('Saved credential removed')
+        } else {
+          toast('No saved credential existed for this destination')
+        }
+        if ($('panel').open && panelKind === 'dest:' + d.id)
+          destinationDialog(Number(d.id))
       } else toast('Saved in Windows Credential Manager')
       break
     case 'info':
@@ -994,7 +1114,7 @@ native?.addEventListener('message', ({ data: d }) => {
       toast(
         d.ok
           ? 'MP4 saved beside the original recording'
-          : 'Check for a completed recording or existing MP4',
+          : d.detail || 'Check for a completed recording or existing MP4',
       )
       break
     case 'profiles':
@@ -1097,7 +1217,7 @@ native?.addEventListener('message', ({ data: d }) => {
       if (job?.stopping) finish(d.id)
       break
     case 'remuxFailed':
-      toast('MKV conversion failed. WebM retained.')
+      toast(d.detail || 'MKV remux failed. Original recording retained.')
       break
   }
 })

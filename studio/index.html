@@ -75,8 +75,8 @@
       <span class="grow"></span
       ><select id="studioMode" aria-label="Studio mode" onchange="setStudioMode(this.value)">
         <option value="advanced">Advanced</option><option value="operator">Operator</option>
-      </select><button id="deskButton" onclick="workspacePanel()" title="Workspace and recovery" class="plain"><b data-lucide="panels-left-bottom"></b></button
-      ><button onclick="settings()" title="Settings" class="plain">
+      </select><button id="deskButton" onclick="workspacePanel()" title="Workspace and recovery" aria-label="Workspace and recovery" class="plain"><b data-lucide="panels-left-bottom"></b></button
+      ><button onclick="settings()" title="Settings" aria-label="Settings" class="plain">
         <b data-lucide="settings"></b>
       </button>
       <i></i><button id="rec" onclick="record()"><em></em>Record</button>
@@ -88,14 +88,14 @@
       <section class="monitors">
         <article>
           <h3>
-            <label class="pv"><em></em>PREVIEW</label><span id="pvName"></span
+            <span class="pv"><em></em>PREVIEW</span><span id="pvName"></span
             ><span class="grow"></span
-            ><button id="posterButton" title="Customize source thumbnail" onclick="posterPanel()"><b data-lucide="image"></b></button>
-            <button id="guideToggle" aria-pressed="false" title="Preview safe areas · 5% and 10%" onclick="toggleGuides()">
+            ><button id="posterButton" title="Customize source thumbnail" aria-label="Customize source thumbnail" onclick="posterPanel()"><b data-lucide="image"></b></button>
+            <button id="guideToggle" aria-pressed="false" title="Preview safe areas · 5% and 10%" aria-label="Preview safe areas" onclick="toggleGuides()">
               <b data-lucide="scan"></b></button
-            ><button onclick="edit()" title="Edit preview">
+            ><button onclick="edit()" title="Edit preview" aria-label="Edit preview">
               <b data-lucide="sliders-horizontal"></b></button
-            ><button onclick="expand('preview')" title="Expand preview">
+            ><button onclick="expand('preview')" title="Expand preview" aria-label="Expand preview">
               <b data-lucide="maximize"></b>
             </button>
           </h3>
@@ -103,9 +103,9 @@
         </article>
         <article>
           <h3>
-            <label class="pg"><em></em>PROGRAM</label><span id="pgName"></span
+            <span class="pg"><em></em>PROGRAM</span><span id="pgName"></span><span id="pgStatus" class="tallyBadge" hidden></span
             ><span class="grow"></span><small id="time">00:00:00</small
-            ><button onclick="expand('program')" title="Expand program">
+            ><button onclick="expand('program')" title="Expand program" aria-label="Expand program">
               <b data-lucide="maximize"></b>
             </button>
           </h3>
@@ -152,7 +152,7 @@
           <option>2000 ms</option>
         </select>
         <i></i
-        ><button onclick="black()" id="black">
+        ><button onclick="black()" id="black" aria-pressed="false">
           <b data-lucide="square"></b>Fade to Black
         </button>
       </section>
@@ -169,10 +169,10 @@
           <button onclick="keyPanel()">
             <b data-lucide="keyboard"></b>Shortcuts
           </button>
-          <button title="Previous page" id="backPage" onclick="pageScenes(-1)">
+          <button title="Previous page" aria-label="Previous page" id="backPage" onclick="pageScenes(-1)">
             <b data-lucide="chevron-left"></b></button
           ><small id="pageNum"></small>
-          <button title="Next page" id="forwardPage" onclick="pageScenes(1)">
+          <button title="Next page" aria-label="Next page" id="forwardPage" onclick="pageScenes(1)">
             <b data-lucide="chevron-right"></b>
           </button>
         </h2>
@@ -199,10 +199,11 @@
             <option value="">All types</option><option value="live">Live inputs</option>
             <option value="film">Clips</option><option value="image">Stills</option><option value="music">Audio</option>
           </select>
-          <button title="Clear source filters" id="clearShelf" onclick="resetShelf()" hidden><b data-lucide="x"></b></button>
+          <button title="Clear source filters" aria-label="Clear source filters" id="clearShelf" onclick="resetShelf()" hidden><b data-lucide="x"></b></button>
           <span class="grow"></span
           ><button id="layers" onclick="layerPanel()" title="Live overlays"><b data-lucide="captions"></b>Overlays</button
-          ><button class="operatorCue" onclick="stepCue(-1)">Previous cue</button>
+          ><span id="operatorNext" class="operatorCue" hidden></span>
+          <button class="operatorCue" onclick="stepCue(-1)">Previous cue</button>
           <button class="operatorCue" onclick="stepCue(1)">Next cue</button>
           <button onclick="graphics()">
             <b data-lucide="pen-tool"></b>Graphics</button
@@ -218,11 +219,11 @@
       <section class="bottom">
         <div class="panel">
           <h2>
-            <b data-lucide="clapperboard"></b>Scenes<span class="grow"></span
-            <button title="Detach scene cues" onclick="detachStudio(1)"><b data-lucide="panels-top-left"></b></button>
-            ><button onclick="runner()" title="Show runner">
+            <b data-lucide="clapperboard"></b>Scenes<span class="grow"></span>
+            <button title="Detach scene cues" aria-label="Detach scene cues" onclick="detachStudio(1)"><b data-lucide="panels-top-left"></b></button>
+            <button onclick="runner()" title="Show runner" aria-label="Show runner">
               <b data-lucide="list-ordered"></b></button
-            ><button onclick="scene()" title="Add scene">
+            ><button onclick="scene()" title="Add scene" aria-label="Add scene">
               <b data-lucide="plus"></b>
             </button>
           </h2>
@@ -230,14 +231,12 @@
         </div>
         <div class="panel">
           <h2>
-            <b data-lucide="audio-lines"></b>Audio Mixer<span
-              class="grow"
-            ></span
-            <button title="Detach mixer" onclick="detachStudio(0)"><b data-lucide="panels-top-left"></b></button>
-            ><button onclick="mic()" title="Add microphone">
+            <b data-lucide="audio-lines"></b>Audio Mixer<span class="grow"></span>
+            <button title="Detach mixer" aria-label="Detach mixer" onclick="detachStudio(0)"><b data-lucide="panels-top-left"></b></button>
+            <button onclick="mic()" title="Add microphone" aria-label="Add microphone">
               <b data-lucide="mic"></b></button
-            ><button id="studioMixer" onclick="audioDesk()" title="Audio Studio"><b data-lucide="audio-waveform"></b></button
-            ><button onclick="audioSettings()" title="Audio processing">
+            ><button id="studioMixer" onclick="audioDesk()" title="Audio Studio" aria-label="Audio Studio"><b data-lucide="audio-waveform"></b></button
+            ><button onclick="audioSettings()" title="Audio processing" aria-label="Audio processing">
               <b data-lucide="sliders-horizontal"></b>
             </button>
           </h2>
@@ -246,7 +245,7 @@
         <div class="panel">
           <h2>
             <b data-lucide="monitor"></b>Outputs<span class="grow"></span
-            ><button onclick="outputs()" title="Output settings">
+            ><button onclick="outputs()" title="Output settings" aria-label="Output settings">
               <b data-lucide="settings-2"></b>
             </button>
           </h2>
@@ -258,7 +257,7 @@
       <button id="diskTally" hidden onclick="diskPanel()" title="Full HD replay library"></button>
       <button id="hardwareTally" hidden onclick="hardwarePanel()" title="Native video routes"></button>
       <button id="stopCycle" hidden class="danger" onclick="stopCycle()">Stop rotation</button>
-      <button id="schedule" class="danger" hidden onclick="stopSchedule()">
+      <button id="schedule" class="danger" hidden onclick="stopScheduleConfirm()">
         Stop show</button
       ><button onclick="monitorPanel()" title="Broadcast monitor"><b data-lucide="activity"></b><span id="health"></span></button><i></i><span id="format"></span><i></i
       ><span id="fps"></span><span class="grow"></span><span id="save"></span
@@ -271,12 +270,22 @@
         <b data-lucide="clipboard-check"></b>Preflight</button
       ><i></i><span id="clock"></span>
     </footer>
-    <dialog id="panel">
+    <dialog id="panel" aria-labelledby="heading">
       <h2>
-        <span id="heading"></span><span class="grow"></span
-        ><button title="Close" onclick="home()"><b data-lucide="x"></b></button>
+        <span id="heading" tabindex="-1"></span><span class="grow"></span
+        ><button title="Close" aria-label="Close dialog" onclick="requestClosePanel()"><b data-lucide="x"></b></button>
       </h2>
       <div id="content"></div>
+    </dialog>
+    <dialog id="confirmDialog" aria-labelledby="confirmTitle">
+      <h2 id="confirmTitle">Confirm</h2>
+      <p id="confirmBody"></p>
+      <input id="confirmInput" hidden autocomplete="off" />
+      <div class="row confirmActions">
+        <span class="grow"></span>
+        <button id="confirmCancel" type="button">Cancel</button>
+        <button id="confirmOk" type="button" class="blue">Confirm</button>
+      </div>
     </dialog>
     <input
       type="file"
@@ -285,6 +294,6 @@
       id="files"
       accept="image/*,audio/*,video/*,.pdf,.ocast,.ocpack"
     />
-    <div id="toast" role="status"></div>
+    <div id="toast" role="status" aria-live="polite" popover="manual"></div>
   </body>
 </html>

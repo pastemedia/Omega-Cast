@@ -31,6 +31,8 @@ function nextIndex(step = 1) {
 }
 function stepCue(step) {
   if (transition) return
+  if (step < 0 && (show?.phase === 'waiting' || show?.prior === 'waiting'))
+    return toast('Show has not started yet')
   const index = nextIndex(step)
   if (index < 0) {
     if (step > 0) stopSchedule()
@@ -195,7 +197,7 @@ function runner() {
             show.phase === 'paused' ? 'Resume timer' : 'Pause timer',
             'pauseSchedule()',
           )
-        : '') + btn('Stop show', 'stopSchedule()', 'danger')
+        : '') + btn('Stop show', 'stopScheduleConfirm()', 'danger')
     : btn(icon('timer') + 'Timed playback', 'playlist()')
   const list = P.scenes
     .map((s, i) => {
@@ -222,17 +224,24 @@ function runner() {
           'runCue(' + i + ')',
           i === next ? 'blue' : '',
         )) +
-        '<button title="Edit cue" onclick="cueSettings(' +
+        '<button title="Edit cue" aria-label="Edit cue" onclick="cueSettings(' +
         i +
         ')">' +
         icon('settings-2') +
         '</button>' +
-        '<button title="Move earlier" ' +
+        '<button title="Move earlier" aria-label="Move earlier" ' +
         (!i || show ? 'disabled' : '') +
         ' onclick="moveCue(' +
         i +
         ')">' +
         icon('arrow-up') +
+        '</button>' +
+        '<button title="Move later" aria-label="Move later" ' +
+        (i >= P.scenes.length - 1 || show ? 'disabled' : '') +
+        ' onclick="moveCue(' +
+        (i + 1) +
+        ')">' +
+        icon('arrow-down') +
         '</button></div>'
       )
     })
@@ -369,13 +378,26 @@ function storePlaylist({ order, durations }) {
     if (!s.skipTimed) s.duration = durations[i]
   })
 }
+async function stopScheduleConfirm() {
+  if (
+    show &&
+    !(await askConfirm('Stop automated show playback? The current picture will stay on air.', {
+      title: 'Stop show',
+      confirmText: 'Stop show',
+      danger: true,
+    }))
+  )
+    return
+  stopSchedule()
+}
 function savePlaylist() {
   const plan = readPlaylist()
   if (!plan) return
   storePlaylist(plan)
+  P.playlistLoop = !!plan.loop
   save()
   runner()
-  toast('Cue selection and durations saved')
+  toast('Cue selection, durations and loop saved (start/stop clock applies on Run)')
 }
 function updatePlaylist() {
   const order = playlistOrder()
@@ -425,13 +447,16 @@ function playlist() {
     select('Start with', 'fromCue', P.scenes.map((s, i) => pad(i + 1) + ' · ' + s.name), 0) +
       field('Start · blank for now', 'at', '', 'datetime-local', 'step="1"') +
       field('Stop · optional', 'until', '', 'datetime-local', 'step="1"') +
-      check('Loop selected cues', 'repeat', false) +
+      check('Loop selected cues', 'repeat', !!P.playlistLoop) +
       row(btn('All', 'choosePlaylist(true)'), btn('None', 'choosePlaylist(false)'),
         btn('Match media lengths', 'matchMediaTimes()')) +
       '<strong id="listTotal"></strong><div id="timedList" oninput="updatePlaylist()">' + html + '</div>' +
       '<p>Times use this PC’s local clock. Timed total excludes holds and transitions. Loop returns to the first selected cue. Stop ends automation, including during a hold or pause. The last picture stays on air.</p>' +
-      row(btn('Back', 'runner()'), btn('Save selection', 'savePlaylist()'),
-        btn('Start playback', 'startSchedule()', 'blue')),
+      '<div class="modalFooter row">' +
+      btn('Back', 'runner()') +
+      btn('Save selection', 'savePlaylist()') +
+      btn('Start playback', 'startSchedule()', 'blue') +
+      '</div>',
   )
   updatePlaylist()
 }

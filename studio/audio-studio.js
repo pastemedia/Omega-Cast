@@ -128,10 +128,14 @@ function stripPanel(c, i) {
       base + '.' + param + '.setTargetAtTime(+this.value,ctx.currentTime,.01)',
       suffix,
     )
+  const logPos = (hz) => Math.round(1000 * Math.log(Math.max(30, Math.min(18000, hz)) / 30) / Math.log(600))
+  const logHz = (v) => Math.round(30 * Math.pow(600, v / 1000))
   return (
     '<section><strong>' +
     labels[i] +
-    '</strong><meter id="stripPeak' +
+    '</strong><meter aria-label="' +
+    labels[i] +
+    ' peak level" id="stripPeak' +
     i +
     '" min="-60" max="0" low="-15" high="-4" optimum="-20" value="-60"></meter>' +
     deskSlider(
@@ -153,18 +157,26 @@ function stripPanel(c, i) {
     c.bands
       .map((b, j) => {
         const path = 'bands[' + j + '].'
+        const hz = Math.round(b.frequency.value)
         return (
           '<div class="eqGroup">' +
-          control(
-            'freq' + j,
-            ['Low', 'Mid', 'High'][j],
-            path + 'frequency',
-            b.frequency.value,
-            30,
-            18000,
-            1,
-            ' Hz',
-          ) +
+          '<label>' +
+          ['Low', 'Mid', 'High'][j] +
+          ' <output id="freq' +
+          j +
+          'Out">' +
+          hz +
+          ' Hz</output><input id="freq' +
+          j +
+          '" type="range" min="0" max="1000" step="1" value="' +
+          logPos(hz) +
+          '" oninput="const hz=Math.round(30*Math.pow(600,this.value/1000));$(\'freq' +
+          j +
+          'Out\').textContent=hz+\' Hz\';' +
+          base +
+          '.' +
+          path +
+          'frequency.setTargetAtTime(hz,ctx.currentTime,.01)"></label>' +
           control(
             'gain' + j,
             'Gain',
@@ -228,7 +240,14 @@ function stripPanel(c, i) {
     '</section>'
   )
 }
-function resetStrip(i) {
+async function resetStrip(i) {
+  if (
+    !(await askConfirm(
+      'Reset EQ, dynamics and sync delay on ' + labels[i] + '? Changes apply live immediately.',
+      { title: 'Reset audio strip', confirmText: 'Reset', danger: true },
+    ))
+  )
+    return
   const c = channels[i]
   const reset = (param, value) => {
     param.cancelScheduledValues(ctx.currentTime)
@@ -330,10 +349,20 @@ function stemStatus() {
       : jobs.length
         ? btn(
             running ? 'Stop 4 tracks' : 'Cancel start',
-            'stopStems()',
+            running ? 'stopStemsConfirm()' : 'stopStems()',
             'danger',
           )
         : btn('Record 4 tracks', 'startStems()', 'blue')
+}
+async function stopStemsConfirm() {
+  if (
+    await askConfirm('Stop recording all 4 audio tracks and save files?', {
+      title: 'Stop multitrack recording',
+      confirmText: 'Stop tracks',
+      danger: true,
+    })
+  )
+    stopStems()
 }
 function startStems() {
   if (stemsActive()) return

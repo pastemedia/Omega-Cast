@@ -28,13 +28,13 @@ header nav .tab {background:var(--hover);box-shadow:var(--hairline),0 1px 4px #0
 header nav .tab svg {color:var(--tint)}
 header #rec:not(.danger) {border-color:var(--line);background:transparent}
 .blue,.blue:hover {background:linear-gradient(180deg,#368bff,#1966e4);box-shadow:inset 0 1px #ffffff35,0 2px 5px #075aca22}
-button:focus-visible,input:focus-visible,select:focus-visible {outline:2px solid var(--tint);outline-offset:1px}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible {outline:2px solid var(--tint);outline-offset:1px}
 button:active:not(:disabled) {filter:brightness(.92)}
 .panel,dialog {border-radius:15px;box-shadow:var(--hairline),var(--shadow)}
 dialog {box-shadow:0 24px 90px #0005}
 dialog::backdrop {background:#04071070;backdrop-filter:blur(8px)}
 .light .directorReadout {color:#f6f7ff}
-.light .notice {color:#934800}
+.light .notice {color:#8a4b00}
 .light .add {color:#145ebe}
 h2 {letter-spacing:-.15px}
 .panel h2>svg {color:var(--tint)}
@@ -43,8 +43,12 @@ h2 {letter-spacing:-.15px}
 .bottom .panel:nth-child(3) h2>svg {color:var(--green)}
 .light .bottom .panel:nth-child(2) h2>svg {color:#7848c5}
 .monitors h3 {font-weight:600}
-.monitors article h3 label {border-radius:7px;padding:4px 8px;letter-spacing:.9px}
-.monitors article h3 label em {height:6px;width:6px}
+.monitors article h3 label,
+.monitors article h3 .pv,
+.monitors article h3 .pg {border-radius:7px;padding:4px 8px;letter-spacing:.9px}
+.monitors article h3 label em,
+.monitors article h3 .pv em,
+.monitors article h3 .pg em {height:6px;width:6px}
 #pvName,#pgName {font-size:14px;letter-spacing:-.2px;color:var(--text);max-width:45%}
 #time {background:var(--button);font:12px Consolas,monospace;padding:3px 7px;border-radius:5px;color:var(--text)}
 #guideToggle[aria-pressed=true] {background:var(--sel);color:var(--tint)}
@@ -59,6 +63,7 @@ h2 {letter-spacing:-.15px}
 .switch button {font-weight:600}
 .switch button[data-key] {padding:0 14px}
 .switch button[data-key]::after {content:attr(data-key);margin-left:5px;padding:2px 5px;font:10px "Segoe UI",sans-serif;border-radius:4px;background:#ffffff1c;border:1px solid #ffffff22}
+body.light .switch button[data-key]::after {background:rgba(15,23,42,.08);border-color:rgba(15,23,42,.22);color:var(--text)}
 .switch button[data-key="↵"]::after {font-size:13px;line-height:12px}
 .switch select {font-size:12px;font-weight:500}
 #black:not(.danger) {background:var(--panel);border:1px solid var(--line)}
@@ -94,9 +99,16 @@ h2 {letter-spacing:-.15px}
 .track:last-child span {font-weight:650}
 .track:has([aria-pressed=true])>span {color:var(--red)}
 .track span {font-size:13px}
-.track input[type=range] {appearance:none;height:18px;background:none;padding:0;border:0}
+.track input[type='range'] {appearance:none;height:18px;background:none;padding:0;border:0}
 .track input::-webkit-slider-runnable-track {height:4px;border-radius:9px;background:linear-gradient(to right,var(--blue) var(--level),var(--hover) var(--level))}
 .track input::-webkit-slider-thumb {appearance:none;width:13px;height:13px;margin-top:-4.5px;border-radius:100%;background:#fff;box-shadow:0 1px 4px #0006,0 0 0 1px #0002}
+.track input::-moz-range-track {height:4px;border-radius:9px;background:var(--hover)}
+.track input::-moz-range-progress {height:4px;border-radius:9px;background:var(--blue)}
+.track input::-moz-range-thumb {width:13px;height:13px;border:0;border-radius:100%;background:#fff;box-shadow:0 1px 4px #0006,0 0 0 1px #0002}
+body.light .track input::-webkit-slider-thumb {border:1.5px solid #475569;box-shadow:0 1px 3px rgba(15,23,42,.25)}
+body.light .track input::-moz-range-thumb {border:1.5px solid #475569;box-shadow:0 1px 3px rgba(15,23,42,.25)}
+body.light input[type='range']::-webkit-slider-thumb {box-shadow:0 0 0 1px #475569}
+body.light input[type='range']::-moz-range-thumb {border:1px solid #475569}
 .track .meter {height:7px;border-radius:3px;overflow:hidden}
 .route span:first-child {border-radius:7px;background:color-mix(in srgb,currentColor 13%,transparent);padding:4px}
 .route span:first-child svg {width:17px;height:17px}
@@ -124,9 +136,9 @@ body[data-mode='2'] {--rowH:29px;--shelfH:clamp(75px,10vh,125px)}
 #cards .card canvas {max-height:var(--shelfH);object-fit:cover}
 #cards .audioMark {height:var(--shelfH);max-height:calc(100% - 28px);aspect-ratio:auto}
 @media(max-width:1210px) {
-  footer {gap:4px;padding-inline:10px}
-  footer button {gap:4px;padding-inline:4px}
-  #save,footer i {display:none}
+  footer {gap:4px;padding-inline:10px;overflow-x:auto}
+  footer button {gap:4px;padding-inline:4px;flex-shrink:0}
+  #save:not(.error),footer i {display:none}
   .sources h2 button {font-size:12px;padding-inline:5px;gap:5px}
   .sources h2 {gap:4px}
   .sourceFind {margin-left:3px}

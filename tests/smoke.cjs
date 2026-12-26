@@ -217,14 +217,24 @@ const { chromium } = require('playwright'),
     assert.equal(await run('wallMode'), 'Blackout')
     await run("setMode('Live');disconnect()")
     await run(
-      "targets[2].url='rtmps://example.invalid/live';targets[2].key=targets[0].key='test';go([0,2]);record()",
+      "targets[2].url='rtmps://example.invalid/live';targets[2].key=targets[0].key='test';go([0,2])",
     )
+    await p.waitForSelector('#confirmDialog[open]')
+    await p.click('#confirmOk')
+    await p.waitForFunction("active.has('0')&&active.has('2')")
+    await run('record()')
     await p.waitForFunction(
       "sent.length>=3&&targets[2].status==='Sending'&&targets[0].status==='Sending'",
       null,
       { timeout: 30000 },
     )
-    await run('stopLive(-1);record()')
+    await run('stopLive(-1)')
+    await p.waitForSelector('#confirmDialog[open]')
+    await p.click('#confirmOk')
+    await p.waitForFunction("!$('confirmDialog').open")
+    await run('record()')
+    await p.waitForSelector('#confirmDialog[open]')
+    await p.click('#confirmOk')
     await p.waitForFunction('active.size===0')
     assert.equal(await run('new Set(sent.map(x=>x[0])).size'), 3)
     assert.equal(errors.length, 0)

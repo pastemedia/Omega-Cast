@@ -187,10 +187,12 @@ function boardLabels() {
   $('nextTitle').textContent = P.scenes[nextIndex()]?.name || 'End of show'
   const name = (n) => (n === -1 ? 'Program' : P.scenes[n]?.name || 'Empty')
   $('ledLabel').textContent =
-    (wallWindow ? wallMode : 'Disconnected') + ' · ' + name(P.wall)
+    (wallWindow ? wallMode : (wallMode !== 'Live' ? 'Disconnected · ' + wallMode : 'Disconnected')) + ' · ' + name(P.wall)
   $('portraitLabel').textContent = name(P.vertical)
   $('ledBlack').classList.toggle('danger', wallMode === 'Blackout')
   $('ledHold').classList.toggle('tab', wallMode === 'Hold')
+  $('ledHold').disabled = false
+  $('ledBlack').disabled = false
   $('ledResume').disabled = wallMode === 'Live'
 }
 function boardSignals() {
@@ -270,7 +272,7 @@ try {
 function keyPanel(reset = false) {
   modal(
     'Keyboard shortcuts',
-    '<p>In Multiview, keys 1–8 preview a tile on the current page. Enter cuts and Space transitions. Esc blacks out a connected LED screen. Camera and replay controls also work in their own panels. New assignments are optional.</p><div class="keyGrid">' +
+    '<p>Keys 1–8 select sources in Studio or tiles in Multiview. Enter cuts and Space transitions (outside buttons and inputs). Ctrl+Shift+B blacks out audience walls. Camera and replay controls also work in their own panels. New assignments are optional.</p><div class="keyGrid">' +
       actions
         .map(([name], i) =>
           select(
@@ -292,15 +294,19 @@ function saveKeys() {
   const used = next.filter((k) => k !== 'Off')
   if (new Set(used).size !== used.length)
     return toast('Each letter can have only one action.')
-  localStorage.castShortcuts = JSON.stringify(next)
   shortcuts = next
+  try {
+    localStorage.castShortcuts = JSON.stringify(next)
+    toast('Keyboard shortcuts saved on this PC')
+  } catch {
+    toast('Storage full — shortcuts applied for this session only')
+  }
   home()
-  toast('Keyboard shortcuts saved on this PC')
 }
 
 function panelShortcut(e) {
   if (e.ctrlKey || e.altKey || e.metaKey || e.repeat || e.isComposing ||
-      e.target.matches('input:not([type=checkbox]),select,textarea,[contenteditable]')) return
+      e.target?.matches?.('input:not([type=checkbox]),select,textarea,[contenteditable]')) return
   const scope = $('bankReady') ? 'bank' : $('replayRead') ? 'replay' : null
   if (!scope) return
   if (scope === 'bank' && /^[1-6]$/.test(e.key)) {

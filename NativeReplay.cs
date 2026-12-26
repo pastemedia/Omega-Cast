@@ -25,55 +25,67 @@ sealed partial class Studio
         public void Dispose() { GPU?.Dispose(); if (Codec!=IntPtr.Zero) ReplayClose(Codec); Buffer.Dispose(); }
     }
     readonly Dictionary<string, ReplaySlot> replaySlots = new();
-    void StopReplaySlot(string id)
+    void StopReplaySlot(string id, bool force = false)
     {
-        if (!replaySlots.Remove(id,out var slot)) return;
+        if (!replaySlots.Remove(id, out var slot)) return;
         slot.Closing = true;
+        if (force && slot.GPU != null) slot.GPU.Stop();
         if (!slot.Busy) slot.Dispose();
     }
-    void StopReplaySlots()
+    void StopReplaySlots(bool force = false)
     {
-        foreach (var id in replaySlots.Keys.ToArray()) StopReplaySlot(id);
+        foreach (var id in replaySlots.Keys.ToArray()) StopReplaySlot(id, force);
     }
     async Task OpenReplaySlot(string id, string backend)
     {
-        bool gpu=backend!="cpu";
+        bool gpu = backend != "cpu";
         try
         {
-            if (!Guid.TryParseExact(id,"D",out _) || replaySlots.ContainsKey(id) || replaySlots.Count >= 3)
-                throw new InvalidOperationException();
+            if (!Guid.TryParseExact(id, "D", out _) || replaySlots.ContainsKey(id) || replaySlots.Count >= 3)
+                throw new InvalidOperationException("Replay slot unavailable");
+            if (!gpu && !File.Exists(Path.Combine(AppContext.BaseDirectory, "OmegaReplay.dll")))
+                throw new FileNotFoundException("OmegaReplay.dll is missing from the installation folder.");
+            if (gpu && encoder == null)
+                throw new FileNotFoundException("ffmpeg.exe is missing from the installation folder.");
             var core = view.CoreWebView2;
             var buffer = core.Environment.CreateSharedBuffer(ReplayBytes);
             try
             {
                 var codec = gpu ? IntPtr.Zero : ReplayCreate();
-                if (!gpu && codec == IntPtr.Zero) throw new InvalidOperationException();
-                replaySlots.Add(id,new ReplaySlot(buffer,codec));
+                if (!gpu && codec == IntPtr.Zero) throw new InvalidOperationException("Could not initialize software replay codec.");
+                replaySlots.Add(id, new ReplaySlot(buffer, codec));
             }
-            catch {buffer.Dispose();throw;}
+            catch { buffer.Dispose(); throw; }
             if (gpu)
             {
-                var slot=replaySlots[id];
-                slot.Busy=true;
+                var slot = replaySlots[id];
+                slot.Busy = true;
                 try
                 {
-                    var path=encoder ?? throw new InvalidOperationException();
-                    slot.GPU=await Task.Run(()=>new GpuReplay(path,backend));
+                    var path = encoder!;
+                    slot.GPU = await Task.Run(() => new GpuReplay(path, backend));
                 }
                 finally
                 {
-                    slot.Busy=false;
+                    slot.Busy = false;
                     if (slot.Closing) slot.Dispose();
                 }
                 if (slot.Closing) return;
             }
-            core.PostSharedBufferToScript(buffer,CoreWebView2SharedBufferAccess.ReadWrite,
-                System.Text.Json.JsonSerializer.Serialize(new { role="replay",id,config=replaySlots[id].GPU?.Configuration }));
+            core.PostSharedBufferToScript(buffer, CoreWebView2SharedBufferAccess.ReadWrite,
+                System.Text.Json.JsonSerializer.Serialize(new { role = "replay", id, config = replaySlots[id].GPU?.Configuration }));
         }
         catch (Exception ex)
         {
             StopReplaySlot(id);
-            Send(new {type="replayPacket",id,bytes=0,reason=ex is InvalidDataException ? "Unsupported encoder output" : "Device startup failed"});
+            string reason = ex switch
+            {
+                FileNotFoundException fnf => fnf.Message,
+                DllNotFoundException => "OmegaReplay.dll could not be loaded.",
+                InvalidDataException => "Unsupported encoder output",
+                _ => string.IsNullOrWhiteSpace(ex.Message) ? "Device startup failed" : ex.Message
+            };
+            Send(new { type = "replayPacket", id, bytes = 0, reason });
         }
     }
     async Task EncodeReplayBatch(string[] ids,bool key)

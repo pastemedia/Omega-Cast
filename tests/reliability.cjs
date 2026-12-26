@@ -65,9 +65,11 @@ const { chromium } = require('playwright'),
     assert.match(readiness,/Duplicate route/)
     assert.match(readiness,/Live A · 120 ms/)
     assert(!readiness.includes('alternate'))
-    await run(`const originalConfirm=window.confirm;window.confirm=()=>false
-      go([0,1]);window.confirm=originalConfirm
-      Object.assign(targets[1],{url:'',key:''});reliabilityPanel()`)
+    await run(`go([0,1])`)
+    await p.waitForSelector('#confirmDialog[open]')
+    await p.click('#confirmCancel')
+    await p.waitForFunction("!$('confirmDialog').open")
+    await run(`Object.assign(targets[1],{url:'',key:''});reliabilityPanel()`)
     assert.equal(await run('active.size'),0)
     assert.equal(await run('!!targets[0].backup'), true)
     assert(!(await run("JSON.stringify(P).includes('alternate')")))
@@ -78,11 +80,19 @@ const { chromium } = require('playwright'),
       await run("calls.find(m=>m.id==='record'&&m.action==='start').segment"),
       1,
     )
-    await run("reply('failed',{id:'record'});go([0]);reply('failed',{id:'0'})")
+    await run("reply('failed',{id:'record'});go([0])")
+    await p.waitForSelector('#confirmDialog[open]')
+    await p.click('#confirmOk')
+    await p.waitForFunction("active.has('0')")
+    await run("reply('failed',{id:'0'})")
     assert(await run("active.get('0').retry"))
     await run("stop('0')")
     assert(await run("!active.has('0')"))
-    await run(`retryDelays.fill(25);go([0]);reply('failed',{id:'0'})`)
+    await run(`retryDelays.fill(25);go([0])`)
+    await p.waitForSelector('#confirmDialog[open]')
+    await p.click('#confirmOk')
+    await p.waitForFunction("active.has('0')")
+    await run("reply('failed',{id:'0'})")
     for (let i = 1; i <= 3; i++) {
       await p.waitForFunction('active.get("0")?.rec')
       assert.equal(await run("calls.filter(c=>c.action==='start').at(-1).audioDelayMs"),120)
@@ -204,6 +214,8 @@ const { chromium } = require('playwright'),
         }
       })
       await run('native.postMessage=sendLocal;P.fps=24;go([0])')
+      await p.waitForSelector('#confirmDialog[open]')
+      await p.click('#confirmOk')
       await p.waitForFunction("targets[0].status==='Sending'")
       listeners[0].kill()
       await p.waitForFunction(

@@ -1,8 +1,10 @@
+using Microsoft.Web.WebView2.Core;
 using Microsoft.Web.WebView2.WinForms;
 
 sealed partial class Studio
 {
     readonly Dictionary<string, Form> toolPanels = new();
+    bool movingPanel;
 
     // Owned tool windows share the studio profile, but never its native command handler.
     async Task OpenStudioPanel(string kind, string session)
@@ -33,7 +35,15 @@ sealed partial class Studio
             var core = browser.CoreWebView2;
             Configure(core);
             core.Settings.IsWebMessageEnabled = false;
+            core.Settings.IsPasswordAutosaveEnabled = false;
+            core.Settings.IsGeneralAutofillEnabled = false;
             core.NewWindowRequested += (_, e) => e.Handled = true;
+            core.ProcessFailed += (_, args) =>
+            {
+                if (panel.IsDisposed || args.ProcessFailedKind is not
+                    (CoreWebView2ProcessFailedKind.RenderProcessExited or CoreWebView2ProcessFailedKind.BrowserProcessExited or CoreWebView2ProcessFailedKind.RenderProcessUnresponsive)) return;
+                BeginInvoke(() => { if (!panel.IsDisposed) panel.Close(); });
+            };
             var page = Origin + "panel.html?" + kind + "/" + session;
             core.NavigationStarting += (_, e) => e.Cancel |= e.Uri != page;
             core.Navigate(page);
@@ -48,10 +58,23 @@ sealed partial class Studio
 
     void KeepPanelOffOutputs(Form panel)
     {
-        if (panel.WindowState == FormWindowState.Minimized) return;
-        if (new[] { audience, second, stage }.Any(port =>
-            Target(port) is Screen display && display.Bounds.IntersectsWith(panel.Bounds)))
-            panel.WindowState = FormWindowState.Minimized;
+        if (movingPanel || panel.IsDisposed || panel.WindowState == FormWindowState.Minimized) return;
+        var inner = Rectangle.Inflate(panel.Bounds, -8, -8);
+        if (inner.Width <= 0 || inner.Height <= 0) inner = panel.Bounds;
+        var hitsOutput = new[] { audience, second, stage }.Any(port =>
+            Target(port) is Screen display && display.Bounds.IntersectsWith(inner));
+        if (!hitsOutput) return;
+        movingPanel = true;
+        try
+        {
+            var area = Screen.FromControl(this).WorkingArea;
+            int w = Math.Min(panel.Width, area.Width);
+            int h = Math.Min(panel.Height, area.Height);
+            int x = area.Left + Math.Max(0, (area.Width - w) / 2);
+            int y = area.Top + Math.Max(0, (area.Height - h) / 2);
+            panel.Bounds = new Rectangle(x, y, w, h);
+        }
+        finally { movingPanel = false; }
     }
 
     void CloseStudioPanels()

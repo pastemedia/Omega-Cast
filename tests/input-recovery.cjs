@@ -86,7 +86,11 @@ const { chromium } = require('playwright'),
       targets[0].key='test';retryDelays.fill(30)
       Object.defineProperty(navigator,'onLine',{configurable:true,value:false})`)
     const interrupt = async () => {
-      await run("go([0]);reply('failed',{id:'0'})")
+      await run("go([0])")
+      await p.waitForSelector('#confirmDialog[open]')
+      await p.click('#confirmOk')
+      await p.waitForFunction("active.has('0')")
+      await run("reply('failed',{id:'0'})")
       await p.waitForFunction("active.get('0')?.networkDeadline")
       assert.match(await run("healthSignal(active.get('0'))"), /Waiting for network/)
     }

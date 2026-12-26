@@ -324,7 +324,7 @@ function refreshReplayBoard() {
   const health=cap.rec.health
   const rows=channels.map((v,i)=>{
     const fps=v.fps==null?'…':v.fps.toFixed(1)
-    const color=v.fps==null?'inherit':v.fps<health.target*.9?'#ffbf68':'#63e7b4'
+    const color=v.fps==null?'inherit':v.fps<health.target*.9?'var(--warn-ink)':'var(--ok-ink)'
     return '<tr><td>'+(i?'Angle '+i:'Program')+'</td><td style="color:'+color+'">'+fps+
       '</td><td>'+v.queue+'</td><td>'+(v.latencyMs==null?'—':v.latencyMs+' ms')+
       '</td><td>'+(v.direct?'Direct':'Canvas')+'</td></tr>'
@@ -341,7 +341,9 @@ function refreshPerformance() {
   const data = performanceHistory,
     s = data.at(-1)
   if (!s) return
-  $('productionCheck').textContent = productionCheck(data) +
+  const checkMsg = productionCheck(data)
+  $('productionCheck').className = /stable/i.test(checkMsg) ? 'statusOk' : 'notice'
+  $('productionCheck').textContent = checkMsg +
     ' · Available RAM ' + (s.availableMiB==null?'—':s.availableMiB+' MiB') +
     ' · Replay views ' + s.replayViews + (s.replayFps==null?'':' at '+s.replayFps.toFixed(1)+' fps') +
     ' · Wall A D3D mix submissions ' + s.wallMix
@@ -445,8 +447,8 @@ function performancePanel() {
       previewModes.map((name,i) => '<option value="' + i + '"' +
         (i === previewMode ? ' selected' : '') + '>' + name + '</option>').join('') +
       '</select></label><p id="previewStatus"></p>' +
-      '<p><span style="color:#63e7b4">Render rate / target</span>　<span style="color:#ffbf68">System CPU</span>　<span style="color:#b39aff">Busiest GPU engine</span></p>' +
-      '<canvas id="performanceChart" width="900" height="156" style="width:100%;height:auto;border-radius:10px"></canvas><p id="performancePeak"></p><p id="performanceDetails"></p><div id="displayHealth"></div>' +
+      '<p><span style="color:var(--ok-ink)">Render rate / target</span>　<span style="color:var(--warn-ink)">System CPU</span>　<span style="color:var(--accent-ink)">Busiest GPU engine</span></p>' +
+      '<canvas id="performanceChart" role="img" aria-label="Performance history chart showing render rate, CPU, and GPU usage over the last five minutes" width="900" height="156" style="width:100%;height:auto;border-radius:10px"></canvas><p id="performancePeak"></p><p id="performanceDetails"></p><div id="displayHealth"></div>' +
       '<p>Adaptive reduces previews during sustained load. Economy limits previews to 10 fps and tiles to 2 fps. Program and display settings stay unchanged.</p>' +
       '<p>Rates measure software activity. Static screens intentionally repeat less often. Hardware readings require Windows counters. Gaps indicate missing samples.</p>' +
       row(

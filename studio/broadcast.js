@@ -11,6 +11,7 @@ function srtPanel(input = false) {
       field('Host or IPv4', 'srtHost', saved?.host || '') +
       field('Port', 'srtPort', saved?.port || 9000, 'number') +
       field('Latency (ms)', 'srtDelay', saved?.latency || 200, 'number') +
+      '<div class="row secretRow">' +
       field(
         'Passphrase · optional',
         'srtKey',
@@ -18,6 +19,7 @@ function srtPanel(input = false) {
         'password',
         'autocomplete="off"',
       ) +
+      '<button type="button" onclick="toggleSecret(\'srtKey\',this)">Show</button></div>' +
       (input
         ? '<p>Video only · 960 × 540 at 25 fps. Connect audio separately.</p>'
         : field('Video bitrate (kbps)', 'srtRate', targets[3].rate, 'number') +
@@ -142,6 +144,30 @@ function startIso(i, processed = false) {
   start(id, 'cpu', i, null, null, processed)
   monitorPanel()
 }
+async function stopIsoConfirm(id) {
+  if (
+    await askConfirm('Stop recording ' + id.toUpperCase() + ' and save file?', {
+      title: 'Stop ISO recording',
+      confirmText: 'Stop',
+      danger: true,
+    })
+  ) {
+    stop(id)
+    monitorPanel()
+  }
+}
+async function disconnectSrtConfirm() {
+  if (
+    await askConfirm('Disconnect the live SRT video input?', {
+      title: 'Disconnect SRT',
+      confirmText: 'Disconnect',
+      danger: true,
+    })
+  ) {
+    post('stopSrt')
+    home()
+  }
+}
 function monitorPanel() {
   const inputs = P.sources
     .map((s, i) => {
@@ -154,7 +180,7 @@ function monitorPanel() {
         (job
           ? btn(
               job.stopping ? 'Saving…' : 'Stop ' + job.id.toUpperCase(),
-              "stop('" + job.id + "');monitorPanel()",
+              "stopIsoConfirm('" + job.id + "')",
               'danger',
             )
           : btn('Clean', 'startIso(' + i + ')') +
@@ -177,7 +203,7 @@ function monitorPanel() {
       btn('Add input', 'addSource()') +
       btn('Destinations', 'broadcast()') +
       (inputSrt
-        ? btn('Disconnect SRT', "post('stopSrt');home()", 'danger')
+        ? btn('Disconnect SRT', 'disconnectSrtConfirm()', 'danger')
         : '') +
       '</div>',
   )

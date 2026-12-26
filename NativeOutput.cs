@@ -19,11 +19,11 @@ sealed partial class Studio
     bool DisplayActive => audience.Child != null || second.Child != null || stage.Child != null;
     Screen? Target(DisplayPort port) => Screen.AllScreens.FirstOrDefault(s =>
         s.DeviceName == port.Device && s.DeviceName != Screen.FromControl(this).DeviceName);
-    void StopDisplays(string? message = null)
+    void StopDisplays(string? message = null, bool sync = false)
     {
-        if (audience.Child != null) StopOutput(audience, message);
-        if (second.Child != null) StopOutput(second, message);
-        if (stage.Child != null) StopOutput(stage, message);
+        if (audience.Child != null) StopOutput(audience, message, sync);
+        if (second.Child != null) StopOutput(second, message, sync);
+        if (stage.Child != null) StopOutput(stage, message, sync);
     }
     bool shuttingDown;
 
@@ -73,7 +73,7 @@ sealed partial class Studio
         }
         catch { if (session == port.Session) StopOutput(port, "Unable to initialize Direct3D output."); }
     }
-    void StopOutput(DisplayPort port, string? message = null)
+    void StopOutput(DisplayPort port, string? message = null, bool sync = false)
     {
         port.Session++;
         var child = port.Child;
@@ -85,10 +85,18 @@ sealed partial class Studio
             port.Frames.Dispose();
             port.Frames = null;
         }
-        if (child != null) _ = Task.Run(() =>
+        if (child != null)
         {
-            try { if (!child.WaitForExit(2000)) child.Kill(); } catch (InvalidOperationException) { } finally { child.Dispose(); }
-        });
+            if (sync)
+            {
+                try { if (!child.WaitForExit(1500)) child.Kill(); } catch (InvalidOperationException) { } catch (System.ComponentModel.Win32Exception) { }
+                finally { child.Dispose(); }
+            }
+            else _ = Task.Run(() =>
+            {
+                try { if (!child.WaitForExit(2000)) child.Kill(); } catch (InvalidOperationException) { } finally { child.Dispose(); }
+            });
+        }
         if (!shuttingDown) Send(new { type = "closed", role = port.Role, message });
     }
 }

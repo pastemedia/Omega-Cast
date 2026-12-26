@@ -93,9 +93,15 @@ const { chromium } = require('playwright'),
       await run("document.querySelector('#mixer input').value"),
       '75',
     )
-    await run(
-      "setSlider('stripLevel0',100);resetStrip(0);resetStrip(1);mute(3)",
-    )
+    await run("setSlider('stripLevel0',100);resetStrip(0)")
+    await p.waitForSelector('#confirmDialog[open]')
+    await p.click('#confirmOk')
+    await p.waitForFunction("!$('confirmDialog').open")
+    await run("resetStrip(1)")
+    await p.waitForSelector('#confirmDialog[open]')
+    await p.click('#confirmOk')
+    await p.waitForFunction("!$('confirmDialog').open")
+    await run("mute(3)")
     assert(await run('mixes[1].stems.every(s=>s.master.gain.value===0)'))
     await run(
       'mute(3);startStems();opened.slice(0,3).forEach(id=>reply("ready",id))',

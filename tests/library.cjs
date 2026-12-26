@@ -107,8 +107,11 @@ const { chromium } = require('playwright'),
       'Damaged media: Sunrise.webm',
     )
     await run(
-      '(async()=>{window.old=P.sources[idx].key; await load(blank());await unpackShow(await pack)})()',
+      '(async()=>{window.old=P.sources[idx].key; await load(blank());window._unpack=unpackShow(await pack)})()',
     )
+    await p.waitForSelector('#confirmDialog[open]')
+    await p.click('#confirmOk')
+    await run('window._unpack')
     await p.waitForFunction(() => media[idx]?.videoWidth === 960)
     assert.equal(await run('P.sources[idx].key!==old'), true)
     await run(

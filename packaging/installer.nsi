@@ -4,9 +4,10 @@ Target amd64-unicode
 !include "${MANIFEST}"
 !include LogicLib.nsh
 !include WordFunc.nsh
+!include FileFunc.nsh
 !include WinVer.nsh
 !define PRODUCT "Omega Cast"
-!define VERSION "1.0.0"
+!define VERSION "1.0.1"
 !define REMOVEKEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\OmegaCast"
 !define EDGEKEY "Software\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}"
 Name "${PRODUCT}"
@@ -18,7 +19,7 @@ SetCompressor zlib
 !uninstfinalize 'bash "${SIGNER}" "%1"' = 0
 CRCCheck force
 ShowInstDetails show
-VIProductVersion "1.0.0.0"
+VIProductVersion "1.0.1.0"
 VIAddVersionKey "ProductName" "${PRODUCT}"
 VIAddVersionKey "FileDescription" "Omega Cast offline setup"
 VIAddVersionKey "FileVersion" "${VERSION}"
@@ -88,6 +89,23 @@ Section "Studio"
    Abort
   ${EndIf}
  ${EndIf}
+ ; Check at least 3 GB (3072 MB) free space before extraction.
+ StrCpy $5 "$INSTDIR"
+ ${IfNot} ${FileExists} "$5\*.*"
+  StrCpy $5 "$LOCALAPPDATA\Programs"
+ ${EndIf}
+ ${IfNot} ${FileExists} "$5\*.*"
+  StrCpy $5 "$LOCALAPPDATA"
+ ${EndIf}
+ System::Call 'kernel32::GetDiskFreeSpaceExW(w r5, *l .r1, *l, *l) i .r0'
+ ${If} $0 != 0
+  System::Int64Op $1 / 1048576
+  Pop $2
+  ${If} $2 < 3072
+   MessageBox MB_ICONSTOP "At least 3 GB of free disk space is required ($2 MB available). Free space and run setup again." /SD IDOK
+   Abort
+  ${EndIf}
+ ${EndIf}
  ; Recover an interrupted directory swap before preparing a new payload.
  IfFileExists "$INSTDIR\app\OmegaCast.exe" prepare
  IfFileExists "$INSTDIR\previous\OmegaCast.exe" 0 prepare
@@ -96,7 +114,7 @@ Section "Studio"
  IfErrors failure
  prepare:
  ; Never activate unknown files left in an interrupted staging directory.
- !insertmacro ClearFiles "stage"
+ RMDir /r "$INSTDIR\stage"
  IfFileExists "$INSTDIR\stage\*.*" failure
  SetOutPath "$INSTDIR\stage"
  SetOverwrite on
@@ -120,19 +138,22 @@ Section "Studio"
  CreateShortCut "$DESKTOP\Omega Cast.lnk" "$INSTDIR\app\OmegaCast.exe"
  WriteRegStr HKCU "${REMOVEKEY}" "DisplayName" "${PRODUCT}"
  WriteRegStr HKCU "${REMOVEKEY}" "DisplayVersion" "${VERSION}"
+ WriteRegStr HKCU "${REMOVEKEY}" "Publisher" "${PRODUCT}"
  WriteRegStr HKCU "${REMOVEKEY}" "DisplayIcon" "$INSTDIR\app\OmegaCast.exe"
  WriteRegStr HKCU "${REMOVEKEY}" "InstallLocation" "$INSTDIR"
  WriteRegStr HKCU "${REMOVEKEY}" "UninstallString" '"$INSTDIR\Uninstall.exe"'
  WriteRegDWORD HKCU "${REMOVEKEY}" "NoModify" 1
  WriteRegDWORD HKCU "${REMOVEKEY}" "NoRepair" 1
- !insertmacro ClearFiles "previous"
+ ${GetSize} "$INSTDIR\app" "/S=0K" $6 $7 $8
+ WriteRegDWORD HKCU "${REMOVEKEY}" "EstimatedSize" $6
+ RMDir /r "$INSTDIR\previous"
  Goto done
  rollbackNew:
  Rename "$INSTDIR\app" "$INSTDIR\stage"
  rollback:
  Rename "$INSTDIR\previous" "$INSTDIR\app"
  failure:
- MessageBox MB_ICONSTOP "Installation failed. Check free space, close any running studio processes and retry." /SD IDOK
+ MessageBox MB_ICONSTOP "Installation failed. Check free space (at least 3 GB), close Omega Cast and any lingering OmegaRenderer.exe, OmegaHardware.exe, or ffmpeg.exe processes, then retry." /SD IDOK
  Abort
  done:
 SectionEnd
@@ -143,9 +164,9 @@ Section "Uninstall"
  Delete "$SMPROGRAMS\Omega Cast.lnk"
  Delete "$DESKTOP\Omega Cast.lnk"
  DeleteRegKey HKCU "${REMOVEKEY}"
- !insertmacro ClearFiles "app"
- !insertmacro ClearFiles "stage"
- !insertmacro ClearFiles "previous"
+ RMDir /r "$INSTDIR\app"
+ RMDir /r "$INSTDIR\stage"
+ RMDir /r "$INSTDIR\previous"
  Delete "$INSTDIR\Uninstall.exe"
  RMDir "$INSTDIR"
 SectionEnd

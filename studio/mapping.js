@@ -409,7 +409,7 @@ function refreshWallControls() {
     (!b
       ? btn('Output designer', 'outputs()')
       : wallB.buffer
-        ? btn('Disconnect B', "post('closeSecond')")
+        ? btn('Disconnect B', 'disconnectWallBConfirm()', 'danger')
         : native
           ? select(
               'Monitor',
@@ -439,7 +439,29 @@ function refreshWallControls() {
         '</div>'
       : '')
 }
-function mapPanel(index, reset = false, preset = null) {
+async function disconnectWallBConfirm() {
+  if (
+    await askConfirm('Disconnect live Wall B output display?', {
+      title: 'Disconnect Wall B',
+      confirmText: 'Disconnect',
+      danger: true,
+    })
+  )
+    post('closeSecond')
+}
+function toggleSelectedCabinetBlank() {
+  if (!mapping || mapping.selected < 0)
+    return toast('Select a cabinet tile first')
+  swapTile(mapping.selected, true)
+}
+function syncPinInputs() {
+  if (!mapping) return
+  for (let i = 0; i < 4; i++) {
+    if ($('pinX' + i)) $('pinX' + i).value = Number(mapping.m.pins[i * 2]).toFixed(1)
+    if ($('pinY' + i)) $('pinY' + i).value = Number(mapping.m.pins[i * 2 + 1]).toFixed(1)
+  }
+}
+function mapPanel(index = 0, reset = false, preset = null) {
   const m = reset ? mapDefaults() : structuredClone(preset || P.maps[index])
   mapping = {
     index,
@@ -464,17 +486,27 @@ function mapPanel(index, reset = false, preset = null) {
   modal(
     'LED mapper',
     '<div class="mapLayout"><div class="mapView"><div class="row">' +
-      btn('Wall A', 'mapPanel(0)', !index ? 'blue' : '') +
-      btn('Wall B', 'mapPanel(1)', index ? 'blue' : '') +
+      btn('Wall A', 'guardDirty(()=>mapPanel(0))', !index ? 'blue' : '') +
+      btn('Wall B', 'guardDirty(()=>mapPanel(1))', index ? 'blue' : '') +
       '<span class="grow"></span><small id="mapSummary"></small></div>' +
       '<div class="pinBox"><canvas id="mapImage" width="800" height="450"></canvas><canvas id="mapPins" width="800" height="450"></canvas></div>' +
-      '<small>Drag a corner to align the picture. The preview excludes final display calibration.</small>' +
+      '<small>Drag a corner or enter coordinates to align. Preview excludes final display calibration.</small>' +
+      '<div class="mapPair pinCoords">' +
+      ['TL', 'TR', 'BR', 'BL']
+        .map(
+          (lbl, i) =>
+            field(lbl + ' X%', 'pinX' + i, Number(m.pins[i * 2]).toFixed(1), 'number', 'min="0" max="100" step="0.5"') +
+            field(lbl + ' Y%', 'pinY' + i, Number(m.pins[i * 2 + 1]).toFixed(1), 'number', 'min="0" max="100" step="0.5"'),
+        )
+        .join('') +
+      '</div>' +
       '<div class="row"><strong>Cabinet order</strong><span class="grow"></span>' +
       btn('Straight', 'wireMap(false)') +
       btn('Serpentine', 'wireMap(true)') +
       btn('Reverse', 'reverseMap()') +
+      btn('Blank / restore selected', 'toggleSelectedCabinetBlank()') +
       '</div>' +
-      '<div id="cabinetGrid"></div><small>Select two tiles to swap. Shift-click to blank or restore a tile.</small>' +
+      '<div id="cabinetGrid"></div><small>Select two tiles to swap, or select a tile and click Blank / restore (or Shift-click).</small>' +
       layoutTools() +
       '<div id="wallActions"></div></div><div class="mapTools">' +
       check('Enable mapping', 'mapOn', m.enabled) +
@@ -485,8 +517,8 @@ function mapPanel(index, reset = false, preset = null) {
         mapping.route + 1,
       ) +
       '<div class="mapPair">' +
-      field('Columns', 'mapCols', m.cols, 'number', 'min="1" max="24"') +
-      field('Rows', 'mapRows', m.rows, 'number', 'min="1" max="16"') +
+      field('Columns', 'mapCols', m.cols, 'number', 'min="1" max="24" onchange="readMap(event)"') +
+      field('Rows', 'mapRows', m.rows, 'number', 'min="1" max="16" onchange="readMap(event)"') +
       '</div>' +
       '<h3>Canvas slice · %</h3><div class="mapPair">' +
       numbers('crop', ['Left', 'Top', 'Width', 'Height'], 100) +
@@ -502,7 +534,7 @@ function mapPanel(index, reset = false, preset = null) {
       '</div>' +
       '<h3>Color correction</h3><div class="mapPair">' +
       numbers('rgb', ['Red', 'Green', 'Blue'], 150) +
-      field('γ × 100', 'mapGamma', m.gamma, 'number', 'min="50" max="250"') +
+      field('Gamma (1.00 neutral)', 'mapGamma', (m.gamma / 100).toFixed(2), 'number', 'min="0.50" max="2.50" step="0.05"') +
       field('Lift %', 'grade0', m.grade[0], 'number', 'min="-50" max="50"') +
       field('Contrast', 'grade1', m.grade[1], 'number', 'min="0" max="200"') +
       field('Saturation', 'grade2', m.grade[2], 'number', 'min="0" max="200"') +
@@ -510,13 +542,24 @@ function mapPanel(index, reset = false, preset = null) {
       '</div>' +
       '<div class="row">' +
       btn('Square corners', 'squarePins()') +
-      btn('Reset draft', 'mapPanel(' + index + ',true)') +
+      btn('Reset draft', 'guardDirty(()=>mapPanel(' + index + ',true))') +
       '</div>' +
       '<div id="mapError" role="status"></div><button id="mapApply" class="blue" onclick="applyMap()">Apply to Wall ' +
       (index ? 'B' : 'A') +
       '</button></div></div>',
   )
   document.querySelector('.mapTools').oninput = readMap
+  document.querySelector('.pinCoords').oninput = (e) => {
+    const id = e.target.id
+    if (!/^pin[XY][0-3]$/.test(id)) return
+    const idx = +id.slice(-1) * 2 + (id[3] === 'Y' ? 1 : 0)
+    const val = Math.max(0, Math.min(100, Number(e.target.value)))
+    if (!Number.isFinite(val)) return
+    const old = mapping.m.pins.slice()
+    mapping.m.pins[idx] = val
+    if (!validMap(mapping.m)) mapping.m.pins = old
+    changeMap()
+  }
   const pins = $('mapPins')
   const pointer = (e) => {
     const box = pins.getBoundingClientRect()
@@ -541,6 +584,7 @@ function mapPanel(index, reset = false, preset = null) {
     const old = m.pins.slice()
     m.pins.splice(dragging, 2, ...next)
     if (!validMap(m)) m.pins = old
+    syncPinInputs()
     changeMap()
   }
   pins.onlostpointercapture =
@@ -562,19 +606,24 @@ function cabinetGrid() {
       (n, i) =>
         '<button class="' +
         (selected === i ? 'blue' : n < 0 ? 'disabledTile' : '') +
+        '" aria-pressed="' +
+        (selected === i) +
         '" onclick="swapTile(' +
         i +
         ',event.shiftKey)" aria-label="Cabinet ' +
         (i + 1) +
+        ' · ' +
+        (n < 0 ? 'Blank' : 'Tile ' + (n + 1)) +
         '">' +
         (n < 0 ? '×' : n + 1) +
         '</button>',
     )
     .join('')
 }
-function changeMap(enable = true) {
+function changeMap(enable = false) {
   if (enable) $('mapOn').checked = mapping.m.enabled = true
   mapping.dirty = true
+  setDirty()
   $('mapImage').cached = null
   $('mapError').textContent = 'Preview only · apply to send changes'
 }
@@ -613,6 +662,7 @@ function swapTile(i, blank) {
 }
 function squarePins() {
   mapping.m.pins = mapDefaults().pins
+  syncPinInputs()
   changeMap()
 }
 function sliceMap(x, w) {
@@ -626,6 +676,7 @@ function readMap(event) {
   const cols = num('mapCols'),
     rows = num('mapRows')
   if (
+    event?.type === 'change' &&
     Number.isInteger(cols) &&
     Number.isInteger(rows) &&
     cols >= 1 &&
@@ -640,11 +691,11 @@ function readMap(event) {
   for (const key of ['crop', 'rgb', 'edge', 'grade'])
     m[key] = m[key].map((_, i) => num(key + i))
   m.rotate = num('turn')
-  m.gamma = num('mapGamma')
+  m.gamma = Math.round(num('mapGamma') * 100)
   mapping.route = num('mapScene') - 1
   m.enabled = $('mapOn').checked
-  changeMap(!!event && !['mapOn', 'mapScene'].includes(event.target.id))
-  mapping.invalid = !validMap(m) || m.cols !== cols || m.rows !== rows
+  changeMap(false)
+  mapping.invalid = !validMap(m) || (event?.type === 'change' && (m.cols !== cols || m.rows !== rows))
   if (mapping.invalid)
     $('mapError').textContent = 'Check values and keep the slice within 100%.'
 }

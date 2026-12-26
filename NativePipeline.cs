@@ -21,8 +21,15 @@ sealed partial class Studio
         string url;
         if (recording)
         {
-            if (FreeSpace() < 512L * 1024 * 1024) throw new IOException();
-            url = sink.EncodedFile = Path.Combine(media, $"Cast-Program-{Guid.NewGuid():N}.mkv");
+            if (FreeSpace() < 512L * 1024 * 1024)
+            {
+                sinks.Remove(id);
+                sink.Abort();
+                Send(new { type = "failed", id });
+                Send(new { type = "lowSpace" });
+                return;
+            }
+            url = sink.EncodedFile = Path.Combine(media, $"Cast-Program-{DateTime.Now:yyyyMMdd-HHmmss}-{Guid.NewGuid().ToString("N")[..6]}.mkv");
         }
         else if (id == "3" && msg.TryGetProperty("srt", out var endpoint))
         {
@@ -53,6 +60,7 @@ sealed partial class Studio
         var proc = sink.Proc = Process.Start(start)!;
         sink.Stream = proc.StandardInput.BaseStream;
         WatchEncoder(proc, id, sink);
+        CaptureStderrTail(proc, sink);
         proc.BeginOutputReadLine();
         proc.BeginErrorReadLine();
         proc.Exited += (_, _) =>

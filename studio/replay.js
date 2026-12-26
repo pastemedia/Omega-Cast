@@ -238,6 +238,7 @@ function saveHighlight() {
     title: 'Highlight ' + ++replay.serial,
   })
   clipEditor(replay.clips.length - 1)
+  toast('Highlight saved · rolling buffer restarted')
 }
 function clipEditor(i) {
   const q = replay.clips[i]
@@ -269,7 +270,7 @@ function clipEditor(i) {
         btn('Back', 'directorPanel()'),
         btn('Play on Program', 'playHighlight(' + i + ')', 'blue'),
         btn('Export WebM', 'exportHighlight(' + i + ')'),
-        btn('Export at ' + replay.speed + '×', 'exportHighlight(' + i + ', replay.speed)'),
+        replay.speed !== 1 ? btn('Export at ' + replay.speed + '×', 'exportHighlight(' + i + ', replay.speed)') : '',
         btn('Remove', 'removeHighlight(' + i + ')', 'danger'),
       ) +
       '<p>Changes are kept in this session. Export WebM uses real time. Speed export follows the selected rate. Both are silent. Missing views use Program.</p>',
@@ -321,9 +322,16 @@ function playHighlight(i) {
   beginReplay(q.frames.slice(q.first, q.last + 1), q.names, q.angle)
   if (replay.play && !$('replayRead')) directorPanel()
 }
-function removeHighlight(i) {
+async function removeHighlight(i) {
   if (replay.play || replay.exporting) return toast('Wait for export to finish')
-  if (!confirm('Remove this highlight from the session?')) return
+  if (
+    !(await askConfirm('Remove this highlight from the session?', {
+      title: 'Remove highlight',
+      confirmText: 'Remove',
+      danger: true,
+    }))
+  )
+    return
   replay.clips.splice(i, 1)
   directorPanel()
 }

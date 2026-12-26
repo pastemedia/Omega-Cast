@@ -98,7 +98,11 @@ const { chromium } = require('playwright'),
     assert.match(await run('probeLabel()'), /Unverified: .*Quick Sync/)
     await run(`retryDelays.fill(50);targets[0].audioBus=4;
       targets[0].backup={url:'rtmps://backup.invalid/',key:'alternate'};
-      go([0]);reply('sending',{id:'0',fps:30,frames:40});reply('failed',{id:'0'})`)
+      go([0])`)
+    await p.waitForSelector('#confirmDialog[open]')
+    await p.click('#confirmOk')
+    await p.waitForFunction("active.has('0')")
+    await run(`reply('sending',{id:'0',fps:30,frames:40});reply('failed',{id:'0'})`)
     await p.waitForFunction("active.get('0')?.rec && active.get('0').codec==='cpu'")
     assert.deepEqual(await run(`[active.get('0').policy.audioBus,
       active.get('0').policy.attempt,active.get('0').policy.softwareFallback,
@@ -108,7 +112,11 @@ const { chromium } = require('playwright'),
     assert.equal(await run("active.get('0').codec"),'cpu')
     await run("reply('failed',{id:'0'});stop('0')")
     for (const setup of ["P.codec=1","P.codec=4;tested.ids=['nvenc']"]) {
-      await run(setup + ";retryDelays.fill(5000);go([0]);reply('sending',{id:'0',fps:30,frames:40});reply('failed',{id:'0'})")
+      await run(setup + ";retryDelays.fill(5000);go([0])")
+      await p.waitForSelector('#confirmDialog[open]')
+      await p.click('#confirmOk')
+      await p.waitForFunction("active.has('0')")
+      await run("reply('sending',{id:'0',fps:30,frames:40});reply('failed',{id:'0'})")
       assert.deepEqual(await run("[active.get('0').retry,active.get('0').codec]"),[true,'nvenc'])
       await run("stop('0')")
     }
@@ -118,7 +126,11 @@ const { chromium } = require('playwright'),
         rates:{nvenc:85,amf:10,qsv:96,cpu:110}})`)
     assert.deepEqual(await run('tested.ids'),['qsv','nvenc','cpu','amf'])
     assert.match(await run('probeLabel()'),/below target/)
-    await run(`go([0]);reply('failed',{id:'0'})`)
+    await run(`go([0])`)
+    await p.waitForSelector('#confirmDialog[open]')
+    await p.click('#confirmOk')
+    await p.waitForFunction("active.has('0')")
+    await run(`reply('failed',{id:'0'})`)
     assert.equal(await run("active.get('0').codec"),'nvenc')
     await run(`reply('failed',{id:'0'})`)
     assert.equal(await run("active.get('0').codec"),'cpu')

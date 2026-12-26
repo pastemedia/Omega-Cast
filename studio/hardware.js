@@ -7,13 +7,17 @@ const hardwareTitles = {
   ndiIn: 'NDI input', ndiOut: 'NDI Program',
   sdiIn: 'SDI input', sdiOut: 'SDI Program',
 }
-let hardwareDevices = [], hardwareScanning = false, hardwareError = ''
+let hardwareDevices = [], hardwareScanning = false, hardwareError = '', hardwareScannedOnce = false
 function devicesFor(id) {
   const prefix = id.slice(0,3).toUpperCase() + '\t'
   return hardwareDevices.filter(s => s.startsWith(prefix)).map(s => s.slice(4))
 }
 function hardwarePanel() {
   const selections = new Map([...document.querySelectorAll('#hardwareDesk select')].map(el=>[el.id,el.selectedOptions[0]?.text]))
+  const syncDrafts = new Map([...document.querySelectorAll('#hardwareDesk input[type="number"]')].map(el=>[el.id,el.value]))
+  const cleanWarning = (s) => s.replace(/^(NDI|SDI)!?\t/, '$1: ')
+  const warnings = hardwareDevices.filter(s=>!s.startsWith('NDI\t')&&!s.startsWith('SDI\t'))
+  const ndiMissing = warnings.some(s => /^NDI!/.test(s))
   const rows = Object.entries(hardwareTitles).map(([id,title]) => {
     const current = hardwareRoutes.get(id)
     const input = id.endsWith('In'), devices = devicesFor(id)
@@ -22,26 +26,34 @@ function hardwarePanel() {
     const controls = current
       ? '<p>' + esc(current.name || 'Omega Cast Program') + ' · ' + current.rateLabel +
         '</p><small id="'+id+'Status"></small><div class="row">' +
-        (!input && current.flag ? btn(current.flag[5]?'Resume':'Blackout',"hardwareBlack('"+id+"')") : '') +
-        btn('Stop',"stopHardware('"+id+"')") + '</div>' + embeddedControls(id,current)
+        (!input && current.flag ? btn(current.flag[5]?'Resume':'Blackout',"hardwareBlack('"+id+"')", current.flag[5]?'blue':'danger') : '') +
+        btn('Stop',"stopHardwareConfirm('"+id+"')", 'danger') + '</div>' + embeddedControls(id,current)
       : choice + (devices.length || id==='ndiOut'
         ? (id==='ndiIn' ? '' : select('1080p',id+'Rate',['25','29.97','30','50','59.94','60'],P.fps===60?5:2)) +
-          btn(input?'Connect':'Send Program',"startHardware('"+id+"')",'blue') : '')
+          '<button class="blue" ' + (id==='ndiOut' && ndiMissing ? 'disabled title="Install NDI Runtime first"' : '') +
+          ' onclick="startHardware(\''+id+'\')">' + (input?'Connect':'Send Program') + '</button>' : '')
     return '<section><strong>'+title+'</strong>'+controls+'</section>'
   }).join('')
-  const warnings = hardwareDevices.filter(s=>!s.startsWith('NDI\t')&&!s.startsWith('SDI\t'))
   modal('Native video · NDI & SDI',
     '<div id="hardwareDesk"><div class="row">'+
+    btn('‹ Outputs', 'outputs()') +
     btn(hardwareScanning?'Scanning…':'Scan devices','scanHardware()')+
     '<small>48 kHz stereo · Inputs follow Program via Screen audio · Outputs use Live A</small></div>'+
-    '<p class="notice">'+esc([hardwareError,...warnings].filter(Boolean).join(' · '))+'</p>'+
+    '<p class="notice">'+esc([hardwareError,...warnings.map(cleanWarning)].filter(Boolean).join(' · '))+'</p>'+
     '<div class="hardwareGrid">'+rows+'</div>'+
     '<p>Positive sync delays audio up to 300 ms. Negative output sync delays video up to 100 ms in whole frames. Check a clap at the receiver. LED blackout is separate.</p></div>')
   for (const [id,label] of selections) {
     const opt = [...($(id)?.options || [])].find(o=>o.text===label)
     if (opt) opt.selected=true
   }
+  for (const [id,val] of syncDrafts) {
+    if ($(id) && document.activeElement?.id !== id) $(id).value = val
+  }
   hardwareStatus()
+  if (!hardwareScannedOnce && !hardwareScanning && native) {
+    hardwareScannedOnce = true
+    scanHardware()
+  }
 }
 function refreshHardware() {
   if ($('hardwareDesk')) hardwarePanel()
@@ -54,18 +66,22 @@ function scanHardware() {
   post('hardwareScan')
   refreshHardware()
 }
-function startHardware(id) {
+async function startHardware(id) {
   if (!native || hardwareRoutes.has(id)) return
   const name = id==='ndiOut' ? '' : devicesFor(id)[$(id+'Device')?.value]
   const rate = $(id+'Rate')
   const fps = rate ? hardwareModes[rate.value] : 30
   if (name===undefined || !fps) return
-  if (id==='sdiOut' && !confirm('Send Program video and Live A audio to '+name+'?')) return
-  if (id==='ndiOut' && !confirm('Send Program video and Live A audio to NDI receivers on your network?')) return
+  if (id==='sdiOut' && !(await askConfirm('Send Program video and Live A audio to '+name+'?', { title: 'Start SDI output', confirmText: 'Send Program' }))) return
+  if (id==='ndiOut' && !(await askConfirm('Send Program video and Live A audio to NDI receivers on your network?', { title: 'Start NDI output', confirmText: 'Send Program' }))) return
   hardwareError = ''
   hardwareRoutes.set(id,{name,rateLabel:rate?'1080p'+rate.selectedOptions[0].text:'Auto'})
   post('hardwareOpen',id,{name,fps})
   refreshHardware()
+}
+async function stopHardwareConfirm(id) {
+  if (await askConfirm('Stop live ' + (hardwareTitles[id] || id) + ' route?', { title: 'Stop route', confirmText: 'Stop', danger: true }))
+    stopHardware(id)
 }
 function stopHardware(id) {
   const route = hardwareRoutes.get(id)
@@ -73,9 +89,12 @@ function stopHardware(id) {
   route.stopping = true
   post('hardwareStop',id)
 }
-function hardwareBlack(id) {
+async function hardwareBlack(id) {
   const flag = hardwareRoutes.get(id)?.flag
-  if (flag) flag[5] = flag[5] ? 0 : 1
+  if (!flag) return
+  if (!flag[5] && !(await askConfirm('Black out live ' + (hardwareTitles[id] || id) + ' output?', { title: 'Blackout output', confirmText: 'Blackout', danger: true })))
+    return
+  flag[5] = flag[5] ? 0 : 1
   refreshHardware()
 }
 function hardwareReady(memory,id) {

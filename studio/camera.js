@@ -81,7 +81,7 @@ function cameraDesk(i = P.scenes[P.preview]?.src, reset = false) {
     '<div class="cameraDesk"><div><div class="row"><strong>' +
       esc(source.name) +
       '</strong><span class="grow"></span>' +
-      btn('Camera bank', 'cameraBank()') +
+      btn('Camera bank', 'guardDirty(()=>cameraBank())') +
       '</div>' +
       '<canvas id="cameraView" width="800" height="450"></canvas>' +
       select(
@@ -112,7 +112,7 @@ function cameraDesk(i = P.scenes[P.preview]?.src, reset = false) {
       '</select></label>' +
       '<p>Applies to every scene and processed recording using this source. Clean recordings keep the camera feed.</p>' +
       row(
-        btn('Reset draft', 'cameraDesk(' + i + ',true)'),
+        btn('Reset draft', 'guardDirty(()=>cameraDesk(' + i + ',true))'),
         btn('Apply to source', 'applyCameraLook()', 'blue'),
       ) +
       '</div></div>',
@@ -124,12 +124,13 @@ function cameraDesk(i = P.scenes[P.preview]?.src, reset = false) {
     const key = target.id.slice(4)
     g[key] = key === 'color' ? target.value : +target.value
     if (key === 'color') $('cam_key').value = g.key = 3
-    if (g.key === 0) $('camInspect').value = 0
+    setDirty()
     drawCameraDraft(canvas)
   }
   $('camInspect').onchange = () => drawCameraDraft(canvas)
   canvas.onclick = (e) => {
-    if ($('camInspect').value !== '1') return
+    if ($('camInspect').value !== '1')
+      return toast('Switch Inspect to Original to sample a key color')
     const r = canvas.getBoundingClientRect()
     const pixel = canvas
       .getContext('2d')
@@ -261,7 +262,11 @@ async function applyDeviceSettings() {
     const actual = track.getSettings()
     devicePanel(track)
     toast(
-      Object.keys(values).every((k) => actual[k] === values[k])
+      Object.keys(values).every((k) =>
+        typeof values[k] === 'number'
+          ? Math.abs((actual[k] ?? NaN) - values[k]) <= 0.05
+          : actual[k] === values[k],
+      )
         ? 'Camera settings confirmed'
         : 'Camera did not confirm all settings',
     )

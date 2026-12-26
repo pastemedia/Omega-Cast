@@ -24,16 +24,20 @@ function chooseLook(index) {
 function titleGallery() {
   return '<div id="lookGallery">' + titleLooks.map(([name],i) =>
     '<button aria-pressed="' + (currentGraphic().layout===i) +
-    '" onclick="chooseLook(' + i + ')"><canvas width="320" height="72"></canvas>' +
+    '" onclick="chooseLook(' + i + ')"><canvas width="320" height="84"></canvas>' +
     name + '</button>').join('') + '</div>'
 }
 function paintGallery() {
   document.querySelectorAll('#lookGallery canvas').forEach((cv,i)=>{
     const [,from,to,accent,ink,font] = titleLooks[i]
     const c = cv.getContext('2d')
+    c.clearRect(0, 0, cv.width, cv.height)
     const g = graphicSettings({layout:i,from,to,accent,ink,font,title:'Maya Chen',sub:'Studio guest',
       width:100,x:0,y:0,motion:0})
-    paintGraphic(c,{...g,start:0},320,480,1000)
+    c.save()
+    c.scale(0.86, 0.86)
+    paintGraphic(c,{...g,start:0},372,420,1000)
+    c.restore()
   })
 }
 function titleDataControls() {

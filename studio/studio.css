@@ -16,6 +16,9 @@
   --green: #3cde92;
   --red: #ff535f;
   --sel: #213654;
+  --ok-ink: #63e7b4;
+  --warn-ink: #ffbf68;
+  --accent-ink: #b39aff;
 }
 body.light {
   color-scheme: light;
@@ -27,6 +30,9 @@ body.light {
   --line: #d9dfea;
   --dim: #59627a;
   --sel: #dae8ff;
+  --ok-ink: #047857;
+  --warn-ink: #9a4b00;
+  --accent-ink: #5b21b6;
 }
 body {
   margin: 0;
@@ -98,7 +104,8 @@ button:disabled {
 }
 button:focus-visible,
 select:focus-visible,
-input:focus-visible {
+input:focus-visible,
+textarea:focus-visible {
   outline: 2px solid #77acff;
 }
 svg {
@@ -197,7 +204,11 @@ h3 button,
 h2 button {
   height: 28px;
 }
-h3 label {
+h3 label,
+h3 .pv,
+h3 .pg {
+  display: inline-flex;
+  align-items: center;
   font-size: 11px;
   font-weight: 700;
   letter-spacing: 1px;
@@ -209,7 +220,9 @@ h3 label {
 .pg {
   color: var(--red);
 }
-label em {
+label em,
+.pv em,
+.pg em {
   background: currentColor;
 }
 canvas {
@@ -508,15 +521,24 @@ dialog h2 {
 }
 #toast {
   position: fixed;
-  bottom: 50px;
-  left: 50%;
-  transform: translateX(-50%);
-  padding: 12px 20px;
-  background: var(--text);
-  color: var(--bg);
-  border-radius: 10px;
-  z-index: 9;
+  inset: auto auto 46px 18px;
+  margin: 0;
+  padding: 9px 14px;
+  font-size: 13px;
+  max-width: min(460px, calc(100vw - 36px));
+  background: #1d2738;
+  color: #f3f6ff;
+  border: 1px solid #3c4d6b;
+  border-radius: 8px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+  z-index: 9999;
   pointer-events: none;
+}
+body.light #toast {
+  background: #1b2434;
+  color: #f8fafc;
+  border-color: #334155;
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.28);
 }
 #toast:empty {
   display: none;
@@ -1069,6 +1091,7 @@ dialog h2 span:first-child {
 }
 .layerTabs button[id^='clearLayer']:enabled {
   background: #ad283f;
+  color: #fff;
 }
 
 .signalCard {
@@ -1161,7 +1184,7 @@ dialog:has(.mapLayout) {
 }
 
 dialog:has(.director) {width:min(720px,94vw)}
-.director {display:flex; gap:4px; flex-wrap:wrap; padding:5px; background:#080d1677; border-radius:13px}
+.director {display:flex; gap:4px; flex-wrap:wrap; padding:5px; background:var(--bg); border:1px solid var(--line); border-radius:13px}
 .director button {flex:1; padding:0 9px}
 .directorReadout {background:#090f1c; padding:16px; border-radius:12px; font-variant-numeric:tabular-nums; text-align:center; font-size:17px}
 #content .directorReadout canvas {display:block; height:auto; width:100%; margin:auto}
@@ -1176,8 +1199,8 @@ dialog:has(.serviceDesk) {width:min(952px,95vw)}
 .serviceList button.air {box-shadow:inset 4px 0 #ff5865}
 .serviceMonitor {display:grid;gap:12px;align-content:start}
 #content .serviceMonitor canvas {width:100%;height:auto;aspect-ratio:16/9;border-radius:12px}
-#content .serviceEditor textarea {width:100%;resize:vertical;padding:12px;border-radius:10px;background:#111725;color:inherit;font:inherit;line-height:1.6}
-@media(max-width:1120px){footer #save,footer #fps{display:none}}
+#content .serviceEditor textarea {width:100%;resize:vertical;padding:12px;border-radius:10px;background:var(--bg);color:var(--text);border:1px solid var(--line);font:inherit;line-height:1.6}
+@media(max-width:1120px){footer #save:not(.error),footer #fps{display:none}}
 
 dialog:has(.cameraBank){width:min(1000px,96vw)}
 .cameraBank {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
@@ -1327,16 +1350,17 @@ dialog:has(#replayRead){width:min(880px,95vw)}
 #broadcastMixes .broadcastRoutes select {width:100%}
 #broadcastMixes .duckGrid label:first-child {justify-content:flex-start;gap:8px}
 
-#miniLevels, .checkActions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap }
-#miniLevels > div { width: clamp(36px, 3.4vw, 62px) }
-#miniLevels .meter { width: 100%; height: 5px; margin: 3px 0 }
-#miniLevels small { display: block; font-size: 10px; margin: 0 }
+#miniLevels, .checkActions { display: flex; align-items: center; gap: 8px; flex-wrap: nowrap }
+#miniLevels > div { width: clamp(36px, 3.4vw, 62px); line-height: 1.1 }
+#miniLevels .meter { width: 100%; height: 4px; margin: 2px 0 0 }
+#miniLevels small { display: block; font-size: 10px; line-height: 1.1; margin: 0 }
 .tile small { white-space: normal; text-align: right; max-width: 70% }
 #checkSummary { font-size: 18px; font-weight: 600; margin-bottom: 12px }
 #checkRows { max-height: 49vh; overflow: auto; margin-top: 12px }
 .checkLine { display: flex; justify-content: space-between; gap: 12px; padding: 10px 6px; border-bottom: 1px solid var(--line); font-size: 13px }
 .checkLine strong { max-width: 60%; text-align: right; overflow-wrap: anywhere }
-.notice { color: #f5ae54 }
+.notice { color: var(--warn-ink) }
+.statusOk { color: var(--ok-ink); font-weight: 550 }
 /* Reserve space for the switcher, wall controls and footer on full pages. */
 .multi:has(#miniLevels > div) .tile canvas {
   max-height: clamp(92px, calc(50vh - 8vw - 185px), 21vh);
@@ -1387,3 +1411,154 @@ dialog:has(.keyGrid) {width:min(780px,94vw)}
 #content:has(#performanceSummary) p {margin-block:3px}
 #frameHealth, #recentLoss {font-variant-numeric:tabular-nums}
 #frameHealth small, #outputLoss small {line-height:1.4}
+
+/* Phase 3: Non-blocking confirm dialog, sticky modal footers, contrast & controls */
+#confirmDialog {
+  width: min(440px, 92vw);
+  padding: 0;
+  background: var(--panel);
+  color: var(--text);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  box-shadow: 0 24px 80px #0008;
+}
+#confirmDialog::backdrop {
+  background: #04071080;
+  backdrop-filter: blur(5px);
+}
+#confirmDialog h2 {
+  height: 48px;
+  padding: 0 18px;
+  font-size: 15px;
+  border-bottom: 1px solid var(--line);
+}
+#confirmBody {
+  margin: 0;
+  padding: 16px 18px 12px;
+  line-height: 1.5;
+  color: var(--text);
+  white-space: pre-line;
+}
+#confirmInput {
+  display: block;
+  width: calc(100% - 36px);
+  margin: 0 18px 14px;
+}
+.confirmActions {
+  padding: 12px 18px 16px;
+  border-top: 1px solid var(--line);
+  gap: 8px;
+}
+.modalFooter {
+  position: sticky;
+  bottom: 0;
+  background: var(--panel);
+  padding: 12px 0 4px;
+  margin-top: 10px;
+  border-top: 1px solid var(--line);
+  z-index: 2;
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+.secretRow {
+  flex-wrap: nowrap;
+  gap: 6px;
+  width: 57%;
+}
+.secretRow input {
+  flex: 1;
+  min-width: 0;
+  width: auto;
+}
+.secretRow button {
+  flex: 0 0 auto;
+  padding: 0 10px;
+  height: 32px;
+  font-size: 12px;
+}
+.tallyBadge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: #c53142;
+  color: #fff;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.6px;
+}
+@keyframes takePulse {
+  0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--blue) 45%, transparent); }
+  50% { box-shadow: 0 0 0 4px color-mix(in srgb, var(--blue) 22%, transparent); }
+}
+.switch button.taking {
+  animation: takePulse 0.7s ease-in-out infinite;
+  opacity: 0.92;
+}
+#studioMode {
+  min-width: 112px;
+  padding-right: 26px;
+}
+#bankGroup {
+  min-width: 120px;
+}
+#titleRow {
+  min-width: 125px;
+}
+#save.error {
+  display: inline !important;
+  color: var(--red);
+  font-weight: 600;
+}
+.pinCoords {
+  gap: 6px 10px;
+  margin-top: 4px;
+}
+#content .pinCoords label {
+  font-size: 12px;
+  gap: 6px;
+}
+#content .pinCoords input {
+  width: 68px;
+}
+input[type='file'] {
+  padding: 4px 6px;
+  height: auto;
+}
+input[type='file']::file-selector-button {
+  background: var(--hover);
+  color: var(--text);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 4px 10px;
+  margin-right: 8px;
+  font: inherit;
+  font-weight: 550;
+  cursor: pointer;
+}
+body.light .notice {
+  color: #8a4b00;
+}
+body.light #deskButton.attention {
+  color: #92400e;
+  box-shadow: inset 0 0 0 1px #92400e;
+}
+body.light .tile small.offline {
+  color: #92400e;
+}
+body.light button:disabled {
+  opacity: 0.62;
+  color: #475569;
+  border-color: var(--line);
+}
+body.light #toast:empty {
+  display: none;
+}
+#board h2 {
+  overflow: hidden;
+}
+#miniLevels {
+  max-height: 100%;
+}

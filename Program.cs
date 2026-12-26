@@ -26,8 +26,14 @@ sealed partial class Studio : Form
     bool recoveringStudio;
     bool diskReplayBusy;
     bool probing;
+    bool movingStudio;
     string? encoder;
     string? recent;
+    string? folderWarning;
+    string? lastScreen;
+    FormWindowState normalWindowState = FormWindowState.Maximized;
+    readonly List<Process> activeJobs = new();
+    readonly object jobsLock = new();
     const string Origin = "https://cast.local/";
     public Studio()
     {
@@ -38,11 +44,38 @@ sealed partial class Studio : Form
         Controls.Add(view);
         Shown += async (_, _) =>
         {
+            lastScreen = Screen.FromControl(this).DeviceName;
+            // Resolve and validate the recording folder separately from WebView2 initialization.
+            var fallbackMedia = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "OmegaCast", "Recordings");
             try
             {
                 var saved = Registry.GetValue(@"HKEY_CURRENT_USER\Software\OmegaCast", "RecordingFolder", null) as string;
-                if (!string.IsNullOrWhiteSpace(saved) && Path.IsPathFullyQualified(saved) && Directory.Exists(saved)) media = saved;
+                if (!string.IsNullOrWhiteSpace(saved))
+                {
+                    if (Path.IsPathFullyQualified(saved) && Directory.Exists(saved))
+                        media = saved;
+                    else
+                    {
+                        folderWarning = $"Saved recording folder was not found ({saved}). Using default folder until you choose another.";
+                    }
+                }
                 Directory.CreateDirectory(media);
+            }
+            catch (Exception ex) when (ex is UnauthorizedAccessException or IOException)
+            {
+                try
+                {
+                    Directory.CreateDirectory(fallbackMedia);
+                    media = fallbackMedia;
+                    folderWarning = "Default Videos recording folder is not writable. Using AppData\\Local\\OmegaCast\\Recordings instead.";
+                }
+                catch (Exception inner)
+                {
+                    folderWarning = "Could not create a writable recording folder: " + inner.Message;
+                }
+            }
+            try
+            {
                 var ffmpeg = Path.Combine(AppContext.BaseDirectory, "ffmpeg.exe");
                 if (File.Exists(ffmpeg)) encoder = ffmpeg;
                 var env = await CoreWebView2Environment.CreateAsync(null, Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "OmegaCast", "Runtime"),
@@ -58,10 +91,10 @@ sealed partial class Studio : Form
                 core.ProcessFailed += (_, args) =>
                 {
                     if (shuttingDown || recoveringStudio || args.ProcessFailedKind is not
-                        (CoreWebView2ProcessFailedKind.RenderProcessExited or CoreWebView2ProcessFailedKind.BrowserProcessExited)) return;
+                        (CoreWebView2ProcessFailedKind.RenderProcessExited or CoreWebView2ProcessFailedKind.BrowserProcessExited or CoreWebView2ProcessFailedKind.RenderProcessUnresponsive)) return;
                     recoveringStudio = true;
                     diskReplayBusy = false;
-                    StopReplaySlots();
+                    StopReplaySlots(force: true);
                     // Keep native black windows covering the outputs until the operator is ready.
                     foreach (var port in new[] { audience, second, stage })
                         if (port.Frames != null)
@@ -69,16 +102,19 @@ sealed partial class Studio : Form
                             catch (Exception) { /* The native watchdog also runs if WebView2 is gone. */ }
                     foreach (var item in sinks.Values) item.Abort();
                     sinks.Clear();
-                    StopReceiver(); StopHardware();
-                    var reload = args.ProcessFailedKind == CoreWebView2ProcessFailedKind.RenderProcessExited;
+                    StopReceiver(); StopHardware(sync: true);
+                    var reload = args.ProcessFailedKind is CoreWebView2ProcessFailedKind.RenderProcessExited or CoreWebView2ProcessFailedKind.RenderProcessUnresponsive;
+                    var reason = args.ProcessFailedKind == CoreWebView2ProcessFailedKind.RenderProcessUnresponsive
+                        ? "Studio rendering stopped responding."
+                        : "Studio rendering stopped.";
                     BeginInvoke(() =>
                     {
                         if (shuttingDown) return;
-                        MessageBox.Show(this, "Studio rendering stopped. Streaming and recording were interrupted. " +
+                        MessageBox.Show(this, reason + " Streaming and recording were interrupted. " +
                             "Engage hardware blackout before continuing. Closing output windows can expose the desktop. " +
                             (reload ? "Press OK to reload the last saved project off air." : "Press OK to close, then restart Omega Cast."),
                             "Omega Cast · Recovery", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-                        StopDisplays();
+                        StopDisplays(sync: true);
                         if (!reload) { Close(); return; }
                         try
                         {
@@ -95,25 +131,70 @@ sealed partial class Studio : Form
         };
         FormClosing += (_, e) =>
         {
-            if ((exporting || recovering || finishingRecordings > 0) && e.CloseReason == CloseReason.UserClosing)
+            if (!recoveringStudio && (exporting || recovering || finishingRecordings > 0) && e.CloseReason == CloseReason.UserClosing)
             {
                 e.Cancel = true;
                 MessageBox.Show(this, "Wait for recording finalization or export to complete before closing.", "Omega Cast");
                 return;
             }
-            if (diskReplayBusy && e.CloseReason == CloseReason.UserClosing)
+            if (!recoveringStudio && diskReplayBusy && e.CloseReason == CloseReason.UserClosing)
             {
-                e.Cancel = true;
-                Send(new { type = "finishDiskReplay" });
-                MessageBox.Show(this, "Full HD replay is finishing. Wait for the HD saving indicator to clear, then close Studio again.",
-                    "Omega Cast · Replay", MessageBoxButtons.OK, MessageBoxIcon.Information);
-                return;
+                var choice = MessageBox.Show(this,
+                    "Full HD replay is currently armed or saving. Stop replay and exit? Choosing No lets replay finish first.",
+                    "Omega Cast · Replay", MessageBoxButtons.YesNo, MessageBoxIcon.Warning);
+                if (choice != DialogResult.Yes)
+                {
+                    e.Cancel = true;
+                    Send(new { type = "finishDiskReplay" });
+                    return;
+                }
             }
-            if ((sinks.Count > 0 || hardware.Count > 0 || DisplayActive) && MessageBox.Show("Stop active outputs and exit? Stop recording first to finalize files.", "Omega Cast", MessageBoxButtons.YesNo) != DialogResult.Yes) { e.Cancel = true; return; }
+            if (!recoveringStudio && (sinks.Count > 0 || hardware.Count > 0 || DisplayActive || receiver != null) &&
+                MessageBox.Show(this, "Stop active outputs and exit? Stop recording first to finalize files.", "Omega Cast", MessageBoxButtons.YesNo) != DialogResult.Yes)
+            { e.Cancel = true; return; }
             SystemEvents.DisplaySettingsChanged -= DisplaysChanged;
+            shuttingDown = true;
             foreach (var sink in sinks.Values) sink.Abort();
-            StopReplaySlots();
-            shuttingDown = true; if (!sampling) load?.Dispose(); StopReceiver(); StopHardware(); StopDisplays();
+            sinks.Clear();
+            StopReplaySlots(force: true);
+            StopActiveJobs();
+            if (!sampling) load?.Dispose();
+            StopReceiver();
+            StopHardware(sync: true);
+            StopDisplays(sync: true);
+        };
+    }
+    void TrackJob(Process proc)
+    {
+        lock (jobsLock) activeJobs.Add(proc);
+    }
+    void UntrackJob(Process proc)
+    {
+        lock (jobsLock) activeJobs.Remove(proc);
+    }
+    void StopActiveJobs()
+    {
+        Process[] snapshot;
+        lock (jobsLock) { snapshot = activeJobs.ToArray(); activeJobs.Clear(); }
+        foreach (var proc in snapshot)
+        {
+            try { if (!proc.HasExited) { proc.Kill(); proc.WaitForExit(1000); } }
+            catch { }
+        }
+    }
+    static string SanitizeErrorText(string? raw)
+    {
+        if (string.IsNullOrWhiteSpace(raw)) return "";
+        var text = System.Text.RegularExpressions.Regex.Replace(raw, @"(passphrase|streamkey|key|token)=[^\s&'""]+", "$1=***", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+        text = System.Text.RegularExpressions.Regex.Replace(text, @"(rtmps?://[^/\s]+/[^/\s]+/)[^\s'""]+", "$1***", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+        return text.Length > 240 ? text[^240..].Trim() : text.Trim();
+    }
+    static void CaptureStderrTail(Process proc, Sink sink)
+    {
+        proc.ErrorDataReceived += (_, e) =>
+        {
+            if (string.IsNullOrWhiteSpace(e.Data)) return;
+            sink.LastError = SanitizeErrorText(e.Data);
         };
     }
     void Configure(CoreWebView2 core)
@@ -126,8 +207,18 @@ sealed partial class Studio : Form
         core.ContainsFullScreenElementChanged += (_, _) =>
         {
             if (core != view.CoreWebView2) return;
-            FormBorderStyle = core.ContainsFullScreenElement ? FormBorderStyle.None : FormBorderStyle.Sizable;
-            WindowState = FormWindowState.Maximized;
+            if (core.ContainsFullScreenElement)
+            {
+                if (FormBorderStyle != FormBorderStyle.None) normalWindowState = WindowState;
+                if (WindowState == FormWindowState.Maximized) WindowState = FormWindowState.Normal;
+                FormBorderStyle = FormBorderStyle.None;
+                WindowState = FormWindowState.Maximized;
+            }
+            else
+            {
+                FormBorderStyle = FormBorderStyle.Sizable;
+                WindowState = normalWindowState;
+            }
         };
         core.NavigationStarting += (_, e) => e.Cancel = !e.Uri.StartsWith(Origin, StringComparison.Ordinal);
     }
@@ -139,23 +230,61 @@ sealed partial class Studio : Form
     protected override void OnMove(EventArgs e)
     {
         base.OnMove(e);
-        foreach (var port in new[] { audience, second, stage })
-            if (port?.Child != null && Target(port) == null)
-                StopOutput(port, "Keep the operator on a separate display.");
+        if (movingStudio || shuttingDown) return;
+        var current = Screen.FromControl(this).DeviceName;
+        var hit = new[] { audience, second, stage }.FirstOrDefault(port => port?.Child != null && Target(port) == null);
+        if (hit != null)
+        {
+            var prev = lastScreen;
+            if (MessageBox.Show(this, "Moving Studio onto an active output screen will stop that display. Stop the output and move here?",
+                "Omega Cast · Output display", MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes)
+            {
+                var restore = Screen.AllScreens.FirstOrDefault(s => s.DeviceName == prev);
+                if (restore != null)
+                {
+                    movingStudio = true;
+                    try
+                    {
+                        var area = restore.WorkingArea;
+                        if (WindowState == FormWindowState.Maximized) WindowState = FormWindowState.Normal;
+                        Bounds = new Rectangle(area.Left + Math.Max(0, (area.Width - Math.Min(Width, area.Width)) / 2),
+                            area.Top + Math.Max(0, (area.Height - Math.Min(Height, area.Height)) / 2),
+                            Math.Min(Width, area.Width), Math.Min(Height, area.Height));
+                    }
+                    finally { movingStudio = false; }
+                    return;
+                }
+            }
+            StopOutput(hit, "Keep the operator on a separate display.");
+        }
+        if (current != lastScreen)
+        {
+            lastScreen = current;
+            Info();
+        }
     }
     void Send(object data) { if (!recoveringStudio && !IsDisposed && !Disposing && view.CoreWebView2 != null) view.CoreWebView2.PostWebMessageAsJson(JsonSerializer.Serialize(data)); }
     long FreeSpace() { try { return new DriveInfo(Path.GetPathRoot(media)!).AvailableFreeSpace; } catch (IOException) { return 0; } }
     long diskCheck;
-    void Info() => Send(new
+    void Info()
     {
-        type = "info",
-        encoder = encoder != null,
-        engine = File.Exists(Path.Combine(AppContext.BaseDirectory, "OmegaRenderer.exe")),
-        replayNative = File.Exists(Path.Combine(AppContext.BaseDirectory, "OmegaReplay.dll")),
-        folder = media,
-        free = FreeSpace(),
-        screens = Screen.AllScreens.Where(s => s.DeviceName != Screen.FromControl(this).DeviceName).Select(s => new { id = s.DeviceName, w = s.Bounds.Width, h = s.Bounds.Height })
-    });
+        Send(new
+        {
+            type = "info",
+            encoder = encoder != null,
+            engine = File.Exists(Path.Combine(AppContext.BaseDirectory, "OmegaRenderer.exe")),
+            replayNative = File.Exists(Path.Combine(AppContext.BaseDirectory, "OmegaReplay.dll")),
+            folder = media,
+            free = FreeSpace(),
+            screens = Screen.AllScreens.Where(s => s.DeviceName != Screen.FromControl(this).DeviceName).Select(s => new { id = s.DeviceName, w = s.Bounds.Width, h = s.Bounds.Height })
+        });
+        if (folderWarning != null)
+        {
+            var warning = folderWarning;
+            folderWarning = null;
+            Send(new { type = "notice", text = warning });
+        }
+    }
     bool checkingSharing;
     async Task CheckTextureSharing()
     {
@@ -224,9 +353,12 @@ sealed partial class Studio : Form
                 case "receiveSrt": await ReceiveSrt(msg); break;
                 case "stopSrt": StopReceiver(); break;
                 case "credential":
-                    try { Send(Credentials.Handle(id, Get("op"), msg)); }
-                    catch { Send(new { type = "credential", id, ok = false }); }
-                    break;
+                    {
+                        var op = msg.TryGetProperty("op", out var opEl) ? opEl.GetString() : "";
+                        try { Send(Credentials.Handle(id, op!, msg)); }
+                        catch { Send(new { type = "credential", id, op, ok = false, reason = "failed" }); }
+                        break;
+                    }
                 case "select": await StartOutput(audience, id); break;
                 case "close": StopOutput(audience); break;
                 case "selectSecond": await StartOutput(second, id); break;
@@ -234,14 +366,23 @@ sealed partial class Studio : Form
                 case "selectStage": await StartOutput(stage, id); break;
                 case "closeStage": StopOutput(stage); break;
                 case "probe":
-                    if (encoder != null && !probing)
+                    if (!probing)
                     {
+                        var fps = msg.GetProperty("fps").GetInt32();
+                        if (encoder == null)
+                        {
+                            Send(new { type = "profiles", available = Array.Empty<string>(), rates = new Dictionary<string, double>(), fps });
+                            break;
+                        }
                         probing = true;
                         try
                         {
-                            var fps=msg.GetProperty("fps").GetInt32();
                             var rates = await EncoderProfiles.BenchmarkAsync(encoder, fps);
-                            if (!shuttingDown) Send(new { type = "profiles", available=rates.Keys, rates, fps });
+                            if (!shuttingDown) Send(new { type = "profiles", available = rates.Keys, rates, fps });
+                        }
+                        catch
+                        {
+                            if (!shuttingDown) Send(new { type = "profiles", available = Array.Empty<string>(), rates = new Dictionary<string, double>(), fps });
                         }
                         finally { probing = false; }
                     }
@@ -252,16 +393,36 @@ sealed partial class Studio : Form
                     await ExportMp4();
                     break;
                 case "chooseFolder":
-                    if (sinks.Keys.Any(IsRecording)) return;
+                    if (sinks.Keys.Any(IsRecording) || finishingRecordings > 0 || exporting || recovering)
+                    {
+                        Send(new { type = "notice", text = "Finish active recording or export before changing the recording folder." });
+                        break;
+                    }
                     using (var picker = new FolderBrowserDialog { InitialDirectory = media, Description = "Select a local recording folder", UseDescriptionForTitle = true })
                     {
                         if (picker.ShowDialog(this) == DialogResult.OK)
                         {
                             var path = picker.SelectedPath;
+                            if (new Uri(path).IsUnc)
+                            {
+                                Send(new { type = "notice", text = "Choose a local drive for recordings." });
+                                break;
+                            }
                             var drive = new DriveInfo(Path.GetPathRoot(path)!);
                             if (drive.DriveType is not (DriveType.Fixed or DriveType.Removable))
                             {
                                 Send(new { type = "notice", text = "Choose a local drive for recordings." });
+                                break;
+                            }
+                            var probeFile = Path.Combine(path, ".omegacast-write-" + Guid.NewGuid().ToString("N"));
+                            try
+                            {
+                                File.WriteAllText(probeFile, "");
+                                File.Delete(probeFile);
+                            }
+                            catch (Exception ex) when (ex is UnauthorizedAccessException or IOException)
+                            {
+                                Send(new { type = "notice", text = "That folder is not writable. Choose another local folder." });
                                 break;
                             }
                             Registry.SetValue(@"HKEY_CURRENT_USER\Software\OmegaCast", "RecordingFolder", path);
@@ -312,6 +473,7 @@ sealed partial class Studio : Form
                         foreach (var arg in new[] { "-af", EncoderProfiles.AudioFilter(StreamDelay(msg), false), "-c:a", "aac", "-ar", "48000", "-b:a", "160k", "-f", srt ? "mpegts" : "flv", url }) start.ArgumentList.Add(arg);
                         var proc = sink.Proc = Process.Start(start)!;
                         WatchEncoder(proc, id, sink);
+                        CaptureStderrTail(proc, sink);
                         proc.BeginOutputReadLine(); proc.BeginErrorReadLine();
                         sink.Stream = proc.StandardInput.BaseStream;
                         proc.Exited += (_, _) => { if (!IsDisposed) BeginInvoke(() => { if (sinks.GetValueOrDefault(id) == sink) Fail(id); }); };
@@ -365,6 +527,7 @@ sealed partial class Studio : Form
                             done.Stream.Close();
                             if (emptyRecording)
                             {
+                                try { File.Delete(done.FileName!); } catch { }
                                 Send(new { type = "failed", id });
                                 break;
                             }
@@ -381,11 +544,35 @@ sealed partial class Studio : Form
                             if (id == "record" && done.FileName != null) recent = done.FileName;
                             if (done.FileName != null && encoder != null)
                             {
-                                var convert = new ProcessStartInfo(encoder) { UseShellExecute = false, CreateNoWindow = true };
-                                foreach (var a in new[] { "-nostdin", "-n", "-i", done.FileName, "-c", "copy", Path.ChangeExtension(done.FileName, done.FileName.EndsWith(".mkv", StringComparison.Ordinal) ? "indexed.mkv" : "mkv") }) convert.ArgumentList.Add(a);
-                                using var job = Process.Start(convert)!;
-                                await job.WaitForExitAsync();
-                                if (job.ExitCode != 0) Send(new { type = "remuxFailed" });
+                                var srcSize = new FileInfo(done.FileName).Length;
+                                if (FreeSpace() < srcSize + 256L * 1024 * 1024)
+                                {
+                                    Send(new { type = "remuxFailed", detail = "Not enough free space to remux MKV. Original recording retained." });
+                                }
+                                else
+                                {
+                                    var targetFile = Path.ChangeExtension(done.FileName, done.FileName.EndsWith(".mkv", StringComparison.Ordinal) ? "indexed.mkv" : "mkv");
+                                    var convert = new ProcessStartInfo(encoder) { UseShellExecute = false, CreateNoWindow = true, RedirectStandardError = true };
+                                    foreach (var a in new[] { "-nostdin", "-n", "-i", done.FileName, "-c", "copy", targetFile }) convert.ArgumentList.Add(a);
+                                    string? lastErr = null;
+                                    using var job = Process.Start(convert)!;
+                                    job.ErrorDataReceived += (_, err) => { if (!string.IsNullOrWhiteSpace(err.Data)) lastErr = SanitizeErrorText(err.Data); };
+                                    job.BeginErrorReadLine();
+                                    TrackJob(job);
+                                    try
+                                    {
+                                        using var limit = new CancellationTokenSource(TimeSpan.FromMinutes(15));
+                                        await job.WaitForExitAsync(limit.Token);
+                                        if (job.ExitCode != 0)
+                                            Send(new { type = "remuxFailed", detail = string.IsNullOrWhiteSpace(lastErr) ? "MKV remux failed. Original recording retained." : "MKV remux failed: " + lastErr });
+                                    }
+                                    catch (OperationCanceledException)
+                                    {
+                                        try { if (!job.HasExited) job.Kill(); } catch { }
+                                        Send(new { type = "remuxFailed", detail = "MKV remux timed out. Original recording retained." });
+                                    }
+                                    finally { UntrackJob(job); }
+                                }
                             }
                         }
                         catch
@@ -417,6 +604,7 @@ sealed partial class Studio : Form
         public Process? Proc;
         public string? FileName;
         public string? Segments;
+        public string? LastError;
         public void Abort()
         {
             try { Proc?.Kill(); } catch { }

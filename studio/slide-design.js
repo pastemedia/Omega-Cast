@@ -113,7 +113,9 @@ function designSlide() {
       paintSlide(c, 960, 540, { ...s, design: readSlideDesign() }, key)
     }
   }
-  document.querySelector('.themeDesk').oninput = preview
+  document.querySelector('.themeDesk').oninput = () => { setDirty(); preview() }
+  if ($('slideEffect')) $('slideEffect').onchange = () => { setDirty(); preview() }
+  if ($('slideSeconds')) $('slideSeconds').oninput = () => setDirty()
   preview()
 }
 function readSlideDesign() {
@@ -136,14 +138,23 @@ function saveSlideDesign() {
     i = presentation.index,
     s = service()[i]
   if (!validSlideDesign(d)) return toast('Use whole seconds from 0 to 3600')
-  changeService(
-    service().map((q) =>
-      q === s || ($('slideScope').value === '1' && q.kind === s.kind)
-        ? { ...q, design: d }
-        : q,
-    ),
-    i,
+  const updated = service().map((q) =>
+    q === s || ($('slideScope').value === '1' && q.kind === s.kind)
+      ? { ...q, design: d }
+      : q,
   )
+  if (presentation.live) {
+    const liveIdx = service().indexOf(presentation.live.source)
+    if (liveIdx >= 0 && updated[liveIdx] !== presentation.live.source) {
+      presentation.live = {
+        ...presentation.live,
+        design: updated[liveIdx].design,
+        source: updated[liveIdx],
+      }
+      revision++
+    }
+  }
+  changeService(updated, i)
 }
 function slideProgress() {
   const s = presentation.live
@@ -239,10 +250,11 @@ async function pdfTextSlides(file) {
         .split(/\s*\n\s*/)
         .filter(Boolean)
       page.cleanup()
-      if (!lines.length) throw Error()
+      if (!lines.length) continue
       result.push(...deckCues(lines, 'Page ' + n, ''))
       if (result.length > 500) throw Error()
     }
+    if (!result.length) throw Error()
     return result
   } finally {
     await doc.destroy()

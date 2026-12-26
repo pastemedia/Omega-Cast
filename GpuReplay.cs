@@ -7,6 +7,7 @@ using System.Runtime.InteropServices;
 sealed class GpuReplay : IDisposable
 {
     readonly Process child;
+    string? lastError;
     const int FrameBytes = 1920 * 1080 * 4;
     readonly byte[] header = new byte[32];
     long next;
@@ -25,13 +26,15 @@ sealed class GpuReplay : IDisposable
     {
         this.av1=av1;
         var start=new ProcessStartInfo(ffmpeg) {
-            UseShellExecute=false,CreateNoWindow=true,RedirectStandardInput=true,RedirectStandardOutput=true
+            UseShellExecute=false,CreateNoWindow=true,RedirectStandardInput=true,RedirectStandardOutput=true,RedirectStandardError=true
         };
         string[] args=["-nostdin","-v","error","-probesize","32","-analyzeduration","0",
             "-f","rawvideo","-pixel_format","rgba","-video_size","1920x1080","-framerate","30",
             "-i","pipe:0","-an",..options,"-g","1","-b:v","12000k","-flush_packets","1","-f","ivf","pipe:1"];
         foreach (var arg in args) start.ArgumentList.Add(arg);
         child=Process.Start(start) ?? throw new IOException("Encoder unavailable");
+        child.ErrorDataReceived += (_, e) => { if (!string.IsNullOrWhiteSpace(e.Data)) lastError = e.Data.Trim(); };
+        child.BeginErrorReadLine();
         try
         {
             // Reject unavailable devices, delayed output and non-keyframe GOPs.
@@ -40,11 +43,17 @@ sealed class GpuReplay : IDisposable
             Array.Fill(probe,(byte)128);
             Exchange(probe);
         }
-        catch {Dispose();throw;}
+        catch (Exception ex)
+        {
+            Dispose();
+            if (!string.IsNullOrWhiteSpace(lastError) && ex is not InvalidDataException)
+                throw new IOException(lastError.Length > 180 ? lastError[..180] : lastError, ex);
+            throw;
+        }
     }
     int Exchange(Span<byte> frame)
     {
-        using var timeout=new System.Threading.Timer(_=>Stop(),null,next<2?4000:1800,Timeout.Infinite);
+        using var timeout=new System.Threading.Timer(_=>Stop(),null,next<2?8000:1800,Timeout.Infinite);
         var input=child.StandardInput.BaseStream;
         var output=child.StandardOutput.BaseStream;
         input.Write(frame);
@@ -122,7 +131,7 @@ sealed class GpuReplay : IDisposable
         if (memory==IntPtr.Zero) throw new ArgumentNullException(nameof(memory));
         return Exchange(new Span<byte>(memory.ToPointer(),FrameBytes));
     }
-    void Stop()
+    internal void Stop()
     {
         try { if(!child.HasExited) child.Kill(); }
         catch (Exception e) when (e is InvalidOperationException or System.ComponentModel.Win32Exception) {}

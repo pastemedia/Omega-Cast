@@ -112,6 +112,9 @@ const { chromium } = require('playwright'),
     await run('black();directorPanel()')
     await click('Opening shot')
     await click('Remove')
+    await p.waitForSelector('#confirmDialog[open]')
+    await p.click('#confirmOk')
+    await p.waitForFunction("!$('confirmDialog').open")
     assert(
       await run(
         '!replay.clips.length&&!JSON.stringify(P).includes("Opening shot")',

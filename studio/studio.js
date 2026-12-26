@@ -50,25 +50,213 @@ const select = (label, id, items, value, extra = '') =>
   '</select></label>'
 const check = (label, id, value) =>
   field(label, id, '', 'checkbox', value ? 'checked' : '')
-function modal(title, html) {
+let panelDirty = false,
+  panelKind = '',
+  lastPanelTrigger = null,
+  skipPanelDirtyOnce = false,
+  confirmResolve = null,
+  confirmTrigger = null
+const setDirty = (flag = true) => {
+  panelDirty = !!flag
+}
+async function guardDirty(action) {
+  if (panelDirty) {
+    const ok = await askConfirm('Discard unsaved changes?', {
+      title: 'Unsaved changes',
+      confirmText: 'Discard',
+      danger: true,
+    })
+    if (!ok) return false
+    panelDirty = false
+  }
+  return action?.()
+}
+function askConfirm(message, opts = {}) {
+  const dlg = $('confirmDialog')
+  if (!dlg || typeof dlg.showModal !== 'function')
+    return Promise.resolve(window.confirm(message))
+  if (confirmResolve) {
+    const prev = confirmResolve
+    confirmResolve = null
+    prev(false)
+  }
+  confirmTrigger = document.activeElement
+  $('confirmTitle').textContent = opts.title || 'Confirm'
+  $('confirmBody').textContent = message
+  const input = $('confirmInput')
+  input.hidden = true
+  input.value = ''
+  const cancelBtn = $('confirmCancel')
+  const okBtn = $('confirmOk')
+  cancelBtn.textContent = opts.cancelText || 'Cancel'
+  okBtn.textContent = opts.confirmText || 'Confirm'
+  okBtn.className = opts.danger ? 'danger' : 'blue'
+  return new Promise((resolve) => {
+    confirmResolve = (val) => {
+      confirmResolve = null
+      if (dlg.open) dlg.close()
+      if (confirmTrigger?.isConnected) confirmTrigger.focus?.()
+      confirmTrigger = null
+      resolve(val)
+    }
+    okBtn.onclick = () => confirmResolve?.(true)
+    cancelBtn.onclick = () => confirmResolve?.(false)
+    dlg.oncancel = (e) => {
+      e.preventDefault()
+      e.stopPropagation()
+      confirmResolve?.(false)
+    }
+    dlg.showModal()
+    ;(opts.danger ? cancelBtn : okBtn).focus()
+  })
+}
+function askPrompt(title, defaultValue = '', opts = {}) {
+  const dlg = $('confirmDialog')
+  if (!dlg || typeof dlg.showModal !== 'function')
+    return Promise.resolve(window.prompt(title, defaultValue))
+  if (confirmResolve) {
+    const prev = confirmResolve
+    confirmResolve = null
+    prev(null)
+  }
+  confirmTrigger = document.activeElement
+  $('confirmTitle').textContent = title
+  $('confirmBody').textContent = opts.message || ''
+  const input = $('confirmInput')
+  input.hidden = false
+  input.value = defaultValue
+  input.maxLength = opts.maxLength || 120
+  input.placeholder = opts.placeholder || ''
+  const cancelBtn = $('confirmCancel')
+  const okBtn = $('confirmOk')
+  cancelBtn.textContent = opts.cancelText || 'Cancel'
+  okBtn.textContent = opts.confirmText || 'Save'
+  okBtn.className = 'blue'
+  return new Promise((resolve) => {
+    confirmResolve = (val) => {
+      confirmResolve = null
+      input.hidden = true
+      if (dlg.open) dlg.close()
+      if (confirmTrigger?.isConnected) confirmTrigger.focus?.()
+      confirmTrigger = null
+      resolve(val)
+    }
+    okBtn.onclick = () => confirmResolve?.(input.value)
+    cancelBtn.onclick = () => confirmResolve?.(null)
+    input.onkeydown = (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault()
+        confirmResolve?.(input.value)
+      }
+    }
+    dlg.oncancel = (e) => {
+      e.preventDefault()
+      e.stopPropagation()
+      confirmResolve?.(null)
+    }
+    dlg.showModal()
+    input.focus()
+    input.select()
+  })
+}
+function modal(title, html, opts = {}) {
   clearPfl()
+  const dlg = $('panel')
+  const wasOpen = dlg.open
+  if (!wasOpen) lastPanelTrigger = document.activeElement
+  panelDirty = false
+  panelKind = opts.kind || title
   $('heading').textContent = title
   $('content').innerHTML = html
+  dlg.scrollTop = 0
   icons()
-  if (!$('panel').open) $('panel').showModal()
+  if (!wasOpen) dlg.showModal()
+  const focusTarget =
+    opts.focus === false
+      ? null
+      : $('content').querySelector(
+          'input:not([type="hidden"]):not([disabled]),select:not([disabled]),textarea:not([disabled]),button:not([disabled])',
+        ) || $('heading')
+  focusTarget?.focus?.({ preventScroll: true })
+}
+function requestClosePanel() {
+  if (panelDirty) {
+    askConfirm('Discard unsaved changes?', {
+      title: 'Unsaved changes',
+      confirmText: 'Discard',
+      danger: true,
+    }).then((ok) => {
+      if (ok) {
+        skipPanelDirtyOnce = true
+        home()
+      }
+    })
+    return
+  }
+  home()
 }
 function home() {
   clearPfl()
-  $('panel').close()
+  panelDirty = false
+  panelKind = ''
+  if ($('panel').open) $('panel').close()
   $('content').replaceChildren()
+  if (typeof panelLinks !== 'undefined') panelLinks.forEach((fn) => fn?.())
 }
+$('panel').addEventListener('cancel', (e) => {
+  if (skipPanelDirtyOnce) {
+    skipPanelDirtyOnce = false
+    return
+  }
+  if (panelDirty) {
+    e.preventDefault()
+    askConfirm('Discard unsaved changes?', {
+      title: 'Unsaved changes',
+      confirmText: 'Discard',
+      danger: true,
+    }).then((ok) => {
+      if (ok) {
+        skipPanelDirtyOnce = true
+        home()
+      }
+    })
+  }
+})
+$('panel').addEventListener('close', () => {
+  clearPfl()
+  panelDirty = false
+  panelKind = ''
+  skipPanelDirtyOnce = false
+  $('content').replaceChildren()
+  if (typeof panelLinks !== 'undefined') panelLinks.forEach((fn) => fn?.())
+  if (lastPanelTrigger?.isConnected) {
+    const t = lastPanelTrigger
+    lastPanelTrigger = null
+    t.focus?.()
+  }
+})
 let timeout
 function toast(msg) {
   let t = $('toast')
-  ;($('panel').open ? $('panel') : document.body).append(t)
+  if (!msg) return
   t.textContent = msg
+  if (typeof t.showPopover === 'function') {
+    try {
+      if (!t.matches(':popover-open')) t.showPopover()
+    } catch {
+      t.classList.add('open')
+    }
+  } else t.classList.add('open')
   clearTimeout(timeout)
-  timeout = setTimeout(() => (t.textContent = ''), 4000)
+  timeout = setTimeout(() => {
+    t.textContent = ''
+    if (typeof t.hidePopover === 'function') {
+      try {
+        if (t.matches(':popover-open')) t.hidePopover()
+      } catch {}
+    }
+    t.classList.remove('open')
+  }, 4000)
 }
 const samples = [
   ['Main Stage', '1506157786151-b8491531f063'],
@@ -136,12 +324,24 @@ async function blob(key, file) {
     req.onerror = () => resolve(null)
   })
 }
+async function deleteBlob(key) {
+  if (!key || !(await database)) return false
+  return new Promise((resolve) => {
+    const tx = db.transaction('files', 'readwrite')
+    tx.objectStore('files').delete(key)
+    tx.oncomplete = () => resolve(true)
+    tx.onabort = () => resolve(false)
+    tx.onerror = () => resolve(false)
+  })
+}
 function save() {
   try {
     storeShow()
     $('save').textContent = 'Saved locally'
+    $('save').classList.remove('error')
   } catch {
     $('save').textContent = 'Save failed'
+    $('save').classList.add('error')
   }
 }
 function valid(p) {
@@ -216,12 +416,19 @@ async function load(p) {
   normalizeMaps()
   transition = null
   fade = fadeTarget = 0
+  $('black')?.classList.remove('danger')
+  $('black')?.setAttribute('aria-pressed', 'false')
+  if ($('pgStatus')) $('pgStatus').hidden = true
   wallMode = roomLocks[0] ? 'Blackout' : 'Live'
   home()
   const pending = []
   for (let [i, s] of p.sources.entries()) {
     if (s.asset) {
       let m = (media[i] = new Image())
+      m.onload = () => {
+        if ($('preview')) $('preview').cached = null
+        if ($('program')) $('program').cached = null
+      }
       m.src = 'assets/' + s.asset + '.jpg'
     }
     if (s.key) {
@@ -230,41 +437,55 @@ async function load(p) {
   }
   render()
   if (!pending.length) return
+  let missing = 0
   async function restore() {
     while (pending.length && P === p) {
       const [i, s] = pending.shift()
       const file = await blob(s.key)
-      if (P === p && P.sources[i] === s && file) attach(file, i)
+      if (P === p && P.sources[i] === s) {
+        if (file) attach(file, i)
+        else missing++
+      }
     }
   }
   await Promise.all([restore(), restore(), restore()])
   if (P === p && p.sources.length) {
     render()
     refreshShelf()
+    if (missing)
+      toast(
+        missing === 1
+          ? '1 cached media file is missing — relink it in Media Library'
+          : missing + ' cached media files are missing — relink them in Media Library',
+      )
   }
 }
 function project() {
   modal(
     'Project',
-    field('Show name', 'title', P.name) +
-      btn('Checkpoints and recovery', 'recoveryPanel()') +
+    '<form class="row" onsubmit="event.preventDefault();$(\'name\').textContent=P.name=$(\'title\').value.trim()||\'New Show\';save();home()">' +
+      field('Show name', 'title', P.name) +
+      '<button type="submit" class="blue">Apply name</button>' +
+      '</form>' +
       '<div class="grid">' +
+      btn('Checkpoints and recovery', 'recoveryPanel()') +
       btn(icon('file-plus') + 'New show', 'newShow(false)') +
       btn(icon('folder-open') + 'Open show or package', 'pick()') +
       btn(icon('download') + 'Export project', 'exportShow()') +
       btn('Export portable show', 'packShow()') +
       btn(icon('music') + 'Festival demo', 'newShow(true)') +
       '</div>' +
-      '<p>Changes save locally. Export a project before replacing it. Media is cached on this computer and can be relinked. Reconnect live devices after opening.</p>' +
-      btn(
-        'Apply name',
-        "$('name').textContent=P.name=$('title').value.trim()||'New Show';save();home()",
-        'blue',
-      ),
+      '<p>Changes save locally. Export a project before replacing it. Media is cached on this computer and can be relinked. Reconnect live devices after opening.</p>',
   )
 }
-function newShow(sample) {
-  if (confirm('Replace this show? Export it first to keep a copy.'))
+async function newShow(sample) {
+  if (
+    await askConfirm('Replace this show? Export it first to keep a copy.', {
+      title: sample ? 'Load demo show' : 'New show',
+      confirmText: 'Replace show',
+      danger: true,
+    })
+  )
     load(sample ? demo() : blank())
 }
 function download(data, name) {
@@ -277,6 +498,18 @@ function download(data, name) {
 function exportShow() {
   download(new Blob([JSON.stringify(P, null, 2)]), P.name + '.ocast')
 }
+let lastCardsSig = '',
+  lastScenesSig = ''
+const sourceInScene = (sc, i) =>
+  !!sc && (sc.src === i || sc.pip === i || sc.bg === i)
+function updateOperatorNext() {
+  const el = $('operatorNext')
+  if (!el) return
+  if (P.scenes.length > 1) {
+    const next = P.scenes[(P.preview + 1) % P.scenes.length]
+    el.textContent = next ? 'Next: ' + next.name : ''
+  } else el.textContent = ''
+}
 function render() {
   revision++
   document.body.className =
@@ -284,68 +517,125 @@ function render() {
   $('name').textContent = P.name
   $('pvName').textContent = P.scenes[P.preview]?.name || 'No scene'
   $('pgName').textContent = P.scenes[P.program]?.name || 'No scene'
-  $('cards').innerHTML =
-    P.sources
-      .map((s, i) => {
-        let state =
-          P.scenes[P.program]?.src === i
+  const cardsSig = JSON.stringify(
+    P.sources.map((s, i) => [
+      s.name,
+      sourceIcon(s, i),
+      !!s.audio,
+      !!media[i],
+      !!sourcePosters.get(s),
+    ]),
+  )
+  const rebuildCards = cardsSig !== lastCardsSig || !$('cards').children.length
+  if (rebuildCards) {
+    lastCardsSig = cardsSig
+    $('cards').innerHTML =
+      P.sources
+        .map((s, i) => {
+          let state = sourceInScene(P.scenes[P.program], i)
             ? 'now'
-            : P.scenes[P.preview]?.src === i
+            : sourceInScene(P.scenes[P.preview], i)
               ? 'next'
               : ''
-        return (
-          '<button class="card ' +
-          state +
-          '" onclick="choose(' +
-          i +
-          ')" ondblclick="if(!isOperator()) edit()" title="' +
-          esc(s.name) +
-          '"><canvas width="384" height="216" id="src' +
-          i +
-          '"></canvas><small>' +
-          (i + 1) +
-          '</small>' +
-          (state
-            ? '<b class="badge">' + (state === 'now' ? 'PGM' : 'PVW') + '</b>'
-            : '') +
-          '<div>' +
-          sourceGlyph(sourceIcon(s, i)) +
-          '<span>' +
-          esc(s.name) +
-          '</span></div></button>'
-        )
-      })
-      .join('') || btn('+ Import media', 'pick()')
-  $('scenes').innerHTML =
-    P.scenes
-      .map(
-        (s, i) =>
-          '<button class="cue ' +
-          (i === P.preview ? 'active' : '') +
-          '" onclick="cue(' +
-          i +
-          ')" ondblclick="if(!isOperator()) edit()"><small>' +
-          String(i + 1).padStart(2, '0') +
-          '</small><canvas width="144" height="81" id="scene' +
-          i +
-          '"></canvas><span>' +
-          esc(s.name) +
-          '</span><div class="grow"></div>' +
-          (i === P.program
-            ? '<small class="sceneState pg">PGM</small>'
-            : i === P.preview
-              ? '<small class="sceneState pv">PVW</small>'
+          return (
+            '<button class="card ' +
+            state +
+            '" onclick="choose(' +
+            i +
+            ')" ondblclick="if(!isOperator()) edit()" title="' +
+            esc(s.name) +
+            '"><canvas width="384" height="216" id="src' +
+            i +
+            '"></canvas><small>' +
+            (i + 1) +
+            '</small>' +
+            (state
+              ? '<b class="badge">' + (state === 'now' ? 'PGM' : 'PVW') + '</b>'
               : '') +
-          '</button>',
-      )
-      .join('') || btn('Add Source', 'addSource()')
+            '<div>' +
+            sourceGlyph(sourceIcon(s, i)) +
+            '<span>' +
+            esc(s.name) +
+            '</span></div></button>'
+          )
+        })
+        .join('') || btn('+ Import media', 'pick()')
+    decorateCards()
+  } else {
+    document.querySelectorAll('#cards .card').forEach((card, i) => {
+      let state = sourceInScene(P.scenes[P.program], i)
+        ? 'now'
+        : sourceInScene(P.scenes[P.preview], i)
+          ? 'next'
+          : ''
+      card.classList.toggle('now', state === 'now')
+      card.classList.toggle('next', state === 'next')
+      card.draggable = !isOperator() && !P.sources[i]?.audio
+      let badge = card.querySelector('.badge')
+      if (state) {
+        if (!badge) {
+          badge = document.createElement('b')
+          badge.className = 'badge'
+          card.append(badge)
+        }
+        badge.textContent = state === 'now' ? 'PGM' : 'PVW'
+      } else badge?.remove()
+    })
+  }
+  const scenesSig = JSON.stringify(P.scenes.map((s) => s.name))
+  const rebuildScenes =
+    scenesSig !== lastScenesSig || !$('scenes').children.length
+  if (rebuildScenes) {
+    lastScenesSig = scenesSig
+    $('scenes').innerHTML =
+      P.scenes
+        .map(
+          (s, i) =>
+            '<button class="cue ' +
+            (i === P.preview ? 'active' : '') +
+            '" onclick="cue(' +
+            i +
+            ')" ondblclick="if(!isOperator()) edit()"><small>' +
+            String(i + 1).padStart(2, '0') +
+            '</small><canvas width="144" height="81" id="scene' +
+            i +
+            '"></canvas><span>' +
+            esc(s.name) +
+            '</span><div class="grow"></div>' +
+            (i === P.program
+              ? '<small class="sceneState pg">PGM</small>'
+              : i === P.preview
+                ? '<small class="sceneState pv">PVW</small>'
+                : '') +
+            '</button>',
+        )
+        .join('') || btn('Add Source', 'addSource()')
+  } else {
+    document.querySelectorAll('#scenes .cue').forEach((btnEl, i) => {
+      btnEl.classList.toggle('active', i === P.preview)
+      btnEl.setAttribute('aria-current', i === P.preview ? 'true' : 'false')
+      const canvas = $('scene' + i)
+      if (canvas) canvas.thumbnailScene = P.scenes[i]
+      let st = btnEl.querySelector('.sceneState')
+      if (i === P.program || i === P.preview) {
+        if (!st) {
+          st = document.createElement('small')
+          btnEl.append(st)
+        }
+        st.className = 'sceneState ' + (i === P.program ? 'pg' : 'pv')
+        st.textContent = i === P.program ? 'PGM' : 'PVW'
+      } else st?.remove()
+    })
+  }
   $('format').textContent = '1080p · ' + P.fps + ' fps'
-  decorateCards()
+  updateOperatorNext()
   panelLinks[1]()
-  watchThumbnails()
+  if (rebuildCards || rebuildScenes) {
+    watchThumbnails()
+    icons()
+  }
   renderBoard()
   routes()
-  icons()
   save()
   syncAudio()
 }
@@ -397,10 +687,14 @@ function take(effect = $('effect').value, cue = null, automated = false) {
     return
   }
   transition = job
+  document.querySelectorAll('.switch button').forEach((b) => {
+    if (b.id !== 'black') b.classList.add('taking')
+  })
   syncAudio()
 }
 function commitTake(job) {
   transition = null
+  document.querySelectorAll('.switch button.taking').forEach((b) => b.classList.remove('taking'))
   if (job.effect !== 'Cut' && !canTake(job.target, !!job.cue)) {
     stopSchedule()
     syncAudio()
@@ -418,9 +712,14 @@ function black() {
   stopCycle()
   endDisk()
   returnLive()
-  replay.frames.length = 0
   fadeTarget = 1 - fadeTarget
+  if (fadeTarget) replay.frames.length = 0
   $('black').classList.toggle('danger', !!fadeTarget)
+  $('black').setAttribute('aria-pressed', String(!!fadeTarget))
+  if ($('pgStatus')) {
+    $('pgStatus').textContent = 'FTB'
+    $('pgStatus').hidden = !fadeTarget
+  }
 }
 function expand(id) {
   $(id)
@@ -431,120 +730,129 @@ function scene() {
   if (!P.sources.length) return addSource()
   modal(
     'New scene',
-    field('Scene name', 'sn', 'Scene ' + (P.scenes.length + 1)) +
+    '<form onsubmit="event.preventDefault();createNewScene()">' +
+      field('Scene name', 'sn', 'Scene ' + (P.scenes.length + 1), 'text', 'required') +
       select(
         'Source',
         'source',
         P.sources.map((s) => s.name),
         0,
       ) +
-      btn(
-        'Create scene',
-        "P.scenes.push({name:$('sn').value,src:+$('source').value});P.preview=P.scenes.length-1;home();render();edit()",
-        'blue',
-      ),
+      '<div class="modalFooter row"><span class="grow"></span>' +
+      '<button type="submit" class="blue">Create scene</button></div></form>',
   )
+}
+function createNewScene() {
+  const name = $('sn').value.trim()
+  if (!name) return toast('Enter a scene name')
+  P.scenes.push({ name, src: +$('source').value })
+  P.preview = P.scenes.length - 1
+  home()
+  render()
+  edit()
+}
+function inspectorSlider(label, id, value, min, max, unit = '') {
+  return (
+    '<label>' +
+    label +
+    ' <output id="' +
+    id +
+    'Out">' +
+    value +
+    unit +
+    '</output><input id="' +
+    id +
+    '" type="range" value="' +
+    value +
+    '" min="' +
+    min +
+    '" max="' +
+    max +
+    '" oninput="setDirty();$(\'' +
+    id +
+    'Out\').textContent=this.value+\'' +
+    unit +
+    '\'"></label>'
+  )
+}
+function resetSceneAdjustments() {
+  const defaults = {
+    insetScale: [28, '%'],
+    keyThreshold: [55, ''],
+    keyFeather: [265, ''],
+    keySpill: [100, '%'],
+    opacity: [100, '%'],
+    rotation: [0, '°'],
+    zoom: [100, '%'],
+    ox: [0, '%'],
+    oy: [0, '%'],
+    bright: [100, '%'],
+  }
+  for (const [id, [val, unit]] of Object.entries(defaults)) {
+    if ($(id)) {
+      $(id).value = val
+      if ($(id + 'Out')) $(id + 'Out').textContent = val + unit
+    }
+  }
+  if ($('insetX')) $('insetX').value = 70
+  if ($('insetY')) $('insetY').value = 68
+  setDirty()
 }
 function edit() {
   if (!protectScene()) return
   let s = P.scenes[P.preview]
   if (!s) return addSource()
   const list = P.sources.map((x) => x.name)
+  const box = insetBox(s)
   modal(
     'Scene inspector',
     '<canvas id="inspect" width="640" height="360"></canvas>' +
-      field('Name', 'sn', s.name) +
+      field('Name', 'sn', s.name, 'text', 'required oninput="setDirty()"') +
       select(
         'Scale',
         'scale',
         ['Fit', 'Fill', 'Stretch', 'Original'],
         s.fit ?? 1,
+        'onchange="setDirty()"',
       ) +
       select(
         'Second source',
         'pip',
         ['None', ...list],
         (s.pip ?? -1) + 1,
+        'onchange="setDirty()"',
       ) +
       select('Layout', 'composition', ['Picture in picture', 'Side by side', 'Stacked'],
-        s.composition ?? 0, 'onchange="layoutControls()"') +
+        s.composition ?? 0, 'onchange="layoutControls();setDirty()"') +
       deskSlider('mainShare', 'Main share', splitShare(s), 20, 80, 1, '', '%') +
       check('Accent divider', 'divider', s.divider) +
-      select('Background', 'bg', ['Black', ...list], (s.bg ?? -1) + 1) +
-      field(
-        'Inset size %',
-        'insetScale',
-        Math.round(insetBox(s).size * 100),
-        'range',
-        'min="12" max="75"',
-      ) +
+      select('Background', 'bg', ['Black', ...list], (s.bg ?? -1) + 1, 'onchange="setDirty()"') +
+      inspectorSlider('Inset size', 'insetScale', Math.round(box.size * 100), 12, 75, '%') +
+      '<div class="grid" id="insetCoords">' +
+      field('Inset X %', 'insetX', Math.round(box.x * 100), 'number', 'min="0" max="88" oninput="setDirty()"') +
+      field('Inset Y %', 'insetY', Math.round(box.y * 100), 'number', 'min="0" max="88" oninput="setDirty()"') +
+      '</div>' +
       check('Chroma key', 'green', s.green) +
-      select('Screen color', 'keyHue', ['Green', 'Blue'], s.blueKey ? 1 : 0) +
-      field(
-        'Threshold',
-        'keyThreshold',
-        s.keyThreshold ?? 55,
-        'range',
-        'min="0" max="800"',
-      ) +
-      field(
-        'Edge softness',
-        'keyFeather',
-        s.keyFeather ?? 265,
-        'range',
-        'min="1" max="600"',
-      ) +
-      field(
-        'Spill suppression %',
-        'keySpill',
-        s.keySpill ?? 100,
-        'range',
-        'min="0" max="100"',
-      ) +
+      select('Screen color', 'keyHue', ['Green', 'Blue'], s.blueKey ? 1 : 0, 'onchange="setDirty()"') +
+      inspectorSlider('Threshold', 'keyThreshold', s.keyThreshold ?? 55, 0, 800) +
+      inspectorSlider('Edge softness', 'keyFeather', s.keyFeather ?? 265, 1, 600) +
+      inspectorSlider('Spill suppression', 'keySpill', s.keySpill ?? 100, 0, 100, '%') +
       '<p>Choose an image or video as the background. Adjust the key while watching the preview.</p>' +
-      field(
-        'Opacity %',
-        'opacity',
-        s.opacity ?? 100,
-        'range',
-        'min="0" max="100"',
-      ) +
-      field(
-        'Rotation',
-        'rotation',
-        s.rotation || 0,
-        'range',
-        'min="-180" max="180"',
-      ) +
-      field('Zoom %', 'zoom', s.zoom || 100, 'range', 'min="25" max="300"') +
-      field(
-        'Horizontal offset',
-        'ox',
-        s.x || 0,
-        'range',
-        'min="-100" max="100"',
-      ) +
-      field(
-        'Vertical offset',
-        'oy',
-        s.y || 0,
-        'range',
-        'min="-100" max="100"',
-      ) +
-      field(
-        'Brightness',
-        'bright',
-        s.bright || 100,
-        'range',
-        'min="10" max="200"',
-      ) +
-      field('Title', 'title', s.title) +
-      field('Subtitle', 'sub', s.sub) +
-      field('Accent', 'color', s.color || '#377af6', 'color') +
-      '<div class="row">' +
+      inspectorSlider('Opacity', 'opacity', s.opacity ?? 100, 0, 100, '%') +
+      inspectorSlider('Rotation', 'rotation', s.rotation || 0, -180, 180, '°') +
+      inspectorSlider('Zoom', 'zoom', s.zoom || 100, 25, 300, '%') +
+      inspectorSlider('Horizontal offset', 'ox', s.x || 0, -100, 100, '%') +
+      inspectorSlider('Vertical offset', 'oy', s.y || 0, -100, 100, '%') +
+      inspectorSlider('Brightness', 'bright', s.bright || 100, 10, 200, '%') +
+      field('Title', 'title', s.title, 'text', 'oninput="setDirty()"') +
+      field('Subtitle', 'sub', s.sub, 'text', 'oninput="setDirty()"') +
+      field('Accent', 'color', s.color || '#377af6', 'color', 'oninput="setDirty()"') +
+      '<div class="modalFooter row">' +
+      btn('Reset adjustments', 'resetSceneAdjustments()') +
       btn('Graphics', 'if(applyScene())graphics()') +
+      '<span class="grow"></span>' +
       btn('Duplicate', 'duplicateScene()') +
-      btn('Remove', 'removeScene()') +
+      btn('Remove', 'removeScene()', 'danger') +
       btn('Apply', 'applyScene()', 'blue') +
       '</div>',
   )
@@ -554,17 +862,23 @@ function layoutControls() {
   const split = +$('composition').value !== 0
   for (const key of ['mainShare', 'divider', 'insetScale'])
     $(key).closest('label').style.display = (key === 'insetScale' ? split : !split) ? 'none' : ''
+  if ($('insetCoords')) $('insetCoords').style.display = split ? 'none' : ''
 }
 function draft() {
+  const s = P.scenes[P.preview]
+  const size = +$('insetScale').value / 100
+  const maxPos = Math.max(0, 1 - size)
   return {
-    ...P.scenes[P.preview],
-    name: $('sn').value,
+    ...s,
+    name: $('sn').value.trim() || s?.name || 'Scene',
     fit: +$('scale').value,
     pip: $('pip').value - 1,
     composition: +$('composition').value,
     mainShare: +$('mainShare').value,
     divider: $('divider').checked,
-    insetSize: +$('insetScale').value / 100,
+    insetSize: size,
+    insetX: $('insetX') ? Math.min(maxPos, Math.max(0, +$('insetX').value / 100)) : s?.insetX,
+    insetY: $('insetY') ? Math.min(maxPos, Math.max(0, +$('insetY').value / 100)) : s?.insetY,
     bg: $('bg').value - 1,
     green: $('green').checked,
     blueKey: $('keyHue').value === '1',
@@ -801,12 +1115,19 @@ function draw(canvas, s, program = false, fit) {
     media[s?.src] instanceof HTMLVideoElement ||
     media[s?.pip] instanceof HTMLVideoElement ||
     media[P.sources[s?.src]?.look?.backdrop] instanceof HTMLVideoElement
+  const loading = [
+    media[s?.src],
+    media[s?.pip],
+    media[s?.bg],
+    media[P.sources[s?.src]?.look?.backdrop],
+  ].some((m) => m instanceof HTMLImageElement && (!m.complete || !m.naturalWidth))
   const feed = graphicFeed(canvas)
   const signature = [
     revision,
     feed,
     s?.src,
     media[s?.src]?.naturalWidth,
+    media[s?.src]?.complete ? 1 : 0,
     media[s?.pip]?.naturalWidth,
     media[s?.bg]?.naturalWidth,
     media[P.sources[s?.src]?.look?.backdrop]?.naturalWidth,
@@ -837,8 +1158,8 @@ function draw(canvas, s, program = false, fit) {
         (job) => !job.pipeline && job.video && job.canvas === canvas,
       )) ||
     (program && (transition || score.live || presentation.live || pluginLive))
-  if (!force && !live && signature === canvas.cached) return
-  canvas.cached = force || live ? null : signature
+  if (!force && !live && !loading && signature === canvas.cached) return
+  canvas.cached = force || live || loading ? null : signature
   const c = canvas.getContext('2d'),
     w = canvas.width,
     h = canvas.height
@@ -1029,8 +1350,8 @@ function frame(now) {
   if (framePacer.preview(now)) {
     if ($('cameraView') && $('panel').open) drawCameraDraft($('cameraView'))
     draw($('preview'), previewScene())
-    if ($('inspect')) draw($('inspect'), draft())
-    if ($('graphicPreview')) previewGraphic(now)
+    if ($('inspect') && $('panel').open) draw($('inspect'), draft())
+    if ($('graphicPreview') && $('panel').open) previewGraphic(now)
   }
   if (renderedFrames % 4 === 1) meters()
   if (tilesDue) {
@@ -1084,7 +1405,13 @@ async function importFiles(files, fitSlide = false) {
       if (file.size > packLimit) return toast('Project exceeds the 16 MB show limit')
       try {
         const incoming = JSON.parse(await file.text())
-        if (P === projectAtStart) await load(incoming)
+        if (P !== projectAtStart) return
+        if (!valid(incoming)) return toast('Invalid project or unsupported version')
+        const ok = await askConfirm(
+          'Replace the current show with “' + incoming.name + '”? Export first to keep a copy.',
+          { title: 'Open project', confirmText: 'Replace show', danger: true },
+        )
+        if (ok && P === projectAtStart) await load(incoming)
       } catch {
         toast('Unable to open project')
       }
@@ -1110,6 +1437,7 @@ async function importFiles(files, fitSlide = false) {
     const chunks = []
     try {
       const step = 4 * 1024 * 1024
+      if (file.size > step) toast('Importing ' + file.name + '…')
       for (let start = 0; start < file.size; start += step) {
         if (P !== projectAtStart) return
         chunks.push(
@@ -1168,33 +1496,34 @@ function attach(file, i) {
     connectMedia(m)
   }
 }
+function fmtMediaTime(sec) {
+  if (!Number.isFinite(sec)) return '0:00'
+  const s = Math.max(0, Math.floor(sec))
+  return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0')
+}
 function player(i) {
   let m = media[i]
   modal(
     'Playback',
-    field(
-      'Position',
-      'pos',
-      m.currentTime,
-      'range',
-      'min="0" max="' +
-        (m.duration || 0) +
-        '" oninput="media[' +
-        i +
-        '].currentTime=+this.value"',
-    ) +
+    '<label>Position <output id="posTime">' +
+      fmtMediaTime(m.currentTime) +
+      ' / ' +
+      fmtMediaTime(m.duration) +
+      '</output><input id="pos" type="range" value="' +
+      (m.currentTime || 0) +
+      '" min="0" max="' +
+      (m.duration || 0) +
+      '" step="0.1" oninput="media[' +
+      i +
+      '].currentTime=+this.value"></label>' +
       check('Loop', 'loop', m.loop) +
       check('Restart on program take', 'restart', P.sources[i].restart) +
-      btn(
-        'Play / Pause',
-        'media[' +
-          i +
-          '].paused?media[' +
-          i +
-          '].play():media[' +
-          i +
-          '].pause()',
-      ) +
+      '<div class="modalFooter row">' +
+      '<button id="playToggle" onclick="togglePlayerMedia(' +
+      i +
+      ')">' +
+      (m.paused ? 'Play' : 'Pause') +
+      '</button><span class="grow"></span>' +
       btn(
         'Apply',
         'media[' +
@@ -1205,8 +1534,37 @@ function player(i) {
           i +
           "].restart=$('restart').checked;save();home()",
         'blue',
-      ),
+      ) +
+      '</div>',
   )
+  const sync = () => {
+    if (!$('pos') || !$('panel').open) return
+    $('pos').max = m.duration || 0
+    $('pos').value = m.currentTime || 0
+    if ($('posTime'))
+      $('posTime').textContent =
+        fmtMediaTime(m.currentTime) + ' / ' + fmtMediaTime(m.duration)
+    if ($('playToggle')) $('playToggle').textContent = m.paused ? 'Play' : 'Pause'
+  }
+  const onUpdate = () => sync()
+  m.addEventListener('timeupdate', onUpdate)
+  m.addEventListener('play', onUpdate)
+  m.addEventListener('pause', onUpdate)
+  $('panel').addEventListener(
+    'close',
+    () => {
+      m.removeEventListener('timeupdate', onUpdate)
+      m.removeEventListener('play', onUpdate)
+      m.removeEventListener('pause', onUpdate)
+    },
+    { once: true },
+  )
+}
+function togglePlayerMedia(i) {
+  const m = media[i]
+  if (!m) return
+  if (m.paused) m.play().catch(() => toast('Unable to play media'))
+  else m.pause()
 }
 async function addSource() {
   modal(
@@ -1214,9 +1572,9 @@ async function addSource() {
     '<div class="grid">' +
       btn(icon('folder') + 'Media files', 'pick()') +
       btn(icon('video') + 'Camera', 'capture(false)') +
-      btn('NDI Webcam', 'ndiPanel()') +
-      (native ? btn('Native NDI & SDI', 'hardwarePanel()') : '') +
-      btn('Camera switcher', 'cameraBank()') +
+      btn(icon('network') + 'NDI Webcam', 'ndiPanel()') +
+      (native ? btn(icon('cable') + 'Native NDI & SDI', 'hardwarePanel()') : '') +
+      btn(icon('grid-2x2') + 'Camera switcher', 'cameraBank()') +
       btn('PTZ camera', 'capture(false,-1,true)') +
       btn(icon('monitor') + 'Share screen', 'capture(true)') +
       (native
@@ -1376,6 +1734,7 @@ function resume() {
   ctx.resume().catch(() => {})
 }
 document.addEventListener('pointerdown', resume)
+document.addEventListener('keydown', resume)
 function connectMedia(m) {
   audio()
   m.node = ctx.createGain()
@@ -1494,29 +1853,20 @@ function audioSettings() {
         'number',
         'min="0" max="2000"',
       ) +
-      field(
-        'Voice presence (dB)',
-        'presence',
-        eq.gain.value,
-        'range',
-        'min="-12" max="12"',
+      inspectorSlider('Voice presence', 'presence', Math.round(eq.gain.value), -12, 12, ' dB') +
+      inspectorSlider('Live A limiter threshold', 'limit', Math.round(limiter.threshold.value), -40, 0, ' dB') +
+      '<div class="modalFooter row">' +
+      btn(
+        microphone ? 'Disconnect microphone' : 'Connect microphone',
+        microphone ? 'stopMic();home()' : 'mic()',
       ) +
-      field(
-        'Live A limiter threshold (dB)',
-        'limit',
-        limiter.threshold.value,
-        'range',
-        'min="-40" max="0"',
-      ) +
+      '<span class="grow"></span>' +
       btn(
         'Apply',
         "if(!applyVoice())return;monitorGain.gain.value=+$('monitor').checked;delay.delayTime.value=Math.max(0,Math.min(2,$('delay').value/1000));eq.gain.value=+$('presence').value;setBusLimit(0,+$('limit').value);home()",
         'blue',
       ) +
-      btn(
-        microphone ? 'Disconnect microphone' : 'Connect microphone',
-        microphone ? 'stopMic();home()' : 'mic()',
-      ),
+      '</div>',
   )
 }
 function mixer() {
@@ -1539,7 +1889,7 @@ function mixer() {
         i +
         '" onclick="mute(' +
         i +
-        ')" title="Mute ' +
+        ')" aria-pressed="false" title="Mute ' +
         name +
         '">' +
         icon('volume-2') +
@@ -1573,6 +1923,7 @@ function mute(i) {
   ch.muted = !ch.muted
   volume(i, ch.value)
   $('mute' + i).setAttribute('aria-pressed',String(ch.muted))
+  $('mute' + i).title = (ch.muted ? 'Unmute ' : 'Mute ') + labels[i]
   $('mute' + i).innerHTML = icon(ch.muted ? 'volume-x' : 'volume-2')
   $('mute' + i).style.color = ch.muted ? 'var(--red)' : ''
   boardAudio()
@@ -1599,6 +1950,7 @@ document.onkeydown = (e) => {
     if (!e.repeat) blackoutRoom()
     return
   }
+  if ($('confirmDialog')?.open) return
   if (
     $('panel').open &&
     $('runList') &&
@@ -1613,35 +1965,38 @@ document.onkeydown = (e) => {
     }
   }
   if ($('panel').open) return panelShortcut(e)
-  if (e.target.matches('input,select,textarea,[contenteditable]')) return
-  if (e.ctrlKey && e.key === 's') {
+  if (e.target?.matches?.('input,select,textarea,[contenteditable]')) return
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
     e.preventDefault()
     exportShow()
     return
   }
+  if (e.altKey || e.ctrlKey || e.metaKey || e.repeat || e.isComposing) return
   if (
-    e.key === 'Enter' &&
-    e.target.matches('button') &&
-    e.target.matches(':focus-visible')
+    (e.key === 'Enter' || e.code === 'Space') &&
+    e.target?.matches?.('button,a[href]')
   )
     return
   if (e.code === 'Space' || e.key === 'Enter') {
+    if (P.simple) return
     e.preventDefault()
-    if (!e.repeat) take(e.code === 'Space' ? undefined : 'Cut')
+    take(e.code === 'Space' ? undefined : 'Cut')
+    return
   }
-  if (e.altKey || e.ctrlKey || e.metaKey || e.repeat || e.isComposing) return
   if (/^[1-9]$/.test(e.key)) {
     if (multiview) {
       if (+e.key <= bankSize) cue(scenePage * bankSize + Number(e.key) - 1)
     } else if (!$('src' + (+e.key - 1))?.closest('.card')?.hidden)
       choose(+e.key - 1)
+    return
   }
   const action = shortcuts.indexOf(e.key.toUpperCase())
   if (action >= 0) {
+    if (P.simple && (e.key.toUpperCase() === 'B' || e.key.toUpperCase() === 'A'))
+      return
     e.preventDefault()
     actions[action][2]()
   }
-  if (e.key === 'Escape' && wallWindow) setMode('Blackout')
 }
 
 async function importDeck(file) {
@@ -1682,13 +2037,30 @@ async function importDeck(file) {
   toast('Slides added to the show')
 }
 
-function removeScene() {
+async function removeScene() {
   if (editing !== P.scenes[P.preview])
     return toast('Preview changed. Reopen the editor.')
-  if (active.size || transition || wallWindow || wallB.buffer || show)
-    return toast('Stop active outputs and transitions before removing a scene')
+  if (
+    active.size ||
+    transition ||
+    wallWindow ||
+    connecting ||
+    wallB.pending ||
+    wallB.buffer ||
+    confidence.buffer ||
+    hardwareRoutes.size ||
+    hd.capture ||
+    hd.player?.air ||
+    show
+  )
+    return toast('Stop active outputs, replay and transitions before removing a scene')
   const index = P.preview
-  if (!confirm('Remove this scene? The source stays in the media library.'))
+  if (
+    !(await askConfirm(
+      'Remove this scene? The source stays in the media library.',
+      { title: 'Remove scene', confirmText: 'Remove', danger: true },
+    ))
+  )
     return
   stopCycle()
   stopSchedule()

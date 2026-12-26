@@ -1,6 +1,6 @@
 'use strict'
 
-const replayRates = [0.25, 0.5, 1, 0.125, 0.75]
+const replayRates = [0.125, 0.25, 0.5, 0.75, 1]
 function bufferLiveFrame(canvas, now) {
   const f = replay.frames
   const period = 1000 / replay.cadence
@@ -26,16 +26,22 @@ function replayOptions() {
         replay.cadence===30 ? 1 : 0, 'onchange="setCaptureMode(+this.value)"') +
       select('Clip length','clipDuration',lengths.map(n=>n+' s'),lengths.indexOf(replay.duration),
         'onchange="replay.duration=(+this.value+1)*(replay.cadence===30?1:2)"')) +
-    select('Playback speed','clipRate',['¼ speed','½ speed','Real time','⅛ speed','¾ speed'],
+    select('Playback speed','clipRate',['⅛ speed','¼ speed','½ speed','¾ speed','Real time'],
       replayRates.indexOf(replay.speed),'onchange="changeReplaySpeed(replayRates[this.value])"') +
     (replay.play ? '<div class="speedPads">'+[0.125,0.25,0.5,0.75,1].map(speed=>
       '<button data-speed="'+speed+'" aria-pressed="'+(replay.speed===speed)+'" class="'+
       (replay.speed===speed?'blue':'')+'" onclick="changeReplaySpeed('+speed+')">'+speed+'×</button>'
     ).join('')+'</div>' : '') + '</div>'
 }
-function setCaptureMode(mode) {
+async function setCaptureMode(mode) {
   if (replay.play) return
-  if (replay.frames.length && !confirm('Clear the rolling buffer and change capture speed? Saved highlights will stay.'))
+  if (
+    replay.frames.length &&
+    !(await askConfirm(
+      'Clear the rolling buffer and change capture speed? Saved highlights will stay.',
+      { title: 'Change capture speed', confirmText: 'Change', danger: true },
+    ))
+  )
     return directorPanel()
   replay.frames.length = 0
   replay.cadence = mode ? 30 : 15

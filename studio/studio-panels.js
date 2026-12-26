@@ -7,20 +7,24 @@ function floatingTools() {
 }
 const panelSession = crypto.randomUUID()
 const panelKinds = ['mixer', 'scenes']
+const readOnlyPanels = new Set(['Preflight', 'Broadcast monitor', 'Performance', 'Show runner', 'Diagnostics'])
+const panelLocked = () =>
+  ($('confirmDialog')?.open || ($('panel').open && !readOnlyPanels.has(panelKind)))
 const panelLinks = panelKinds.map((kind, index) => {
   const link = new BroadcastChannel(panelSession + kind)
   let lastSeen = 0, sentRevision = -1
   function publish() {
     if (performance.now() - lastSeen > 3500 || !lastSeen) return
-    if ($("panel").open) return link.postMessage({locked:true})
+    if (panelLocked()) return link.postMessage({ locked: true, light: !!P.light })
     if (!index) {
-      link.postMessage({ tracks: channels.map((c,i) => ({
+      resume()
+      link.postMessage({ light: !!P.light, tracks: channels.map((c,i) => ({
         label: labels[i], muted: !!c.muted, level: c.value,
-        meter: $('meter' + i).style.clipPath,
+        meter: $('meter' + i)?.style.clipPath || 'inset(100%)',
       })) })
     } else {
       const names = sentRevision === revision ? null : P.scenes.map(s=>s.name)
-      link.postMessage({ names, revision, program: P.program, preview: P.preview })
+      link.postMessage({ light: !!P.light, names, revision, program: P.program, preview: P.preview })
       sentRevision = revision
     }
   }
@@ -32,7 +36,7 @@ const panelLinks = panelKinds.map((kind, index) => {
       return
     }
     if (!data || !Number.isInteger(data.i) || data.i < 0 ||
-        $('panel').open || !lastSeen || performance.now() - lastSeen > 3500) return
+        panelLocked() || !lastSeen || performance.now() - lastSeen > 3500) return
     const i = data.i
     if (index === 1) {
       if (data.action !== 'cue' || data.revision !== revision || !P.scenes[i] || transition) return
@@ -60,16 +64,18 @@ function detachStudio(i) {
 // Snapshots only automate post-route trim and pan. No route, mute or master changes.
 let previousMix = null
 function captureMix() {
+  resume()
   return mixes.map(m => m.stems.map(s => [s.trim.gain.value, s.pan.pan.value]))
 }
 function usableMix(data) {
-  return Array.isArray(data) && data.length === mixes.length && data.every((bus,i) =>
+  return Array.isArray(data) && mixes.length > 0 && data.length === mixes.length && data.every((bus,i) =>
     Array.isArray(bus) && bus.length === mixes[i].stems.length &&
     bus.every(pair => Array.isArray(pair) && pair.length === 2 &&
       Number.isFinite(pair[0]) && pair[0] >= 0 && pair[0] <= 1.201 &&
       Number.isFinite(pair[1]) && Math.abs(pair[1]) <= 1))
 }
 function snapshotDesk() {
+  resume()
   modal('Mix snapshots', '<p>Save levels and stereo pan for all 15 sends in this show. Recall fades over 250 ms. Routing, mutes, master and processing stay unchanged.</p>' +
     ['A','B'].map(key => {
       const saved = usableMix(P['mix' + key])
@@ -79,17 +85,19 @@ function snapshotDesk() {
     }).join('') + (previousMix ? btn('Undo recall', 'recallMix()') : '') +
     btn('Audio Studio', 'audioDesk()'))
 }
-function saveMix(key) {
-  if (P['mix'+key] && !confirm('Replace mix ' + key + '?')) return
+async function saveMix(key) {
+  resume()
+  if (P['mix'+key] && !(await askConfirm('Replace mix ' + key + '?', { title: 'Save mix snapshot', confirmText: 'Replace' }))) return
   P['mix'+key] = captureMix()
   save()
   snapshotDesk()
 }
-function recallMix(key) {
-  const next = key ? P['mix'+key] : previousMix
-  if (!usableMix(next) || !confirm('Change live send levels and pan on all five buses?')) return
-  previousMix = key ? captureMix() : null
+async function recallMix(key) {
   resume()
+  const next = key ? P['mix'+key] : previousMix
+  if (!usableMix(next)) return
+  if (!(await askConfirm('Change live send levels and pan on all five buses?', { title: 'Recall mix snapshot', confirmText: 'Recall' }))) return
+  previousMix = key ? captureMix() : null
   const now = ctx.currentTime
   mixes.forEach((bus,i) => bus.stems.forEach((s,j) => {
     for (const [n,param] of [s.trim.gain,s.pan.pan].entries()) {

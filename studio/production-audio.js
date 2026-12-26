@@ -107,7 +107,7 @@ function productionAudio() {
     'Broadcast mixes',
     `
     <div class="audioTools"><button onclick="audioDesk()">‹ Audio Studio</button>
-    <button onclick="mixes.forEach(m=>m.hold=-Infinity)">Reset peaks</button></div>
+    <button onclick="mixes.forEach(m=>{m.hold=-Infinity;renderReading(m)})">Reset peaks</button></div>
     <div id="broadcastMixes">
     <p>Assign each destination before going live. Active streams keep their mix through retries.</p>
     <div class="broadcastRoutes">${targets.map((t, i) => `<label>${esc(t.name)}<select id="routeLive${i}" onchange="chooseBroadcast(${i},this)" ${active.has(String(i)) ? 'disabled' : ''}><option value="0">Live A</option><option value="4" ${t.audioBus === 4 ? 'selected' : ''}>Live B</option></select></label>`).join('')}</div>
@@ -119,9 +119,9 @@ function productionAudio() {
           m,
           i,
         ) => `<div class="outputLevel" id="broadcastLevel${i}"><strong>${m.name}</strong>
-    <div><meter min="-60" max="0" low="-12" high="-3" optimum="-18"></meter><output></output></div>
+    <div><meter aria-label="${esc(m.name)} level" min="-60" max="0" low="-12" high="-3" optimum="-18"></meter><output></output></div>
     <div>${deskSlider('trimBus' + i, 'Trim', Math.round(20 * Math.log10(m.trim.gain.value)), -24, 6, 1, 'mixes[' + i + '].trim.gain.value=10**(+this.value/20)', ' dB')}
-    ${deskSlider('delayBus' + i, 'Delay', Math.round(m.sync.delayTime.value * 1000), 0, 2000, 1, 'mixes[' + i + '].sync.delayTime.value=this.value/1000', ' ms')}</div>
+    ${deskSlider('delayBus' + i, 'Delay', Math.round(m.sync.delayTime.value * 1000), 0, 2000, 1, 'mixes[' + i + '].sync.delayTime.linearRampToValueAtTime(this.value/1000,ctx.currentTime+.04)', ' ms')}</div>
     <label><input type="checkbox" id="duckBus${i}" ${m.duck ? 'checked' : ''} onchange="mixes[${i}].duck=this.checked;configureDucking()"> Duck</label></div>`,
       )
       .join('')}

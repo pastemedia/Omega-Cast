@@ -80,42 +80,144 @@ async function diskPanel() {
   renderDiskPanel()
   try { await diskUpdate(); refreshDisk() } catch(e) { diskFailure(e) }
 }
-function refreshDisk() {
-  if ($('diskDesk')) renderDiskPanel()
+function refreshDisk(background = false) {
+  if (!$('diskDesk')) return
+  if (background && $('diskList')) {
+    $('diskList').innerHTML = renderDiskList()
+    if ($('diskCounts'))
+      $('diskCounts').textContent =
+        hd.clips.length +
+        ' / 100 clips · ' +
+        (hd.clips.reduce((n, q) => n + q.size, 0) / 1048576).toFixed(1) +
+        ' / 2048 MB'
+    icons()
+    diskStatus()
+    return
+  }
+  renderDiskPanel()
+}
+function renderDiskList() {
+  const cap = hd.capture
+  return (
+    hd.clips
+      .map((q) => {
+        const key = "'" + q.id + "'"
+        return (
+          '<div class="diskItem"><img alt="" src="' +
+          esc(q.thumb || '') +
+          '"><div><strong>' +
+          esc(q.title) +
+          '</strong><small>' +
+          esc(q.show) +
+          ' · ' +
+          (q.encoder ? esc(q.encoder) + ' · ' : '') +
+          (q.ms / 1000).toFixed(1) +
+          ' s · ' +
+          (q.times?.length > 1
+            ? ((q.times.length - 1) * 1000 / q.times.at(-1)).toFixed(1) + ' fps · '
+            : '') +
+          (q.size / 1048576).toFixed(1) +
+          ' MB · ' +
+          (q.coverage?.issue ? esc(q.coverage.issue) : q.keep ? 'Saved' : 'Rolling') +
+          (q.gaps ? ' · ' + q.gaps + ' render gaps' : '') +
+          '</small></div>' +
+          btn('Cue', 'cueDisk(' + key + ')') +
+          (q.keep
+            ? btn('Rename', 'renameDisk(' + key + ')') +
+              btn('Unkeep', 'unkeepDisk(' + key + ')')
+            : btn('Keep', 'editDisk({id:' + key + ',keep:true})')) +
+          btn('Export', 'exportDisk(' + key + ')') +
+          '<button class="diskDelete" aria-label="Delete recording" title="Delete recording" onclick="deleteDisk(' +
+          key +
+          ')">' +
+          icon('trash-2') +
+          '</button></div>'
+        )
+      })
+      .join('') ||
+    (cap
+      ? '<p>Recording the first segment…</p>'
+      : '<p>Arm capture to start your first segment.</p>')
+  )
 }
 function renderDiskPanel() {
-  const cap=hd.capture,p=hd.player
-  const list=hd.clips.map(q=>{
-    const key="'"+q.id+"'"
-    return '<div class="diskItem"><img alt="" src="'+q.thumb+'"><div><strong>'+esc(q.title)+
-      '</strong><small>'+esc(q.show)+' · '+(q.encoder?esc(q.encoder)+' · ':'')+(q.ms/1000).toFixed(1)+' s · '+(q.times?.length>1 ? ((q.times.length-1)*1000/q.times.at(-1)).toFixed(1)+' fps · ':'')+(q.size/1048576).toFixed(1)+' MB · '+
-      (q.coverage?.issue || (q.keep?'Saved':'Rolling'))+(q.gaps?' · '+q.gaps+' render gaps':'')+'</small></div>'+
-      btn('Cue','cueDisk('+key+')')+
-      btn(q.keep?'Rename':'Keep',q.keep?'renameDisk('+key+')':'editDisk({id:'+key+',keep:true})')+
-      btn('Export','exportDisk('+key+')')+btn(icon('trash-2'),'deleteDisk('+key+')','diskDelete')+'</div>'
-  }).join('')
-  const capture=cap ? row(btn('Save & cue','finishDisk(true,false,false,true)','blue'),
-    btn('Save segment','finishDisk(true)'),btn('Stop capture','stopDisk()','danger')) :
-    row(select('Segment','diskLength',['5 s','10 s','20 s'],[5,10,20].indexOf(hd.seconds),
-      'onchange="hd.seconds=[5,10,20][this.value]"'),nativeReplayAvailable?select('Encoder','replayCodec',
-        ['Auto codec','Native C++','Intel QSV','NVIDIA NVENC','AMD AMF'],hd.nativeMode||0,'onchange="hd.nativeMode=+this.value"'):'',
-      btn(hd.multi?'All angles':'Program only','hd.multi=!hd.multi;refreshDisk()'),btn('Arm Full HD','armDisk()','blue'))
-  const controls=p ? '<div class="diskPreview"><canvas width="480" height="270" id="diskVideo"></canvas><div><strong>'+esc(p.clip.title)+
-    '</strong><p id="diskPosition"></p>'+
-    angleControls(p)+trimControls(p)+
-    select('Rate','diskSpeed',['½×','¾×','1×'],[.5,.75,1].indexOf(hd.speed),
-      'onchange="diskRate([.5,.75,1][this.value])"')+
-    (p.air ? row(btn('Return live','endDisk()','danger')) :
-      row(btn('Preview','previewDisk()'),btn(hd.sound?'Recorded audio':'Live audio','hd.sound=!hd.sound;refreshDisk()'),
-          btn('Take replay','takeDisk()','blue'),btn('Clear','endDisk()')))+
-    '</div></div>' : ''
-  modal('Full HD replay',
-    '<div id="diskDesk">'+row(btn('Back to Replay','directorPanel()'),'<span class="grow"></span><strong id="diskStatus"></strong>')+
-    capture+'<small>All angles (experimental) records the scenes selected in Choose angles. 1920 × 1080 · Up to 30 fps · Live A audio including microphones. Six recent segments rotate automatically. Keep protects a clip.</small>'+
-    '<output id="replayHealth"></output><p id="diskError" class="notice"></p>'+controls+
-    '<div class="row"><strong>Local library</strong><span class="grow"></span><small>'+hd.clips.length+
-    ' / 100 clips · '+(hd.clips.reduce((n,q)=>n+q.size,0)/1048576).toFixed(1)+' / 2048 MB</small></div>'+
-    '<div class="diskList">'+(list||(cap?'<p>Recording the first segment…</p>':'<p>Arm capture to start your first segment.</p>'))+'</div></div>')
+  const cap = hd.capture,
+    p = hd.player
+  const capture = cap
+    ? row(
+        btn('Save & cue', 'finishDisk(true,false,false,true)', 'blue'),
+        btn('Save segment', 'finishDisk(true)'),
+        btn('Stop capture', 'stopDisk()', 'danger'),
+      )
+    : row(
+        select(
+          'Segment',
+          'diskLength',
+          ['5 s', '10 s', '20 s'],
+          [5, 10, 20].indexOf(hd.seconds),
+          'onchange="hd.seconds=[5,10,20][this.value]"',
+        ),
+        nativeReplayAvailable
+          ? select(
+              'Encoder',
+              'replayCodec',
+              ['Auto codec', 'Native C++', 'Intel QSV', 'NVIDIA NVENC', 'AMD AMF'],
+              hd.nativeMode || 0,
+              'onchange="hd.nativeMode=+this.value"',
+            )
+          : '',
+        btn(hd.multi ? 'All angles' : 'Program only', 'hd.multi=!hd.multi;refreshDisk()'),
+        hd.multi ? btn('Choose angles', 'anglePanel()') : '',
+        btn('Arm Full HD', 'armDisk()', 'blue'),
+      )
+  const controls = p
+    ? '<div class="diskPreview"><canvas width="480" height="270" id="diskVideo"></canvas><div><strong>' +
+      esc(p.clip.title) +
+      '</strong><p id="diskPosition"></p>' +
+      angleControls(p) +
+      trimControls(p) +
+      select(
+        'Rate',
+        'diskSpeed',
+        ['½×', '¾×', '1×'],
+        [0.5, 0.75, 1].indexOf(hd.speed),
+        'onchange="diskRate([.5,.75,1][this.value])"',
+      ) +
+      (p.air
+        ? row(btn('Return live', 'endDisk()', 'danger'))
+        : row(
+            '<button id="diskPreviewBtn" onclick="previewDisk()">' +
+              (p.video.paused ? 'Preview' : 'Pause') +
+              '</button>',
+            btn(
+              hd.sound ? 'Recorded audio' : 'Live audio',
+              'hd.sound=!hd.sound;refreshDisk()',
+            ),
+            btn('Take replay', 'takeDisk()', 'blue'),
+            btn('Clear', 'endDisk()'),
+          )) +
+      '</div></div>'
+    : ''
+  modal(
+    'Full HD replay',
+    '<div id="diskDesk">' +
+      row(
+        btn('Back to Replay', 'directorPanel()'),
+        '<span class="grow"></span><strong id="diskStatus"></strong>',
+      ) +
+      capture +
+      '<small>All angles (experimental) records the scenes selected in Choose angles. 1920 × 1080 · Up to 30 fps · Live A audio including microphones. Six recent segments rotate automatically. Keep protects a clip.</small>' +
+      '<output id="replayHealth"></output><p id="diskError" class="notice"></p>' +
+      controls +
+      '<div class="row"><strong>Local library</strong><span class="grow"></span><small id="diskCounts">' +
+      hd.clips.length +
+      ' / 100 clips · ' +
+      (hd.clips.reduce((n, q) => n + q.size, 0) / 1048576).toFixed(1) +
+      ' / 2048 MB</small></div>' +
+      '<div class="diskList" id="diskList">' +
+      renderDiskList() +
+      '</div></div>',
+  )
   diskStatus()
 }
 function trimStart(p) {return (p.clip.times?.[p.clip.first || 0] || 0)/1000}
@@ -160,6 +262,7 @@ function previewDisk() {
     p.video.play().catch(()=>toast('Preview unavailable'))
   }
   else p.video.pause()
+  if ($('diskPreviewBtn')) $('diskPreviewBtn').textContent = p.video.paused ? 'Preview' : 'Pause'
 }
 function diskStatus() {
   const cap=hd.capture, player=hd.player
@@ -181,17 +284,25 @@ function diskStatus() {
     $('diskVideo').getContext('2d').drawImage(activeAngle(player),0,0,480,270)
   if (player && $('diskPosition')) $('diskPosition').textContent=(player.air?'ON AIR':'Silent preview')+
       ' · '+player.video.currentTime.toFixed(1)+' s · '+(hd.sound?'Recorded audio':'Live audio')
+  if (player && $('diskPreviewBtn')) $('diskPreviewBtn').textContent = player.video.paused ? 'Preview' : 'Pause'
 }
-async function editDisk(action) {
-  try { await diskUpdate(action); refreshDisk() } catch(e) { diskFailure(e) }
+async function editDisk(action, background = false) {
+  try { await diskUpdate(action); refreshDisk(background) } catch(e) { diskFailure(e) }
 }
-function deleteDisk(id) {
+async function unkeepDisk(id) {
+  if (await askConfirm('Allow this clip to rotate automatically once full?', { title: 'Unkeep recording', confirmText: 'Unkeep' }))
+    editDisk({id,keep:false})
+}
+async function deleteDisk(id) {
   if (hd.player?.clip.id===id) return toast('Clear the cued clip first')
-  if (confirm('Delete this local recording permanently?')) editDisk({id,remove:true})
+  if (await askConfirm('Delete this local recording permanently?', { title: 'Delete recording', confirmText: 'Delete', danger: true }))
+    editDisk({id,remove:true})
 }
-function renameDisk(id) {
+async function renameDisk(id) {
   const q=hd.clips.find(q=>q.id===id)
-  const title=q && prompt('Highlight name',q.title)?.trim().slice(0,80)
+  if (!q) return
+  const raw = await askPrompt('Highlight name', q.title, { maxLength: 80 })
+  const title = raw?.trim().slice(0,80)
   if (title) editDisk({id,title})
 }
 async function exportDisk(id) {
@@ -305,7 +416,7 @@ async function storeSegment(cap,clip,cut,thumbs) {
         cap.tap.port.onmessage=null
       }
       if (clip.ms) hd.pending--
-      refreshDisk()
+      refreshDisk(true)
       diskStatus()
     }
 }

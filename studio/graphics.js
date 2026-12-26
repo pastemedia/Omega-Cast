@@ -190,11 +190,11 @@ function paintGraphic(c, g, w, h, now) {
     const pad = style === 2 ? W*.145 : style === 3 ? Math.min(H*.92,W*.25) : Math.min(H*.24,W*.08)
     if (style === 1) c.textAlign = 'center'
     const anchor = style === 1 ? W/2 : pad
-    c.fillText(g.title, anchor, g.sub ? H * 0.37 : H * 0.5, W - 2 * pad)
+    c.fillText(g.title, anchor, g.sub ? H * 0.35 : H * 0.5, W - 2 * pad)
     if (g.sub) {
-      c.font = '500 ' + H * 0.225 + 'px ' + face
+      c.font = '500 ' + H * 0.22 + 'px ' + face
       c.globalAlpha *= Math.max(0,(cascade-.65)/.35)
-      c.fillText(g.sub, anchor, H * 0.735, W - 2 * pad)
+      c.fillText(g.sub, anchor, H * 0.70, W - 2 * pad)
     }
   }
   c.restore()
@@ -270,14 +270,21 @@ function graphicPresets() {
         .slice(0, 32)
     : []
 }
-function saveGraphic() {
+async function saveGraphic() {
   if (!$('gfx_seconds').reportValidity()) return
   const name = $('gfxName').value.trim().slice(0, 48)
   if (!name) return toast('Enter a template name')
   const list = graphicPresets()
   const index = list.findIndex((x) => x.name === name)
   if (index < 0 && list.length === 32) return toast('Remove a template first')
-  if (index >= 0 && !confirm('Replace the template “' + name + '”?')) return
+  if (
+    index >= 0 &&
+    !(await askConfirm('Replace the template “' + name + '”?', {
+      title: 'Replace template',
+      confirmText: 'Replace',
+    }))
+  )
+    return
   list[index < 0 ? list.length : index] = {
     name,
     design: { ...currentGraphic() },
@@ -288,13 +295,20 @@ function saveGraphic() {
   $('gfxName').value = name
   $('gfxPreset').value = String(index < 0 ? list.length : index + 1)
 }
-function recallGraphic(remove = false) {
+async function recallGraphic(remove = false) {
   const list = graphicPresets(),
     index = +$('gfxPreset').value - 1
   if (!list[index]) return toast('Select a saved template')
   const { name, design } = list[index]
   if (remove) {
-    if (!confirm('Delete the template “' + name + '”?')) return
+    if (
+      !(await askConfirm('Delete the template “' + name + '”?', {
+        title: 'Delete template',
+        confirmText: 'Delete',
+        danger: true,
+      }))
+    )
+      return
     list.splice(index, 1)
     P.graphics = list
     save()
@@ -324,7 +338,7 @@ function graphicStatus() {
         '</strong><small class="' +
         (items.length ? 'pg' : '') +
         '">' +
-        (items.join(' · ') || 'Clear') +
+        (items.join(' · ') || 'Idle') +
         '</small></button>'
       )
     })
@@ -334,20 +348,54 @@ function graphicStatus() {
   $('gfxOut').hidden = !live?.exit
   $('gfxOut').disabled = live?.leaving != null
 }
+async function resetGraphicDraft() {
+  if (
+    panelDirty &&
+    !(await askConfirm('Reset this graphic draft to defaults?', {
+      title: 'Reset draft',
+      confirmText: 'Reset',
+      danger: true,
+    }))
+  )
+    return
+  gfxDrafts.delete(gfxKey())
+  graphicsDesk()
+}
+async function clearAllStudioGraphics() {
+  if (
+    graphicsLive() &&
+    !(await askConfirm('Clear all live Studio graphics across every output?', {
+      title: 'Clear all graphics',
+      confirmText: 'Clear all',
+      danger: true,
+    }))
+  )
+    return
+  clearGraphics()
+}
 function graphicsDesk(feed = gfxFeed, type = gfxType) {
   gfxFeed = feed
   gfxType = type
   const g = currentGraphic(),
     ticker = type === 1,
     logo = type === 2
-  const slider = (label, key, min, max) =>
-    field(
-      label,
-      'gfx_' + key,
-      g[key],
-      'range',
-      'min="' + min + '" max="' + max + '"',
-    )
+  const slider = (label, key, min, max, unit = '') =>
+    '<label>' +
+    label +
+    ' <output id="gfx_' +
+    key +
+    'Out">' +
+    g[key] +
+    unit +
+    '</output><input id="gfx_' +
+    key +
+    '" type="range" value="' +
+    g[key] +
+    '" min="' +
+    min +
+    '" max="' +
+    max +
+    '"></label>'
   const images = P.sources
     .map((s, i) => [s, i])
     .filter(
@@ -385,7 +433,7 @@ function graphicsDesk(feed = gfxFeed, type = gfxType) {
         ['Regular', 'Medium', 'Bold', 'Black'],
         g.weight,
       ) +
-      slider('Text scale', 'size', 60, 155) +
+      slider('Text scale', 'size', 60, 155, '%') +
       '<div class="gfxColors">' +
       [
         ['Start', 'from'],
@@ -399,7 +447,7 @@ function graphicsDesk(feed = gfxFeed, type = gfxType) {
   modal(
     'Graphics Studio',
     '<div id="gfxStatus"></div><div class="gfxDesk"><div><div class="gfxStage"><canvas id="graphicPreview"></canvas></div>' +
-      '<p>Draft over the assigned scene · drag to position. Only Take changes the live design.</p>' +
+      '<p>Draft over the assigned scene · drag or enter X/Y to position. Only Take changes the live design.</p>' +
       '<div class="gfxActions">' +
       btn('Replay motion', 'gfxDemoStart=performance.now()') +
       '<button id="gfxOut" onclick="retireGraphic(gfxFeed,gfxType)">Animate out</button>' +
@@ -432,8 +480,12 @@ function graphicsDesk(feed = gfxFeed, type = gfxType) {
       '</div>' +
       (logo ? '' : titleDataControls()) +
       tools +
-      slider('Width', 'width', 5, 100) +
-      slider('Opacity', 'opacity', 5, 100) +
+      '<div class="grid">' +
+      field('X %', 'gfx_x', g.x, 'number', 'min="0" max="100"') +
+      field('Y %', 'gfx_y', g.y, 'number', 'min="0" max="100"') +
+      '</div>' +
+      slider('Width', 'width', 5, 100, '%') +
+      slider('Opacity', 'opacity', 5, 100, '%') +
       select('Entrance', 'gfx_motion', gfxMotion, g.motion) +
       select('Exit', 'gfx_exit', gfxMotion, g.exit) +
       field(
@@ -443,8 +495,8 @@ function graphicsDesk(feed = gfxFeed, type = gfxType) {
         'number',
         'required min="0" max="3600"',
       ) +
-      btn('Reset draft', 'gfxDrafts.delete(gfxKey());graphicsDesk()') +
-      btn('Clear all Studio graphics', 'clearGraphics()') +
+      btn('Reset draft', 'resetGraphicDraft()') +
+      btn('Clear all Studio graphics', 'clearAllStudioGraphics()', 'danger') +
       '</div></div>',
   )
   paintGallery()
@@ -456,6 +508,9 @@ function graphicsDesk(feed = gfxFeed, type = gfxType) {
     const value =
       typeof g[key] === 'number' ? Number(target.value) : target.value
     g[key] = graphicSettings({ ...g, [key]: value })[key]
+    const out = $(target.id + 'Out')
+    if (out) out.textContent = g[key] + (['size', 'width', 'opacity'].includes(key) ? '%' : '')
+    setDirty()
     refreshBindings()
     if (key === 'motion' || key === 'exit') gfxDemoStart = performance.now()
   }
@@ -486,11 +541,14 @@ function graphicsDesk(feed = gfxFeed, type = gfxType) {
       )
     g.x = pct(b.x, e.clientX - drag.x, canvas.width, rect.width, b.w)
     g.y = pct(b.y, e.clientY - drag.y, canvas.height, rect.height, b.h)
+    if ($('gfx_x')) $('gfx_x').value = g.x
+    if ($('gfx_y')) $('gfx_y').value = g.y
+    setDirty()
   }
   canvas.onlostpointercapture = () => {
     drag = null
   }
-  gfxDemoStart = -Infinity
+  gfxDemoStart = ticker ? performance.now() : -Infinity
   graphicStatus()
   previewGraphic(performance.now())
 }

@@ -91,13 +91,14 @@ async function unpackShow(file) {
     const { show, originals } = await readPack(file)
     if (
       current !== P ||
-      !confirm(
+      !(await askConfirm(
         'Replace this show with ' +
           show.name +
           ' and cache ' +
           originals.length +
           ' files?',
-      )
+        { title: 'Open portable show', confirmText: 'Replace show', danger: true },
+      ))
     )
       return
     if (!(await database)) throw Error('Media cache unavailable')
@@ -146,6 +147,48 @@ function library() {
       btn('Export portable show', 'packShow()'),
   )
   filterMedia()
+}
+async function removeUnusedSource(i) {
+  const s = P.sources[i]
+  if (!s) return
+  const used = P.scenes.some(
+    (scene) =>
+      [scene.src, scene.bg, scene.pip].includes(i) ||
+      [scene.src, scene.pip].some((index) => {
+        const look = cameraLook(P.sources[index]?.look)
+        return look?.key && look.backdrop === i
+      }),
+  )
+  if (used) return toast('Remove scenes using this source first')
+  if (
+    !(await askConfirm(
+      'Remove “' + s.name + '” from this show and delete its cached copy?',
+      { title: 'Remove source', confirmText: 'Remove', danger: true },
+    ))
+  )
+    return
+  const m = media[i]
+  m?.pause?.()
+  m?.node?.disconnect?.()
+  m?.srcObject?.getTracks?.().forEach((t) => t.stop())
+  if (m?.src?.startsWith('blob:')) URL.revokeObjectURL(m.src)
+  P.sources.splice(i, 1)
+  media.splice(i, 1)
+  for (const scene of P.scenes) {
+    for (const key of ['src', 'bg', 'pip']) {
+      if (scene[key] > i) scene[key]--
+    }
+  }
+  for (const src of P.sources) {
+    if (src.look?.backdrop > i) src.look.backdrop--
+  }
+  if (s.key) {
+    await deleteBlob(s.key)
+    await deleteBlob('proxy:' + s.key)
+  }
+  render()
+  refreshShelf()
+  toast('Source removed')
 }
 function filterMedia() {
   const query = $('search').value.toLowerCase().trim().split(/\s+/)
@@ -225,7 +268,7 @@ function filterMedia() {
           : s.live
             ? btn(
                 'Reconnect',
-                s.hardware ? 'hardwarePanel()' : s.ndi
+                s.srt ? 'srtPanel(true)' : s.hardware ? 'hardwarePanel()' : s.ndi
                   ? 'ndiPanel(' + i + ')'
                   : 'capture(' + !!s.screen + ',' + i + ')',
               )
@@ -235,6 +278,9 @@ function filterMedia() {
           : '') +
         (s.key && !offline && kind === 'Video'
           ? btn('Inspect', 'inspectClip(' + i + ')')
+          : '') +
+        (!used.length
+          ? btn('Remove', 'removeUnusedSource(' + i + ')', 'danger')
           : '') +
         '</div></div>',
     )
@@ -304,10 +350,13 @@ async function inspectClip(i, useProxy = true) {
       ' · Program uses original media</p>' +
       '<video id="clipInspector" muted playsinline controls></video>' +
       field('Scrub', 'scrubClip', 0, 'range', 'min="0" step="0.04"') +
+      '<div class="row">' +
       btn('Library', 'library()') +
       (cached
         ? btn('View original', 'inspectClip(' + i + ',false)')
-        : btn('Create proxy', 'createProxy(' + i + ')', 'blue')) +
+        : '<button id="proxyStartBtn" class="blue" onclick="createProxy(' + i + ')">Create proxy</button>' +
+          '<button id="proxyCancelBtn" hidden onclick="proxyCancel=true">Cancel</button>') +
+      '<small id="proxyProgress"></small></div>' +
       '<p>Proxy creation runs in real time, up to 10 minutes per clip. Keep this window open.</p>',
   )
   const v = $('clipInspector'),
@@ -339,7 +388,8 @@ async function inspectClip(i, useProxy = true) {
   }
   v.src = cached ? URL.createObjectURL(cached) : original.src
 }
-let proxyBusy = false
+let proxyBusy = false,
+  proxyCancel = false
 async function createProxy(i) {
   if (proxyBusy) return toast('Proxy creation in progress')
   const v = $('clipInspector'),
@@ -349,6 +399,9 @@ async function createProxy(i) {
   if (!window.MediaRecorder?.isTypeSupported('video/webm;codecs=vp8'))
     return toast('VP8 proxy encoding unavailable')
   proxyBusy = true
+  proxyCancel = false
+  if ($('proxyStartBtn')) $('proxyStartBtn').disabled = true
+  if ($('proxyCancelBtn')) $('proxyCancelBtn').hidden = false
   let stream, timer, recorder
   try {
     const canvas = document.createElement('canvas')
@@ -375,10 +428,15 @@ async function createProxy(i) {
     await new Promise((resolve, reject) => {
       recorder.onerror = reject
       recorder.onstop = () =>
-        v.ended && parts.length ? resolve() : reject(Error('Cancelled'))
+        !proxyCancel && v.ended && parts.length ? resolve() : reject(Error('Cancelled'))
       recorder.start(1000)
       timer = setInterval(() => {
+        if ($('proxyProgress')) {
+          const pct = Math.min(100, Math.round((v.currentTime / (v.duration || 1)) * 100))
+          $('proxyProgress').textContent = pct + '% · ' + fmtMediaTime((performance.now() - started) / 1000)
+        }
         if (
+          proxyCancel ||
           !v.isConnected ||
           !$('panel').open ||
           v.error ||
@@ -402,7 +460,13 @@ async function createProxy(i) {
     if (recorder?.state === 'recording') recorder.stop()
     stream?.getTracks().forEach((t) => t.stop())
     v.controls = true
-    if (v.isConnected) $('scrubClip').disabled = false
+    if (v.isConnected) {
+      $('scrubClip').disabled = false
+      if ($('proxyStartBtn')) $('proxyStartBtn').disabled = false
+      if ($('proxyCancelBtn')) $('proxyCancelBtn').hidden = true
+      if ($('proxyProgress')) $('proxyProgress').textContent = ''
+    }
     proxyBusy = false
+    proxyCancel = false
   }
 }

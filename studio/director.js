@@ -256,7 +256,7 @@ function scorePanel() {
       '<button id="gameToggle" onclick="toggleClock()"></button>',
       btn(
         'Reset clock',
-        "if($('gameTime').reportValidity()){score.shotEnd=null;score.until=0;score.initial=score.remaining=+$('gameTime').value;revision++;directorStatus()}",
+        'resetGameClock()',
       ),
       btn(
         score.live ? 'Clear scoreboard' : 'Take to Program',
@@ -266,6 +266,24 @@ function scorePanel() {
     ) +
     '<p>Edits update immediately on all outputs following Program when the scoreboard is on air.</p>'
   )
+}
+async function resetGameClock() {
+  if (!$('gameTime').reportValidity()) return
+  const next = +$('gameTime').value
+  if (
+    (score.until || score.shotEnd || score.remaining !== score.initial) &&
+    !(await askConfirm('Reset the game clock and clear the shot clock?', {
+      title: 'Reset clock',
+      confirmText: 'Reset',
+      danger: true,
+    }))
+  )
+    return
+  score.shotEnd = null
+  score.until = 0
+  score.initial = score.remaining = next
+  revision++
+  directorStatus()
 }
 function directorStatus() {
   if (score.until && gameSeconds() === 0) {
@@ -305,11 +323,11 @@ function directorStatus() {
     const p = replay.play
     $('replayRead').textContent += ' · ' + (p.part+1) + ' / ' + p.reel.length + ' · ' + p.reel[p.part].title
   }
-  $('liveTools').classList.toggle('danger', !!replay.play)
+  $('liveTools').classList.toggle('danger', !!(replay.play || score.live))
 }
 setInterval(directorStatus, 200)
 
-// Two columns, optional title/subtitle header. Reject broken partial writes.
+// Two or more columns, optional title/subtitle header. Reject broken partial writes.
 function titleRows(text) {
   const rows = []
   let fields = [],
@@ -334,9 +352,9 @@ function titleRows(text) {
       closed = false
       if (ch === ',') continue
       if (fields.some(Boolean)) {
-        if (!fields[0] || fields.length > 2 || rows.length >= 2001)
+        if (!fields[0] || rows.length >= 2001)
           throw Error()
-        rows.push(fields)
+        rows.push(fields.slice(0, 2))
       }
       fields = []
     } else if (closed) throw Error()
@@ -545,10 +563,13 @@ function cameraPanel() {
         )
         .join('') +
       row(
-        ...[1, 2, 3, 4, 5, 6].flatMap((n) => [
-          btn('Set ' + n, 'cameraPreset(' + i + ',' + n + ',true)'),
-          btn('Go ' + n, 'cameraPreset(' + i + ',' + n + ',false)'),
-        ]),
+        ...[1, 2, 3, 4, 5, 6].flatMap((n) => {
+          const saved = !!cameraPresets.get(ptzTrack(i))?.[n]
+          return [
+            btn((saved ? '● ' : '') + 'Set ' + n, 'cameraPreset(' + i + ',' + n + ',true)'),
+            btn('Go ' + n, 'cameraPreset(' + i + ',' + n + ',false)', saved ? 'blue' : ''),
+          ]
+        }),
       )
   })
   return (
@@ -562,18 +583,26 @@ async function moveCamera(i, values) {
     const actual = ptzTrack(i).getSettings()
     for (const k in values) {
       if ($('axis' + i + k)) $('axis' + i + k).value = actual[k]
-      if (actual[k] !== values[k])
+      if (Math.abs((actual[k] ?? NaN) - values[k]) > 0.05)
         return toast('Camera did not confirm position')
     }
   } catch {
     toast('Camera movement unavailable')
   }
 }
-function cameraPreset(i, n, save) {
+async function cameraPreset(i, n, save) {
   const track = ptzTrack(i)
   if (!track) return toast('Camera disconnected')
   const presets = cameraPresets.get(track) || {}
   if (save) {
+    if (
+      presets[n] &&
+      !(await askConfirm('Overwrite camera preset ' + n + '?', {
+        title: 'Overwrite preset',
+        confirmText: 'Overwrite',
+      }))
+    )
+      return
     presets[n] = Object.fromEntries(
       Object.entries(track.getSettings()).filter(([k]) =>
         ['pan', 'tilt', 'zoom'].includes(k),
@@ -581,6 +610,8 @@ function cameraPreset(i, n, save) {
     )
     cameraPresets.set(track, presets)
     toast('Position stored')
+    if ($('axis' + i + 'pan') || $('axis' + i + 'tilt') || $('axis' + i + 'zoom'))
+      directorPanel(4)
   } else if (presets[n]) return moveCamera(i, presets[n])
   else toast('Set this position first')
 }
@@ -609,6 +640,8 @@ window.addEventListener(
       !e.shiftKey ||
       e.altKey ||
       e.repeat ||
+      $('panel').open ||
+      $('confirmDialog')?.open ||
       e.target.closest?.('input,select,textarea,[contenteditable]') ||
       !/^Digit[1-8]$/.test(e.code)
     )

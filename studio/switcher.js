@@ -131,6 +131,7 @@ function cameraBank(page = 0) {
   modal(
     'Camera Studio',
     row(
+      btn('‹ Live tools', 'directorPanel()'),
       btn('Adjust preview', 'cameraDesk()', 'blue'),
       btn('Rotation', 'rotationPanel()'),
       btn('Record inputs', 'monitorPanel()'),
@@ -174,7 +175,7 @@ function cameraBank(page = 0) {
         btn('Previous ready', 'stepBank(-1)'),
         btn('Next ready', 'stepBank(1)'),
         '<button id="bankStop" class="danger" hidden onclick="stopCycle()">Stop rotation</button>',
-        btn('Cut', 'take("Cut")'.replaceAll('"', '&quot;'), 'danger'),
+        btn('Cut', 'take("Cut")'.replaceAll('"', '&quot;')),
         btn('Auto · ' + esc($('effect').value), 'take()', 'blue'),
       ) +
       '<p>Keys 1–6 preview the visible shots. Ready buttons skip Program and offline shots in this group. Single-click cut applies only when activating a tile directly.</p>',

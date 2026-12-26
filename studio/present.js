@@ -56,7 +56,7 @@ function browseCue(delta) {
     ? matches.findIndex((b,i)=>i>presentation.index && !b.hidden)
     : matches.findLastIndex((b,i)=>i<presentation.index && !b.hidden)
   if (index < 0) return toast('No more matching cues')
-  stopSlideClock()
+  if (presentation.timer && presentation.pausedAt == null) pauseSlides()
   presentPanel(index)
 }
 function locateLiveCue() {
@@ -78,10 +78,10 @@ function presentPanel(index = presentation.index) {
       btn('Scripture', 'versePanel()'),
       btn('PowerPoint', "$('pptFile').click()"),
       btn('PDF text', "$('pdfText').click()"),
-      '<input hidden id="pdfText" type="file" accept=".pdf" onchange="readService(this.files[0],true)">',
+      '<input hidden id="pdfText" type="file" accept=".pdf" onchange="readService(this.files[0],true,this)">',
       btn('Load playlist', "$('listFile').click()"),
       btn('Export', 'exportService()'),
-      '<input hidden id="pptFile" type="file" accept=".pptx" onchange="readService(this.files[0],true)"><input hidden id="listFile" type="file" accept=".json" onchange="readService(this.files[0],false)">',
+      '<input hidden id="pptFile" type="file" accept=".pptx" onchange="readService(this.files[0],true,this)"><input hidden id="listFile" type="file" accept=".json" onchange="readService(this.files[0],false,this)">',
     ) +
       '<div class="serviceDesk"><div><input type="search" id="cueSearch" aria-label="Search playlist" placeholder="Find title, lyrics, notes or cue number" oninput="filterCues()">' +
       '<div id="cueBrowse"><small id="cueMatches"></small>' +
@@ -116,9 +116,9 @@ function presentPanel(index = presentation.index) {
         : '') +
       '<p id="slideStatus"></p>' +
       row(
-        btn('Previous', 'stepSlide(-1)'),
+        btn('Take prev', 'stepSlide(-1)'),
         btn('Take to Program', 'takeSlide(presentation.index)', 'blue'),
-        btn('Next', 'stepSlide(1)'),
+        btn('Take next', 'stepSlide(1)'),
         btn('Clear', 'clearSlide()', 'danger'),
       ) +
       '<div class="row"><button id="autoSlide" onclick="playTimed()">' +
@@ -135,14 +135,23 @@ function presentPanel(index = presentation.index) {
         '<input',
         '<input onchange="presentation.remote=this.checked"',
       ) +
-      '</div></div><p>Take displays text over Program and its following outputs. Play timed takes Preview immediately. A zero-second cue holds. Preview-only clicker navigation pauses timed slides. PowerPoint and PDF import editable text. For original layouts, export to PDF and import as media.</p>',
+      '</div></div><p>Take displays text over Program and its following outputs. Play timed takes Preview immediately. A zero-second cue holds. Preview navigation pauses timed slides. PowerPoint and PDF import editable text. For original layouts, export to PDF and import as media.</p>',
   )
   $('cueSearch').value = search
   filterCues()
   slideClockControls()
   const c = $('slidePreview').getContext('2d')
-  paint(c, P.scenes[P.program], 960, 540)
-  if (s) paintSlide(c, 960, 540, s)
+  if (s) {
+    paint(c, P.scenes[P.program], 960, 540)
+    paintSlide(c, 960, 540, s)
+  } else {
+    c.fillStyle = '#0d1320'
+    c.fillRect(0, 0, 960, 540)
+    c.fillStyle = '#9aa8c4'
+    c.font = '24px "Segoe UI", sans-serif'
+    c.textAlign = 'center'
+    c.fillText('No cue selected', 480, 270)
+  }
   $('slideStatus').textContent = active
     ? 'Live · ' +
       (active.title || active.kind) +
@@ -163,15 +172,16 @@ function editSlide(edit = false) {
       'slideKind',
       slideKinds,
       s ? slideKinds.indexOf(s.kind) : 0,
+      'onchange="setDirty()"',
     ) +
       field(
         'Title or reference',
         'slideTitle',
         s?.title || '',
         'text',
-        'maxlength="120"',
+        'maxlength="120" oninput="setDirty()"',
       ) +
-      '<div class="serviceEditor"><textarea id="slideText" rows="7" placeholder="Paste lyrics or reading. Separate cues with a blank line.">' +
+      '<div class="serviceEditor"><textarea id="slideText" rows="7" placeholder="Paste lyrics or reading. Separate cues with a blank line." oninput="setDirty()">' +
       esc(s?.text) +
       '</textarea></div>' +
       field(
@@ -179,16 +189,16 @@ function editSlide(edit = false) {
         'slideNote',
         s?.note || '',
         'text',
-        'maxlength="240"',
+        'maxlength="240" oninput="setDirty()"',
       ) +
-      row(
-        btn('Cancel', 'presentPanel()'),
-        btn(
-          edit ? 'Save cue' : 'Add to playlist',
-          'storeSlides(' + edit + ')',
-          'blue',
-        ),
-      ),
+      '<div class="modalFooter row">' +
+      btn('Cancel', 'presentPanel()') +
+      btn(
+        edit ? 'Save cue' : 'Add to playlist',
+        'storeSlides(' + edit + ')',
+        'blue',
+      ) +
+      '</div>',
   )
 }
 function storeSlides(edit) {
@@ -204,8 +214,13 @@ function storeSlides(edit) {
   const list = service().slice(),
     i = edit ? presentation.index : list.length
   if (!parts[0].text) return toast('Enter cue text')
-  if (edit) for (const part of parts) part.design = list[i].design
+  const prev = edit ? list[i] : null
+  if (edit) for (const part of parts) part.design = prev.design
   list.splice(i, edit ? 1 : 0, ...parts)
+  if (edit && presentation.live?.source === prev) {
+    presentation.live = { ...presentation.live, ...parts[0], source: parts[0] }
+    revision++
+  }
   changeService(list, i)
 }
 function moveSlide(delta) {
@@ -215,9 +230,16 @@ function moveSlide(delta) {
   list.splice(i + delta, 0, ...list.splice(i, 1))
   changeService(list, i + delta)
 }
-function removeSlide() {
+async function removeSlide() {
   const list = service().slice()
-  if (!confirm('Remove the preview cue from the playlist?')) return
+  if (
+    !(await askConfirm('Remove the preview cue from the playlist?', {
+      title: 'Remove cue',
+      confirmText: 'Remove',
+      danger: true,
+    }))
+  )
+    return
   list.splice(presentation.index, 1)
   changeService(list, presentation.index)
 }
@@ -239,12 +261,14 @@ function takeSlide(i) {
   if ($('slidePreview')) presentPanel(i)
 }
 function clearSlide() {
+  const wasRemote = presentation.remote
   stopSlideClock()
   presentation.live = null
   presentation.remote = false
   $('presentTools').classList.remove('danger')
   revision++
   if ($('slidePreview')) presentPanel()
+  toast(wasRemote ? 'Slide cleared · clicker disarmed' : 'Slide cleared')
 }
 function stepSlide(delta) {
   stopSlideClock()
@@ -459,10 +483,13 @@ function speakerView(c, message) {
   c.fillStyle = '#080e1a'
   c.fillRect(0, 0, 1280, 720)
   const elapsed = Math.floor((performance.now() - live.started) / 1000)
+  const autoRem = presentation.timer
+    ? Math.max(0, Math.ceil((presentation.until - (presentation.pausedAt ?? performance.now())) / 1000))
+    : 0
   fitBlock(
     c,
     (presentation.timer
-      ? 'AUTO ' + Math.max(0, live.design.seconds - elapsed) + 's · '
+      ? 'AUTO ' + autoRem + 's' + (presentation.pausedAt != null ? ' (PAUSED)' : '') + ' · '
       : 'NOW   ·   ') + (live.title || live.kind),
     40,
     15,
@@ -616,7 +643,7 @@ async function pptSlides(file) {
   }
   return slides
 }
-async function readService(file, ppt) {
+async function readService(file, ppt, inputEl) {
   const state = presentation
   if (!file) return
   try {
@@ -643,5 +670,7 @@ async function readService(file, ppt) {
     )
   } catch {
     toast('No import. Check the file, slide text and cue size limits.')
+  } finally {
+    if (inputEl) inputEl.value = ''
   }
 }

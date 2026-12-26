@@ -99,7 +99,7 @@ const { chromium } = require('playwright'),
     await click('Export diagnostics')
     const report = fs.readFileSync(await (await pending).path(), 'utf8')
     assert(!report.includes('secret123') && !report.includes('Private show'))
-    assert.equal(JSON.parse(report).release, '1.0.0')
+    assert.equal(JSON.parse(report).release, '1.0.1')
     await run("home();localStorage.cast='corrupt'")
     await p.reload()
     await p.waitForFunction('media.length===6&&media.every(m=>m.naturalWidth)')
@@ -109,6 +109,8 @@ const { chromium } = require('playwright'),
       ),
     )
     await run("recoveryPanel();restoreShow('castCheckpoint')")
+    await p.waitForSelector('#confirmDialog[open]')
+    await p.click('#confirmOk')
     await p.waitForFunction('P.scenes.length===6')
     assert(await run("!P.scenes.some(s=>s.title==='Mira Chen')"))
     assert.deepEqual(errors, [])

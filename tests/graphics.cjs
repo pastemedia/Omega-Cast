@@ -51,6 +51,9 @@ const { chromium } = require('playwright'),
     await p.mouse.up()
     assert(await run('currentGraphic().x>6&&currentGraphic().y<82'))
     await run('recallGraphic()')
+    await p.waitForSelector('#confirmDialog[open]')
+    await p.click('#confirmOk')
+    await p.waitForFunction("!$('confirmDialog').open")
     assert.equal(await run('currentGraphic().x'), 6)
     await run(`window.hashCanvas=(cv)=>{
       const c=cv.getContext('2d')

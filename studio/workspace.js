@@ -41,7 +41,7 @@ function workspacePanel() {
       ) +
       '<p>Drag a source thumbnail onto Preview to compose a scene. Drag the inset to reposition it. Workspace settings apply to Studio on this computer.</p>' +
       row(
-        btn('Reset layout', 'setDesk({});workspacePanel()'),
+        btn('Reset layout', 'setDesk({});saveDesk();workspacePanel()'),
         btn('Save layout', 'saveDesk()', 'blue'),
       ) +
       row(
@@ -200,7 +200,7 @@ $('preview').addEventListener('drop', (e) => {
 let insetDrag
 $('preview').addEventListener('pointerdown', (e) => {
   const s = P.scenes[P.preview]
-  if (e.button !== 0 || !(s?.pip >= 0) || splitScene(s) || transition || multiview) return
+  if (isOperator() || e.button !== 0 || !(s?.pip >= 0) || splitScene(s) || transition || multiview) return
   const p = point(e.target, e),
     b = insetBox(s)
   if (p.x < b.x || p.y < b.y || p.x > b.x + b.size || p.y > b.y + b.size) return
@@ -246,17 +246,16 @@ function storeShow() {
   const data = JSON.stringify(P),
     previous = localStorage.cast
   if (previous === data) return
+  try {
+    localStorage.cast = data
+  } catch (err) {
+    toast('Local storage is full — export your show (.ocast) to avoid losing work')
+    throw err
+  }
   if (previous && readStored('cast')) {
     try {
       localStorage.castPrevious = previous
     } catch {}
-  }
-  try {
-    localStorage.cast = data
-  } catch {
-    // Keep the current save ahead of rolling history when storage is tight.
-    localStorage.removeItem('castPrevious')
-    localStorage.cast = data
   }
 }
 function startWorkspace() {
@@ -295,6 +294,16 @@ function checkpoint() {
     toast('Storage full. Export the project instead.')
   }
 }
+async function saveCheckpointConfirm() {
+  if (
+    !readStored('castCheckpoint') ||
+    (await askConfirm('Replace the checkpoint?', {
+      title: 'Save checkpoint',
+      confirmText: 'Replace',
+    }))
+  )
+    checkpoint()
+}
 function recoveryPanel() {
   $('deskButton').classList.remove('attention')
   const snapshot = (key, label) => {
@@ -314,20 +323,22 @@ function recoveryPanel() {
       snapshot('castCheckpoint', 'Manual checkpoint') +
       row(
         btn('Export current project', 'exportShow()'),
-        btn(
-          'Save checkpoint',
-          "if(!readStored('castCheckpoint')||confirm('Replace the checkpoint?'))checkpoint()",
-          'blue',
-        ),
+        btn('Save checkpoint', 'saveCheckpointConfirm()', 'blue'),
       ),
   )
 }
-function restoreShow(key) {
+async function restoreShow(key) {
   const p = readStored(key)
   if (!p) return toast('No valid backup')
   if (show || transition)
     return toast('Stop the show runner and finish the transition first')
-  if (confirm('Replace the current project with ' + p.name + '?'))
+  if (
+    await askConfirm('Replace the current project with ' + p.name + '?', {
+      title: 'Restore backup',
+      confirmText: 'Restore',
+      danger: true,
+    })
+  )
     return load(p)
 }
 let faultCount = 0
@@ -335,7 +346,7 @@ window.addEventListener('error', () => faultCount++)
 window.addEventListener('unhandledrejection', () => faultCount++)
 function diagnosticReport() {
   return {
-    release: '1.0.0',
+    release: '1.0.1',
     textureSharing: sharingTest,
     encoderBenchmark: tested,
     displays: displayHealth(),
@@ -459,32 +470,30 @@ function titleDesigner() {
       select('Style', 'designStyle', designStyles, d.theme || 0) +
       select('Typeface', 'designFont', ['Sans', 'Serif', 'Mono'], d.font || 0) +
       field('Accent', 'designColor', color, 'color') +
-      field(
-        'Width',
-        'designWidth',
-        b.width * 100,
-        'range',
-        'min="25" max="96"',
-      ) +
-      field(
-        'Type size',
-        'designSize',
-        (d.scale ?? 0.64) * 100,
-        'range',
-        'min="30" max="94"',
-      ) +
-      field(
-        'Opacity',
-        'designOpacity',
-        (d.opacity ?? 0.92) * 100,
-        'range',
-        'min="0" max="100"',
-      ) +
+      '<label>Width <output id="designWidthOut">' +
+      Math.round(b.width * 100) +
+      '%</output><input id="designWidth" type="range" min="25" max="96" value="' +
+      Math.round(b.width * 100) +
+      '" oninput="$(\'designWidthOut\').textContent=this.value+\'%\'"></label>' +
+      '<div class="grid">' +
+      field('X %', 'designX', Math.round(b.x * 100), 'number', 'min="0" max="75"') +
+      field('Y %', 'designY', Math.round(b.y * 100), 'number', 'min="0" max="80"') +
+      '</div>' +
+      '<label>Type size <output id="designSizeOut">' +
+      Math.round((d.scale ?? 0.64) * 100) +
+      '%</output><input id="designSize" type="range" min="30" max="94" value="' +
+      Math.round((d.scale ?? 0.64) * 100) +
+      '" oninput="$(\'designSizeOut\').textContent=this.value+\'%\'"></label>' +
+      '<label>Opacity <output id="designOpacityOut">' +
+      Math.round((d.opacity ?? 0.92) * 100) +
+      '%</output><input id="designOpacity" type="range" min="0" max="100" value="' +
+      Math.round((d.opacity ?? 0.92) * 100) +
+      '" oninput="$(\'designOpacityOut\').textContent=this.value+\'%\'"></label>' +
       check('Center text', 'designCenter', d.center) +
-      row(
-        btn('Cancel', 'home()'),
-        btn('Apply design', 'applyPreview(designDraft())', 'blue'),
-      ) +
+      '<div class="modalFooter row">' +
+      btn('Cancel', 'home()') +
+      btn('Apply design', 'applyPreview(designDraft())', 'blue') +
+      '</div>' +
       '</div></div>',
   )
   const canvas = $('designView')
@@ -507,10 +516,20 @@ function titleDesigner() {
     if (!drag || !canvas.hasPointerCapture(e.pointerId)) return
     const p = point(canvas, e)
     canvas.origin = { x: p.x - drag.x, y: p.y - drag.y }
+    if ($('designX')) $('designX').value = Math.round(canvas.origin.x * 100)
+    if ($('designY')) $('designY').value = Math.round(canvas.origin.y * 100)
     designPreview()
   }
   canvas.onlostpointercapture = () => (drag = null)
-  document.querySelector('.designTools').oninput = designPreview
+  document.querySelector('.designTools').oninput = (e) => {
+    if (e.target.id === 'designX' || e.target.id === 'designY') {
+      canvas.origin = {
+        x: Math.max(0, Math.min(0.75, +$('designX').value / 100)),
+        y: Math.max(0, Math.min(0.8, +$('designY').value / 100)),
+      }
+    }
+    designPreview()
+  }
   designPreview()
 }
 function designDraft() {

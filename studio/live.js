@@ -42,7 +42,7 @@ function layerPanel(i = 0) {
         .map(
           (name, n) =>
             '<div>' +
-            btn(name, 'layerPanel(' + n + ')', i === n ? 'blue' : '') +
+            btn(name, 'guardDirty(()=>layerPanel(' + n + '))', i === n ? 'blue' : '') +
             '<button id="clearLayer' +
             n +
             '" onclick="clearLayer(' +
@@ -58,13 +58,16 @@ function layerPanel(i = 0) {
         ['None', ...P.sources.map((s) => s.name)],
         (item.source ?? -1) + 1,
       ) +
+      '<div class="row">' +
       select(
         'Picture layout',
         'layerLayout',
         layouts().map((l) => l.name),
         item.layout || 0,
       ) +
-      '<label>Import layout<input type="file" accept=".json" onchange="importLayout(this.files[0])"></label>' +
+      btn('Delete layout', 'deleteCustomLayout()') +
+      '</div>' +
+      '<label>Import layout<input type="file" accept=".json" onchange="importLayout(this.files[0]);this.value=\'\'"></label>' +
       field('Text', 'layerText', item.text, 'text', 'maxlength="100"') +
       (i === 0
         ? field('Second line', 'layerSub', item.sub, 'text', 'maxlength="100"')
@@ -80,10 +83,11 @@ function layerPanel(i = 0) {
       check('Program and recording', 'layerMain', item.main ?? true) +
       check('Portrait', 'layerVertical', item.vertical ?? true) +
       check('LED in Live mode', 'layerWall', item.wall) +
-      '<div class="row">' +
+      '<div class="modalFooter row">' +
       btn('Save preset', 'sendLayer(' + i + ',false)') +
       btn('Take overlay', 'sendLayer(' + i + ',true)', 'blue') +
-      btn('Clear all', 'layers.forEach((_,i)=>clearLayer(i));clearGraphics()') +
+      '<span class="grow"></span>' +
+      btn('Clear all', 'clearAllOverlays()', 'danger') +
       '</div>',
   )
   const demo = $('layerDemo')
@@ -97,9 +101,49 @@ function layerPanel(i = 0) {
   }
   $('content')
     .querySelectorAll('input,select')
-    .forEach((input) => input.addEventListener('input', previewLayer))
+    .forEach((input) =>
+      input.addEventListener('input', () => {
+        if (input.type !== 'file') setDirty()
+        previewLayer()
+      }),
+    )
   previewLayer()
   layerStatus()
+}
+async function clearAllOverlays() {
+  const anyLive = !!(onAir.size || pluginLive || graphicsLive())
+  if (
+    anyLive &&
+    !(await askConfirm('Clear all live overlays, Studio graphics and active plugins?', {
+      title: 'Clear all overlays',
+      confirmText: 'Clear all',
+      danger: true,
+    }))
+  )
+    return
+  layers.forEach((_, idx) => clearLayer(idx))
+  clearGraphics()
+  if (pluginLive) stopPlugin(pluginLive)
+  layerStatus()
+}
+async function deleteCustomLayout() {
+  const idx = +$('layerLayout').value
+  const list = P.layouts || []
+  const builtinCount = layouts().length - list.length
+  const customIdx = idx - builtinCount
+  if (customIdx < 0 || !list[customIdx])
+    return toast('Built-in layouts cannot be deleted')
+  if (
+    !(await askConfirm('Delete layout “' + list[customIdx].name + '”?', {
+      title: 'Delete layout',
+      confirmText: 'Delete',
+      danger: true,
+    }))
+  )
+    return
+  list.splice(customIdx, 1)
+  save()
+  layerPanel()
 }
 function readLayer() {
   return {
